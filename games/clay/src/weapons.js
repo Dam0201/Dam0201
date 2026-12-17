@@ -6,6 +6,7 @@
 // 날아가는 것: proj { speed, grav, lift }, boom { radius, smash, push } 터지는 범위. hand 손에 들고 던지는 것
 // unit 남은 횟수를 부르는 이름 (없으면 탄환)
 // summon 꼬마 소환, sleep 재우는 시간, open 이만큼 날면 저절로 열림, steal 준 데미지로 회복하는 비율
+// paint 화면에 묻은 페인트가 남는 시간
 // move 들고 있을 때 빠르기, charge 다 모으는 시간, spin 돌기 시작하는 시간, pose 'aim' 총처럼 겨누는 자세
 const WEAPONS = {
   fist: { name: '맨손', dmg: 8, gap: 360, melee: 1.15, push: 5.5, wall: 12 },
@@ -49,6 +50,7 @@ const WEAPONS = {
   blood: { n: 3, name: '피바라기', dmg: 38, gap: 480, melee: 2.2, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
   card: { n: 5, name: '트럼프 카드', dmg: 20, gap: 420, ammo: 13, hand: true, spread: .006, tip: '던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방',
     suits: [{ mark: '♠ 강타', dmg: 55, n: 5 }, { mark: '♥ 회복', dmg: 25, mend: 35, n: 5 }, { mark: '♦ 폭발', dmg: 55, boom: { radius: 3.2, smash: 2, push: 8 }, n: 5 }, { mark: '♣ 얼음', dmg: 15, freeze: 1400, n: 5 }, { mark: '★ 조커', dmg: 150, n: 1 }] },
+  paint: { n: 4, name: '페인트탄', dmg: 9, gap: 240, ammo: 18, spread: .014, auto: true, paint: 5000, tip: '맞은 사람의 화면에 페인트가 튀어요. 여러 번 맞힐수록 안 보여요' },
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
 if (typeof module !== 'undefined') module.exports = WEAPONS;

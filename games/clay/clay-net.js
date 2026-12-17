@@ -188,7 +188,7 @@ function attach(wss, over) {
   // 놓은 뒤 다시 잡으려면 버튼을 뗐다 눌러야 하고, 풀려난 사람은 잠깐 잡히지 않는다
   function release(p, now) { if (p.holding) { p.holding.heldBy = null; p.holding.safe = now + GRAB.safe; p.holding = null; p.mustLetGo = true; } }
   function knock(r, o, yaw, power, up = 0) {
-    release(o, Date.now()); if (!o.heldBy) o.stun = Date.now() + 250; const x = Math.sin(yaw) * power, z = Math.cos(yaw) * power;
+    release(o, Date.now()); if (!o.heldBy && power >= World.SHOVE) o.stun = Date.now() + 250; const x = Math.sin(yaw) * power, z = Math.cos(yaw) * power;
     if (o.body) { o.body.kx = x; o.body.kz = z; o.body.climb = null; if (up) { o.body.vy = Math.max(o.body.vy, up); o.body.ground = false; } } all(r, { t: 'hit', id: o.id, x, z, y: up });
   }
   // 방패를 들고 src 쪽을 보고 있으면 막는다
@@ -266,7 +266,7 @@ function attach(wss, over) {
 
   // ---------- 공격 한 번 ----------
   function fire(r, p, m) {
-    const now = Date.now(); if (!p.alive || p.heldBy || p.holding || now < p.stun || now < p.ice || r.phase === 'ready' || r.phase === 'end') return;
+    const now = Date.now(); if (!p.alive || p.heldBy || p.holding || now < p.ice || r.phase === 'ready' || r.phase === 'end') return;
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), su = p.suit || 0, g = alt ? W[w].alt : w === 'card' ? { ...W.card, ...W.card.suits[su] } : W[w], key = w + (alt ? '+' : '');
     if ((p.nx[key] || 0) - now > 100) return; p.nx[key] = Math.max(p.nx[key] || 0, now) + g.gap * .97;   // 조금 몰려 와도 평균 속도만 지키면 된다
@@ -339,7 +339,7 @@ function attach(wss, over) {
     all(r, { t: 'shot', id: p.id, w, c, s: su, e: ends }); spend(r, p);
     if (g.freeze) all(r, { t: 'end', id: 0, w: 'ice', x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
     for (const [id, d] of broke) smash(r, id, d);
-    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.mend && !o.pet) mend(r, p, g.mend, w); }
+    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.paint && !o.pet) { send(o, { t: 'paint', ms: g.paint }); if (o.ai) o.ai.blind = Math.max(o.ai.blind || 0, now + 900); } if (g.mend && !o.pet) mend(r, p, g.mend, w); }
   }
   function past(o, at) {
     const h = o.hist; if (!h.length || at >= h[h.length - 1][0]) return o;

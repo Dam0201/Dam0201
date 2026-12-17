@@ -22,6 +22,7 @@ button.pill:hover{background:#fff}
 #cross.no{background:none;border:3px solid #c9382b;border-radius:50%}#cross.no:after{content:"";position:absolute;left:0;top:7px;width:16px;height:3px;background:#c9382b;transform:rotate(45deg)}
 #scope{position:absolute;inset:0;background:linear-gradient(#111,#111) 50% 50%/1px 84vmin no-repeat,linear-gradient(#111,#111) 50% 50%/84vmin 1px no-repeat,radial-gradient(circle,transparent 42vmin,#111 42.3vmin)}
 #mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;transform:rotate(45deg);--c:#e07a1f;background:linear-gradient(var(--c),var(--c)) 50% 0/3px 10px,linear-gradient(var(--c),var(--c)) 50% 100%/3px 10px,linear-gradient(var(--c),var(--c)) 0 50%/10px 3px,linear-gradient(var(--c),var(--c)) 100% 50%/10px 3px;background-repeat:no-repeat}#mark.head{--c:#d02a1e}
+#paint{position:absolute;inset:0;overflow:hidden}#paint canvas{position:absolute;transform:translate(-50%,-38%);animation:paint 5s linear forwards}@keyframes paint{0%{opacity:0;transform:translate(-50%,-38%) scale(.5)}3%{opacity:1;transform:translate(-50%,-38%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translate(-50%,-28%) scale(1,1.15)}}
 #haze{position:absolute;inset:0;opacity:0}
 #gauge{position:absolute;left:50%;top:calc(50% + 34px);width:120px;height:9px;margin-left:-60px;border-radius:5px;background:rgba(0,0,0,.3);overflow:hidden}#gaugeIn{height:100%;background:#fff}#gaugeIn.charge{background:#f0a63a}#gaugeIn.full{background:#d0382b}
 #red{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 130px 20px #d02a1e}
@@ -59,7 +60,7 @@ button.pill:hover{background:#fff}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
-<div id="haze"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
+<div id="paint"></div><div id="haze"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
 <div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
 <div id="feed"></div>
 <div id="stat" hidden></div>
@@ -96,6 +97,7 @@ button.pill:hover{background:#fff}
 // 날아가는 것: proj { speed, grav, lift }, boom { radius, smash, push } 터지는 범위. hand 손에 들고 던지는 것
 // unit 남은 횟수를 부르는 이름 (없으면 탄환)
 // summon 꼬마 소환, sleep 재우는 시간, open 이만큼 날면 저절로 열림, steal 준 데미지로 회복하는 비율
+// paint 화면에 묻은 페인트가 남는 시간
 // move 들고 있을 때 빠르기, charge 다 모으는 시간, spin 돌기 시작하는 시간, pose 'aim' 총처럼 겨누는 자세
 const WEAPONS = {
   fist: { name: '맨손', dmg: 8, gap: 360, melee: 1.15, push: 5.5, wall: 12 },
@@ -139,13 +141,15 @@ const WEAPONS = {
   blood: { n: 3, name: '피바라기', dmg: 38, gap: 480, melee: 2.2, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
   card: { n: 5, name: '트럼프 카드', dmg: 20, gap: 420, ammo: 13, hand: true, spread: .006, tip: '던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방',
     suits: [{ mark: '♠ 강타', dmg: 55, n: 5 }, { mark: '♥ 회복', dmg: 25, mend: 35, n: 5 }, { mark: '♦ 폭발', dmg: 55, boom: { radius: 3.2, smash: 2, push: 8 }, n: 5 }, { mark: '♣ 얼음', dmg: 15, freeze: 1400, n: 5 }, { mark: '★ 조커', dmg: 150, n: 1 }] },
+  paint: { n: 4, name: '페인트탄', dmg: 9, gap: 240, ammo: 18, spread: .014, auto: true, paint: 5000, tip: '맞은 사람의 화면에 페인트가 튀어요. 여러 번 맞힐수록 안 보여요' },
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
 if (typeof module !== 'undefined') module.exports = WEAPONS;
 if (typeof require === 'function' && typeof WEAPONS === 'undefined') globalThis.WEAPONS = require('./weapons.js');
 // 서버와 화면이 함께 쓰는 세계 규칙: 섬, 건설 조각, 충돌, 등반, 광선
 const World = (() => {
-  const HP = 150, ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
+  const HP = 150, SHOVE = 4,   // 이보다 세게 밀리면 잠깐 발을 못 움직인다 (공격은 언제나 된다)
+     ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
   // 앉으면 눈과 총도 내려간다
   const isLow = p => (p.h || H) < H - .01, eye = p => isLow(p) ? .92 : EYE, gunAt = p => isLow(p) ? .68 : GUN;
   const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
@@ -368,7 +372,7 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -563,7 +567,7 @@ function attach(wss, over) {
   // 놓은 뒤 다시 잡으려면 버튼을 뗐다 눌러야 하고, 풀려난 사람은 잠깐 잡히지 않는다
   function release(p, now) { if (p.holding) { p.holding.heldBy = null; p.holding.safe = now + GRAB.safe; p.holding = null; p.mustLetGo = true; } }
   function knock(r, o, yaw, power, up = 0) {
-    release(o, Date.now()); if (!o.heldBy) o.stun = Date.now() + 250; const x = Math.sin(yaw) * power, z = Math.cos(yaw) * power;
+    release(o, Date.now()); if (!o.heldBy && power >= World.SHOVE) o.stun = Date.now() + 250; const x = Math.sin(yaw) * power, z = Math.cos(yaw) * power;
     if (o.body) { o.body.kx = x; o.body.kz = z; o.body.climb = null; if (up) { o.body.vy = Math.max(o.body.vy, up); o.body.ground = false; } } all(r, { t: 'hit', id: o.id, x, z, y: up });
   }
   // 방패를 들고 src 쪽을 보고 있으면 막는다
@@ -641,7 +645,7 @@ function attach(wss, over) {
 
   // ---------- 공격 한 번 ----------
   function fire(r, p, m) {
-    const now = Date.now(); if (!p.alive || p.heldBy || p.holding || now < p.stun || now < p.ice || r.phase === 'ready' || r.phase === 'end') return;
+    const now = Date.now(); if (!p.alive || p.heldBy || p.holding || now < p.ice || r.phase === 'ready' || r.phase === 'end') return;
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), su = p.suit || 0, g = alt ? W[w].alt : w === 'card' ? { ...W.card, ...W.card.suits[su] } : W[w], key = w + (alt ? '+' : '');
     if ((p.nx[key] || 0) - now > 100) return; p.nx[key] = Math.max(p.nx[key] || 0, now) + g.gap * .97;   // 조금 몰려 와도 평균 속도만 지키면 된다
@@ -714,7 +718,7 @@ function attach(wss, over) {
     all(r, { t: 'shot', id: p.id, w, c, s: su, e: ends }); spend(r, p);
     if (g.freeze) all(r, { t: 'end', id: 0, w: 'ice', x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
     for (const [id, d] of broke) smash(r, id, d);
-    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.mend && !o.pet) mend(r, p, g.mend, w); }
+    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.paint && !o.pet) { send(o, { t: 'paint', ms: g.paint }); if (o.ai) o.ai.blind = Math.max(o.ai.blind || 0, now + 900); } if (g.mend && !o.pet) mend(r, p, g.mend, w); }
   }
   function past(o, at) {
     const h = o.hist; if (!h.length || at >= h[h.length - 1][0]) return o;
@@ -1079,13 +1083,14 @@ const MODELS = {
   card2: g => { cardFace(g); part(g, M.red, .1, .1, .022, 0, .12, .03, 0, 0, Math.PI / 4).scale.y = 1.35; },
   card3: g => { cardFace(g); for (const [x, y] of [[0, .165], [-.045, .105], [.045, .105]]) blob(g, M.dark, .042, x, y, .03).scale.z = .3; part(g, M.dark, .018, .09, .02, 0, .08, .03); },
   card4: g => { part(g, M.purple, .25, .36, .012, 0, .12, .03); for (let i = 0; i < 4; i++) part(g, M.gold, .03, .2, .02 + i * .001, 0, .12, .03, 0, 0, i * Math.PI / 4); },
+  paint: g => { part(g, M.yellow, .055, .08, .28, 0, .07, .06); tube(g, M.dark, .022, .022, .26, 0, .085, .32); blob(g, M.red, .075, 0, .17, .04); part(g, M.dark, .04, .04, .04, 0, .115, .04); tube(g, M.cyan, .035, .035, .16, 0, .06, -.15); grips(g); },
   hammer: g => { part(g, M.wood, .035, .34, .035, 0, .12, 0); part(g, M.mid, .09, .09, .2, 0, .3, .02); },
   arrow: g => { tube(g, M.wood, .012, .012, .6, 0, 0, 0, 6); part(g, M.steel, .035, .035, .08, 0, 0, .32); part(g, M.red, .07, .01, .1, 0, 0, -.28); part(g, M.red, .01, .07, .1, 0, 0, -.28); },
   missile: g => { tube(g, M.red, .06, .06, .34, 0, 0, 0); geoAdd(g, new THREE.ConeGeometry(.06, .14, 12), M.white, 0, 0, .24, Math.PI / 2); part(g, M.dark, .2, .015, .1, 0, 0, -.14); part(g, M.dark, .015, .2, .1, 0, 0, -.14); }
 };
 function gunParts(w) { if (!MODELS[w]) return null; const g = new THREE.Group(); MODELS[w](g); return g; }
 // 총구까지의 거리
-const LEN = { pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, portal: .38, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5 };
+const LEN = { pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, portal: .38, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5, paint: .46 };
 const aims = w => { const g = WEAPONS[w]; return !!g && (g.pose ? g.pose === 'aim' : !g.melee && !g.hand); };
 
 // ---------- 건설물 ----------
@@ -1183,7 +1188,7 @@ const fx = (() => {
 // ---------- 날아가는 무기 (맞는 건 서버가 정하고, 여기선 같은 길로 날아가는 모습만) ----------
 const shots = (() => {
   const map = new Map(), balls = [], darts = [], geo = new THREE.SphereGeometry(1, 24, 16), glow = {}; let fake = -1;
-  const LOOK = { grenade: 'shell', bow: 'arrow', rocket: 'missile' }, ORB = { staff: [0x9a5be0, .16], cannon: [0x37c7e8, .3], ice: [0x8fdcff, .14], sleep: [0xb48cff, .09], hole: [0x160a26, .32] };
+  const LOOK = { grenade: 'shell', bow: 'arrow', rocket: 'missile' }, ORB = { staff: [0x9a5be0, .16], cannon: [0x37c7e8, .3], ice: [0x8fdcff, .14], sleep: [0xb48cff, .09], paint: [0xff4f9a, .085], hole: [0x160a26, .32] };
   const make = (w, c) => {
     if (ORB[w]) { const m = new THREE.Mesh(geo, glow[w] = glow[w] || new THREE.MeshBasicMaterial({ color: ORB[w][0] })); m.scale.setScalar(ORB[w][1] * (.35 + .65 * c)); return m; }
     const g = gunModel(LOOK[w] || w); g.scale.setScalar(LOOK[w] ? 1.2 : 1.6); return g;
@@ -1319,7 +1324,7 @@ const sound = (() => {
     flame: [.2, r => hiss('lowpass', 900 * r, 420, .6, .16, 1, 0, .03)], burn: [.1, r => hiss('lowpass', 700 * r, 300, .6, .5, .35, 0, .15)], portal: [.8, r => { tone(240 * r, 900 * r, .3, .35); tone(360 * r, 1250 * r, .35, .2, 'triangle', .05); }], warp: [.6, r => { tone(900 * r, 220, .25, .35); hiss('bandpass', 700, 2600, 2, .25, .7, 0, .08); }],
     katana: [.3, r => { hiss('bandpass', 1500 * r, 5600 * r, 2.4, .24, 2.6, 0, .1); tone(3900 * r, 3300 * r, .3, .05, 'triangle', .06); }], bat: [.2, r => hiss('bandpass', 260 * r, 900 * r, 1.2, .28, 3.4, 0, .13)], claws: [.1, r => { for (const a of [0, .03, .06]) hiss('bandpass', 2300 * r, 5200 * r, 3, .09, 1.1, a, .03); }], saw: [.1, r => { tone(95 * r, 85 * r, .12, .45, 'sawtooth'); tone(190 * r, 160 * r, .12, .2, 'square'); }], duck: [.1, r => { tone(950 * r, 620 * r, .07, .3, 'square'); tone(1400 * r, 900 * r, .06, .16, 'sawtooth'); }], shield: [.2, r => hiss('bandpass', 300 * r, 700 * r, 1.2, .24, 2.6, 0, .1)], block: [.6, r => { tone(820 * r, 640, .3, .4, 'triangle'); tone(1930 * r, 1700, .22, .2, 'triangle'); hiss('highpass', 3000, 2000, .6, .06, .6); }],
     broke: [.3, r => { for (const a of [0, .05, .11]) hiss('bandpass', (2400 - a * 9000) * r, 700, 2.5, .07, .9, a); tone(300 * r, 90, .16, .4, 'triangle'); }], glass: [.4, r => { for (const a of [0, .03, .07, .12]) tone((3200 + a * 9000) * r, 2400, .1, .16, 'triangle', a); hiss('highpass', 4800, 2600, .7, .2, .8); hiss('lowpass', 900, 200, .7, .6, .9, .05); }], bang: [1, r => { gun(1.3, .9, 1, .5, 1.2 * r); tone(3600, 3500, 1.2, .12); }], fizz: [.3, () => hiss('highpass', 2600, 1800, .6, 1.4, .6, 0, .1)],
-    drink: [.1, r => { for (const a of [0, .12, .24]) tone(330 * r, 560 * r, .09, .4, 'sine', a); tone(880, 1320, .3, .2, 'triangle', .34); }],     grenade: [.5, r => { tone(210 * r, 70, .14, .9); hiss('lowpass', 1600, 400, .8, .14, 1.2); }], finger: [.2, r => { tone(760 * r, 190 * r, .12, .55, 'triangle'); hiss('bandpass', 1100 * r, 500, 1.5, .06, .7); }], summon: [.6, r => { for (const [a, f] of [[0, 392], [.09, 494], [.18, 659]]) tone(f * r, f * r * 1.02, .2, .28, 'triangle', a); }], sleep: [.3, r => { hiss('bandpass', 2600 * r, 900, 2, .13, 1); tone(880 * r, 440 * r, .3, .2, 'sine', .04); }],
+    drink: [.1, r => { for (const a of [0, .12, .24]) tone(330 * r, 560 * r, .09, .4, 'sine', a); tone(880, 1320, .3, .2, 'triangle', .34); }],     grenade: [.5, r => { tone(210 * r, 70, .14, .9); hiss('lowpass', 1600, 400, .8, .14, 1.2); }], paint: [.35, r => { tone(420 * r, 150, .07, .6, 'triangle'); hiss('lowpass', 1500 * r, 500, .9, .08, 1); }], splat: [.2, r => { hiss('lowpass', 1300 * r, 260, 1.4, .16, 1.6); tone(240 * r, 90, .1, .4); }], finger: [.2, r => { tone(760 * r, 190 * r, .12, .55, 'triangle'); hiss('bandpass', 1100 * r, 500, 1.5, .06, .7); }], summon: [.6, r => { for (const [a, f] of [[0, 392], [.09, 494], [.18, 659]]) tone(f * r, f * r * 1.02, .2, .28, 'triangle', a); }], sleep: [.3, r => { hiss('bandpass', 2600 * r, 900, 2, .13, 1); tone(880 * r, 440 * r, .3, .2, 'sine', .04); }],
     hole: [1, r => { tone(420 * r, 32, 1.1, .9, 'sawtooth'); hiss('bandpass', 2600, 120, 1.2, 1.1, 1.4, 0, .4); }], hum: [.5, () => tone(52, 46, 1, .6, 'sine')], blood: [.3, r => { hiss('bandpass', 900 * r, 3600 * r, 2, .24, 2.6, 0, .1); tone(150 * r, 90, .22, .3, 'triangle', .05); }], nap: [.2, () => { tone(520, 260, .7, .22); tone(390, 195, .8, .16, 'triangle', .2); }], poof: [.2, r => hiss('lowpass', 1400 * r, 300, .7, .2, 1, 0, .02)],
     boost: [.4, r => { tone(260 * r, 1100 * r, .3, .35, 'sawtooth'); hiss('bandpass', 700, 4200, 1.4, .4, 1.6, 0, .05); }], pad: [.4, r => { tone(170 * r, 720 * r, .28, .7, 'triangle'); }], charge: [.1, () => tone(130, 900, 1.5, .22, 'sawtooth')], spin: [.1, () => tone(60, 240, .7, .3, 'sawtooth')],
     bomb: [.1, r => hiss('bandpass', 300 * r, 1100 * r, 1.3, .25, 3, 0, .1)], boom: [1.2, r => { gun(1, 1.8, 1.9, 1.5, .4 * r); tone(60 * r, 24, 1.2, 1.5); hiss('lowpass', 1400, 90, .5, 1.4, 1, .05); }],
@@ -1578,15 +1583,16 @@ const net = (() => {
     ice(m) { const p = manOf(m.id); if (p && m.ms) { fx.burst(p.x, p.y + 1, p.z, m.nap ? '#b48cff' : '#bfeaff', 14, .12, 3); if (m.nap) sound.play('nap', p.x, p.y + 1, p.z); } if (m.id === id) game.freeze(m.ms, m.nap); },
     call(m) { const p = manOf(m.id); if (m.id !== id && p) sound.play('summon', p.x, p.y + 1, p.z); fx.burst(m.x, m.y + .4, m.z, '#8fe0a8', 18, .1, 3); },
     pet(m) { fx.burst(m.x, m.y + .5, m.z, '#ffffff', m.dead ? 14 : 5, .08, 2.5); sound.play(m.dead ? 'poof' : 'hit', m.x, m.y, m.z); if (m.by === id) game.mark(0); },
+    paint(m) { ui.paint(m.ms); sound.play('splat', me.x, me.y + 1, me.z); },
     blind(m) { game.blind(m.ms); },
     heal(m) { const p = manOf(m.id); if (!p) return; if (m.w) { fx.burst(p.x, p.y + 1, p.z, '#d0382b', 10, .08, 2); if (m.id === id) { game.hp = m.hp; game.say(`피를 빨았어요 (+${m.n})`, 1200); } return; } sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, '#4fd08a', 14, .09, 2.5); if (m.id === id) { game.hp = m.hp; game.say('회복약을 마셨어요 (+50)'); } },
     clear() { blocks.clear(); items.clear(); shots.clear(); zones.clear(); pets.sync([]); game.built = 0; me.alive = true; for (const o of list.values()) o.man.alive = true; },
     item(m) { items.set(m.i); }, gone(m) { const i = items.remove(m.id); if (i) sound.play('pick', i.x, i.y, i.z); },
     punch(m) { const o = list.get(m.id); if (o) { if (o.man.hit > .45) { o.man.hit = 0; o.man.hitSide = m.w === 'fist' || m.w === 'claws' ? -o.man.hitSide : 1; } sound.play(m.w, o.man.x, o.man.y, o.man.z); } },
     shot(m) {
-      const p = manOf(m.id); if (!p) return; const hand = WEAPONS[m.w].hand; if (hand && m.id !== id) { p.hit = 0; p.hitSide = 1; } if (m.id !== id) sound.play(hand ? 'hand' : m.w, p.x, p.y + 1, p.z); const look = m.w === 'card' ? 'card' + m.s : m.w, fly = (a, e, f) => shots.has(look) ? shots.dart(look, a, e, m.c, f) : fx.bullet(a, e, f);   // 내 총소리는 쏘는 순간 이미 났다
+      const p = manOf(m.id); if (!p) return; game.seen(m.id, m.w); const hand = WEAPONS[m.w].hand; if (hand && m.id !== id) { p.hit = 0; p.hitSide = 1; } if (m.id !== id) sound.play(hand ? 'hand' : m.w, p.x, p.y + 1, p.z); const look = m.w === 'card' ? 'card' + m.s : m.w, fly = (a, e, f) => shots.has(look) ? shots.dart(look, a, e, m.c, f) : fx.bullet(a, e, f);   // 내 총소리는 쏘는 순간 이미 났다
       const a = [p.x + Math.sin(p.yaw) * .7 - Math.cos(p.yaw) * .1, p.y + World.gunAt(p) - .05, p.z + Math.cos(p.yaw) * .7 + Math.sin(p.yaw) * .1];
-      for (const e of m.e) { const puff = () => fx.burst(e[0], e[1], e[2], '#c9ccd6', 2, .05, 1.2); if (Math.hypot(e[0] - a[0], e[2] - a[2]) > 80) { if (m.id !== id) fly(a, e); continue; } if (m.id === id) puff(); else fly(a, e, puff); }   // 내 총알도 쏘는 순간 이미 날아갔다
+      for (const e of m.e) { const puff = () => m.w === 'paint' ? fx.burst(e[0], e[1], e[2], ['#ff4f9a', '#35b8f0', '#ffc62e', '#4ccf6e'][Math.random() * 4 | 0], 12, .1, 2.5) : fx.burst(e[0], e[1], e[2], '#c9ccd6', 2, .05, 1.2); if (Math.hypot(e[0] - a[0], e[2] - a[2]) > 80) { if (m.id !== id) fly(a, e); continue; } if (m.id === id) puff(); else fly(a, e, puff); }   // 내 총알도 쏘는 순간 이미 날아갔다
     },
     hit(m) { const v = manOf(m.id); if (!v) return; v.flinch = 1; sound.play('hit', v.x, v.y + 1, v.z); if (m.id === id) game.knock(m.x, m.z, m.y); },
     dmg(m) {
@@ -1695,7 +1701,7 @@ let playing = false, yaw = 0, zoom = 0, zoomNow = 0, scope = 0, recoil = 0, shak
 const HAMMER = World.PIECES.length;
 const game = {
   name: '', until: 0, body: World.makeBody(0, 0, 0), pitch: 0, slot: 2, piece: 0, rot: 0, hp: World.HP, w: '', ammo: 0, suit: 0, cd: {}, since: 0, charge: 0, iced: 0, side: 1, tip: '', tipT: 0, blindT: 0, blindMs: 1,
-  built: 0, pieces: 60, zone: ROOM, left: 0, winner: null, stun: 0, last: 0, watch: 0, spot: null, why: '', beep: 0,
+  built: 0, pieces: 60, zone: ROOM, left: 0, winner: null, stun: 0, last: 0, watch: 0, spy: false, spot: null, why: '', beep: 0,
   get weapon() { return this.name === 'fight' && this.slot === 1 && this.w ? this.w : 'fist'; },
   ready(w) { return performance.now() >= (this.cd[w] || 0); },
   say(t, ms = 3500) { this.tip = t; this.tipT = performance.now() + ms; },
@@ -1708,7 +1714,7 @@ const game = {
     if (m.phase === 'build') { this.built = 0; this.piece = 0; zoom = zoomNow = 0; ui.big('건설 시작!', '마음껏 짓고, 남의 것도 부수세요'); sound.play('go'); }
     if (m.phase === 'ready') { ui.big('각자 자리로!', '곧 전투가 시작돼요'); sound.play('beep'); }
     if (m.phase === 'fight') { ui.big('전투 시작!', '무기는 하나만 들 수 있어요. 섬에서 떨어지면 다쳐요'); sound.play('go'); this.cd = {}; this.slot = 1; }
-    if (m.phase !== 'fight') { shots.clear(); zones.clear(); this.iced = 0; this.charge = 0; this.blindT = 0; me.burning = false; }
+    if (m.phase !== 'fight') { ui.paint(0); shots.clear(); zones.clear(); this.iced = 0; this.charge = 0; this.blindT = 0; me.burning = false; }
     if (m.phase === 'end') { const w = m.winner; ui.big(!w ? '무승부' : w[0] === net.id ? '승리!' : `${w[1]} 승리`, w && w[0] === net.id ? '마지막까지 살아남았어요' : '잠시 뒤 대기실로 돌아가요', 7500); sound.play('win'); }
     if (m.phase === 'lobby') { this.zone = ROOM; ui.big(''); }
     ui.room();
@@ -1718,12 +1724,14 @@ const game = {
     this.w = m.w; this.ammo = m.ammo; this.suit = m.s || 0;
   },
   muzzle() { const d = World.dir(yaw, this.pitch), r = (zoomNow > .5 ? .25 : .13) * (this.weapon === 'dual' ? this.side : 1); return [me.x + d[0] * .7 - Math.cos(yaw) * r, me.y + World.eye(me) + d[1] * .7 - .13, me.z + d[2] * .7 + Math.sin(yaw) * r]; },
-  knock(x, z, y = 0) { const b = this.body; b.kx = x; b.kz = z; b.climb = null; b.noClimb = .35; if (y) { b.vy = Math.max(b.vy, y); b.ground = false; } b.sl = 0; this.stun = .25; shake = 1; this.charge = 0; },
+  knock(x, z, y = 0) { const b = this.body; b.kx = x; b.kz = z; b.climb = null; b.noClimb = .35; if (y) { b.vy = Math.max(b.vy, y); b.ground = false; } shake = 1; if (Math.hypot(x, z) < World.SHOVE) return; b.sl = 0; this.stun = .25; this.charge = 0; },
+  // 1인칭으로 구경하는 사람이 쏘면 그 손도 반동이 보이게
+  seen(id, w) { if (id !== this.watch || me.alive) return; recoil = Math.min(1.5, recoil + (WEAPONS[w].auto ? .45 : 1)); flash = .05; this.side = -this.side; },
   quake(d) { shake = Math.max(shake, Math.min(4, 9 / (1 + d * .6))); },
   hurt(hp, by) { this.hp = hp; shake = 1; const o = net.manOf(by); ui.hurt(o && by !== net.id ? angle(yaw - Math.atan2(o.x - me.x, o.z - me.z)) : null); sound.play('hit'); },
   mark(head) { ui.mark(head); sound.play(head ? 'head' : 'mark'); },
-  died(by) { this.hp = 0; this.watch = by && by !== net.id ? by : 0; ui.big('탈락', '클릭하면 다른 사람을 볼 수 있어요'); },
-  leave() { ui.stat(null); playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
+  died(by) { this.hp = 0; ui.paint(0); this.watch = by && by !== net.id ? by : 0; ui.big('탈락', '클릭: 다른 사람 보기 · 우클릭: 1인칭 전환'); },
+  leave() { ui.stat(null); ui.paint(0); playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
 };
 const eyeOf = b => [b.x, b.y + World.eye(b), b.z];
 // 화면 가운데가 가리키는 방향 (3인칭이면 카메라가 보는 지점을 향하도록 고친다)
@@ -1762,7 +1770,7 @@ function smash() { const a = aim(), h = World.ray(space, a.e, a.d, 6.5); if (me.
 // ---------- 공격 ----------
 // first = 방금 누름, 아니면 누르고 있는 중
 function act(first) {
-  if (!playing || !me.alive || net.holder(net.id) || game.stun > 0 || game.iced > 0) return;
+  if (!playing || !me.alive || net.holder(net.id) || game.iced > 0) return;
   const now = performance.now(); if (first) game.since = now;
   if (game.name === 'build') {
     if (now - game.last < (first ? 60 : 220)) return;
@@ -1857,12 +1865,14 @@ function press() {
   if (!me.alive) { const l = [...net.others()].filter(o => o.man.alive).map(o => o.id); game.watch = l[(l.indexOf(game.watch) + 1) % l.length] || 0; return; }
   fireHeld = true; act(true);
 }
+// 오른쪽 버튼: 탈락한 뒤에는 관전 시점 바꾸기
+function alt() { if (!me.alive) { game.spy = !game.spy; return; } altHeld = true; stab(); }
 // 총검은 오른쪽 버튼으로 찌른다
-function stab() { const g = WEAPONS[game.weapon]; if (g.alt && me.alive && game.name === 'fight' && !game.iced && game.stun <= 0 && game.ready(game.weapon + '+')) strike(game.weapon, g.alt, 1, true); }
+function stab() { const g = WEAPONS[game.weapon]; if (g.alt && me.alive && game.name === 'fight' && !game.iced && game.ready(game.weapon + '+')) strike(game.weapon, g.alt, 1, true); }
 view.addEventListener('mousedown', e => {
   e.preventDefault(); if (!playing) return; sound.wake();
   if (e.button === 0) press();
-  if (e.button === 2) { altHeld = true; stab(); }
+  if (e.button === 2) alt();
   drag = true; if (document.pointerLockElement !== view) lock();
 });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -1915,7 +1925,7 @@ addEventListener('wheel', e => {
 }, { passive: false });
 if (TOUCH) document.body.classList.add('touch');
 const hold = (id, down, up) => { $(id).addEventListener('touchstart', e => { e.preventDefault(); sound.wake(); down(); }, { passive: false }); for (const ev of ['touchend', 'touchcancel']) $(id).addEventListener(ev, up); };
-hold('duck', () => touchDuck = true, () => touchDuck = false); hold('jump', () => touchJump = true, () => touchJump = false); hold('hit', press, () => fireHeld = false); hold('grab', () => { altHeld = true; stab(); }, () => altHeld = false);
+hold('duck', () => touchDuck = true, () => touchDuck = false); hold('jump', () => touchJump = true, () => touchJump = false); hold('hit', press, () => fireHeld = false); hold('grab', alt, () => altHeld = false);
 let sid = null, lid = null, lx = 0, ly = 0;
 const moveStick = t => {
   const r = $('stick').getBoundingClientRect();
@@ -1974,20 +1984,20 @@ const hands = (() => {
   const L = arm(), R = arm(), held = new THREE.Group(), held2 = new THREE.Group(), glow = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffcf5e })); sc.add(held, held2, glow);
   let shown = '', bob = 0;
   const set = (o, to, from, k) => { o.p = o.p ? o.p.map((q, i) => q + (to[i] - q) * k) : to.slice(); o.h.position.set(...o.p); v.set(o.p[0] - from[0], o.p[1] - from[1], o.p[2] - from[2]); const n = v.length(); o.a.scale.y = n; o.a.position.set((o.p[0] + from[0]) / 2, (o.p[1] + from[1]) / 2, (o.p[2] + from[2]) / 2); o.a.quaternion.setFromUnitVectors(up, v.normalize()); };
-  return { draw(dt) {
-    const w = game.name === 'build' ? 'hammer' : me.weapon, g0 = WEAPONS[w] || {}, gun = aims(w), thrown = !!g0.hand, now = performance.now(), climb = me.climb > .5;
-    const face = w === 'card' ? 'card' + game.suit : w;
-    if (shown !== face) { shown = face; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children[0].material = metal; g.rotation.y = Math.PI; g.scale.setScalar(w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; q.add(g); } } }    bob += dt * Math.hypot(game.body.vx, game.body.vz) * 1.7; const a = me.ground ? me.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * 22);
-    let r = [.25, -.2, -.5], q = [-.25, -.22, -.48]; const h = me.hit < 1 ? Math.sin(Math.PI * Math.min(1, me.hit * 1.15)) : 0;
+  return { draw(dt, m = me) {
+    const w = game.name === 'build' ? 'hammer' : m.weapon, g0 = WEAPONS[w] || {}, gun = aims(w), thrown = !!g0.hand, now = performance.now(), climb = m.climb > .5;
+    const face = w === 'card' ? (m === me ? 'card' + game.suit : 'card') : w;
+    if (shown !== face) { shown = face; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children[0].material = metal; g.rotation.y = Math.PI; g.scale.setScalar(w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; q.add(g); } } }    bob += dt * (m === me ? Math.hypot(game.body.vx, game.body.vz) : m.amp * 4.5) * 1.7; const a = m.ground ? m.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * 22);
+    let r = [.25, -.2, -.5], q = [-.25, -.22, -.48]; const h = m.hit < 1 ? Math.sin(Math.PI * Math.min(1, m.hit * 1.15)) : 0;
     if (gun) { r = [lerp(.2, 0, scope), lerp(-.23, -.185, scope), -.44 + recoil * .05]; q = g0.two ? [-r[0] + (scope > .3 ? .12 : 0), r[1], r[2]] : [r[0] - .02, r[1] + .01, r[2] - (w === 'pistol' ? .03 : .22)]; if (w === 'shield') { r = [.16, -.26 + h * .1, -.5 - h * .3]; q = [-.1, -.28 + h * .1, -.5 - h * .3]; } if (w === 'saw') r[2] -= .05; if (game.charge) { const c = Math.min(1, (now - game.charge) / g0.charge); if (w === 'bow') { q = [r[0] - .02, r[1] + .04, r[2] + .02 + c * .14]; } else { r[0] += (Math.random() - .5) * .012 * c; r[1] += (Math.random() - .5) * .012 * c; } } }
     else if (w !== 'fist' && !(w === 'claws')) { r = [.27 - h * .25, -.25 + h * .1, -.5 - h * .22]; q = [-.34, -.48, -.4]; }
-    else if (h) { const o = me.hitSide > 0 ? r : q; o[0] *= 1 - h * .75; o[1] += h * .2; o[2] -= h * .42; }
-    if (me.hold > .3) { r = [.2, -.14, -.66]; q = [-.2, -.14, -.66]; }
-    if (climb) { const g = Math.sin(me.phase * Math.PI * 2) * .08; r = [.28, .06 + g, -.5]; q = [-.28, .06 - g, -.5]; }
+    else if (h) { const o = m.hitSide > 0 ? r : q; o[0] *= 1 - h * .75; o[1] += h * .2; o[2] -= h * .42; }
+    if (m.hold > .3) { r = [.2, -.14, -.66]; q = [-.2, -.14, -.66]; }
+    if (climb) { const g = Math.sin(m.phase * Math.PI * 2) * .08; r = [.28, .06 + g, -.5]; q = [-.28, .06 - g, -.5]; }
     r[0] += bx; q[0] += bx; r[1] += by; q[1] += by;
     set(R, r, [.36, -.62, -.02], k); set(L, q, [-.36, -.62, -.02], k);
     held.visible = !climb; held.position.set(R.p[0], R.p[1] + .04, R.p[2]); held.rotation.x = gun ? recoil * .09 : w === 'hammer' ? .25 - h * 1.2 : .25 - h * .5; held.rotation.y = !gun && !thrown && w !== 'hammer' ? h * (g0.sweep || w === 'katana' || w === 'blood' ? 1.3 : .7) : 0; held.rotation.z = w === 'minigun' && fireHeld ? now * .03 : 0;
-    if (w === 'bat' || w === 'katana' || w === 'blood') { held.rotation.x += .55 * (1 - h); held.rotation.z = -.25; } if (me.hit < 1 && thrown && me.hit < .5) held.visible = false;
+    if (w === 'bat' || w === 'katana' || w === 'blood') { held.rotation.x += .55 * (1 - h); held.rotation.z = -.25; } if (m.hit < 1 && thrown && m.hit < .5) held.visible = false;
     held2.visible = !climb; held2.position.set(L.p[0], L.p[1] + .04, L.p[2]); held2.rotation.x = held.rotation.x;
     const hd = g0.two && game.side < 0 ? L : R; glow.visible = flash > 0 && gun && !g0.melee && !['bow', 'staff', 'summon', 'sleep', 'hole', 'portal', 'ice', 'laser', 'flame'].includes(w); glow.position.set(hd.p[0], hd.p[1] + .1, hd.p[2] - (LEN[w] || .4) * .76 - .03);
     cam.aspect = camera.aspect; cam.updateProjectionMatrix(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(sc, cam); renderer.autoClear = true;
@@ -2005,11 +2015,12 @@ function draw(dt) {
   if (!mine || (odd = !odd)) refresh(me);
   me.x = lerp(prev.x, me.x, k); me.y = lerp(prev.y, me.y, k); me.z = lerp(prev.z, me.z, k);
   place(me, dt); net.draw(dt);
-  const other = !me.alive && net.manOf(game.watch), who = other && other.alive ? other : me;
+  const other = !me.alive && net.manOf(game.watch), who = other && other.alive ? other : me, spy = who !== me && game.spy;
   if (!me.alive && who === me) { const o = [...net.others()].find(o => o.man.alive); if (o && me.dead > .97) game.watch = o.id; }
   const first = me.alive && zoomNow === 0 && playing, dist = me.alive ? (playing ? zoomNow : 4.5) : 3.6;
-  const d = World.dir(yaw, game.pitch), eyeY = who === me ? (eyeNow += (World.eye(me) - eyeNow) * (1 - Math.exp(-dt * 20))) : World.eye(who), e = [who.x, who.y + eyeY, who.z];
+  const d = spy ? World.dir(who.yaw, who.pitch) : World.dir(yaw, game.pitch), eyeY = who === me || spy ? (eyeNow += (World.eye(who) - eyeNow) * (1 - Math.exp(-dt * 20))) : World.eye(who), e = [who.x, who.y + eyeY, who.z];
   if (first) camera.position.set(e[0], e[1] - .1 * Math.sin(Math.PI * me.land) * (me.land < 1 ? 1 : 0), e[2]);
+  else if (spy) { camera.position.set(...e); who.group.visible = false; }     // 그 사람의 눈으로
   else {
     // 어깨 너머. 벽이나 건설물에 파묻히지 않게 당긴다
     const side = Math.min(.5, dist * .3), to = [-d[0] * dist - Math.cos(yaw) * side, -d[1] * dist + .12, -d[2] * dist + Math.sin(yaw) * side], l = Math.hypot(...to), n = to.map(v => v / l), t = Math.max(.1, World.ray(space, e, n, l + .2).t - .2);
@@ -2021,7 +2032,7 @@ function draw(dt) {
   if (first) me.body.mesh.material = unseen; me.grip.visible = me.grip2.visible = !first; for (const q of me.eyes) q.m.visible = !first; me.group.visible = me.alive || me.dead < .98;
   zoneMesh.visible = game.name === 'fight' && game.zone < ROOM - .02; zoneMesh.scale.set(Math.max(.01, game.zone), 1, Math.max(.01, game.zone));
   renderer.render(scene, camera);
-  if (first && !(scope > .6 && WEAPONS[game.weapon].zoom)) hands.draw(dt);
+  if (first && !(scope > .6 && WEAPONS[game.weapon].zoom)) hands.draw(dt); else if (spy) hands.draw(dt, who);
   [me.x, me.y, me.z] = real;
   ui.draw(dt);
 }
@@ -2038,6 +2049,15 @@ const ui = (() => {
   const self = {
     say(t) { $('msg').textContent = t; }, held(t) { show('held', t); text('held', t); },
     start(why) { playing = false; $('start').hidden = false; self.say(why || ''); self.room(); },
+    // 화면에 튄 페인트. 한 번 그려 두고 흘러내리다 사라지는 건 CSS 가 한다
+    paint(ms) {
+      const box = $('paint'); if (!ms) { box.textContent = ''; return; } while (box.children.length > 9) box.firstChild.remove();
+      const c = document.createElement('canvas'), g = c.getContext('2d'), R = Math.random, first = !box.children.length; c.width = 300; c.height = 420; g.fillStyle = ['#ff4f9a', '#35b8f0', '#ffc62e', '#4ccf6e', '#9a5be0'][R() * 5 | 0];
+      const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+      dot(150, 150, 82); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283 + R() * .3, d = 78 + R() * 26; dot(150 + Math.cos(a) * d, 150 + Math.sin(a) * d, 10 + R() * 20); } for (let i = 0; i < 9; i++) { const a = R() * 7, d = 115 + R() * 28; dot(150 + Math.cos(a) * d, 150 + Math.sin(a) * d, 3 + R() * 6); }
+      for (let i = 0; i < 4; i++) { const x = 85 + i * 42 + R() * 14, l = 60 + R() * 130, w = 7 + R() * 7; g.fillRect(x - w / 2, 170, w, l); dot(x, 170 + l, w * .8); }
+      const s = (first ? 62 : 42) + R() * 16; c.style.cssText = `width:${s}vmin;left:${first ? 38 + R() * 24 : 12 + R() * 76}%;top:${first ? 38 + R() * 20 : 12 + R() * 70}%;animation-duration:${ms}ms`; setTimeout(() => c.remove(), ms); box.append(c);
+    },
     stat(m, id) {
       show('stat', !!m); if (!m) return; const box = $('stat'); box.textContent = '';
       const add = (cls, a, b) => { const d = document.createElement('div'); d.className = cls; for (const t of [a, b]) { const s = document.createElement('span'); s.textContent = t; d.append(s); } box.append(d); };
@@ -2070,7 +2090,7 @@ const ui = (() => {
       show('big', now < bigT);
       show('scope', play && scope > .6 && WEAPONS[game.weapon].zoom && zoomNow === 0);
       show('life', play && (n === 'fight' || n === 'ready')); text('hp', String(game.hp)); $('fill').style.width = game.hp / World.HP * 100 + '%'; $('fill').classList.toggle('low', game.hp <= World.HP * .3);
-      const wg = WEAPONS[game.weapon], gun = !!wg.ammo, no = !!(play && !wg.melee && !wg.hand && !wg.cone && blocked()); $('cross').classList.toggle('no', no); show('cross', play && (no || !(scope > .6 && wg.zoom)));
+      const watch0 = !me.alive && playing && net.nameOf(game.watch), wg = WEAPONS[game.weapon], gun = !!wg.ammo, no = !!(play && !wg.melee && !wg.hand && !wg.cone && blocked()); $('cross').classList.toggle('no', no); show('cross', !!watch0 && game.spy || play && (no || !(scope > .6 && wg.zoom)));
       // 남은 탄환·내구도: 오른쪽 아래에 크게, 얼마 안 남으면 조준점 밑에도
       const fight = play && n === 'fight', low = gun && game.ammo <= (wg.ammo > 3 ? wg.ammo * .25 : wg.ammo > 1 ? 1 : 0);
       show('ammo', fight); if (fight) { text('ammoW', wg.suits ? `${wg.name} ${wg.suits[game.suit].mark}` : wg.name); text('ammoN', gun ? String(game.ammo) : '∞'); text('ammoK', gun ? (wg.unit || (wg.hand ? '개' : '발')) + (game.ammo <= wg.ammo && wg.ammo > 1 ? ' / ' + wg.ammo : '') : '안 부서짐'); $('ammoF').style.width = (gun ? Math.min(1, game.ammo / wg.ammo) * 100 : 100) + '%'; $('ammo').classList.toggle('low', low); const pip = gun && wg.ammo > 1 && wg.ammo <= 16 ? 100 / wg.ammo + '%' : ''; if (pip !== pips) { pips = pip; $('ammoB').style.setProperty('--pip', pip || '100%'); } }
@@ -2088,7 +2108,7 @@ const ui = (() => {
       let near = null; if (play && n === 'fight' && game.w) for (const i of items.map.values()) if (i.w !== 'potion' && i.w !== game.w && Math.hypot(i.x - me.x, i.z - me.z) < 1.5 && Math.abs(i.y - me.y) < 1.2) near = i;
       show('take', near); if (near) text('take', `E ${WEAPONS[near.w].name}(으)로 바꾸기`);
       const watch = !me.alive && net.nameOf(game.watch);
-      text('note', watch ? `${watch} 구경 중 · 클릭: 다음 사람` : !play ? '' : me.climbing ? 'W/S 오르내리기 · 손을 떼면 매달리기 · 스페이스 뛰어내리기' : n === 'build' ? (game.piece === HAMMER ? '부술 것을 겨누고 클릭' : game.why && game.why !== '…' ? game.why : `남은 조각 ${game.pieces - game.built}`) : game.iced > 0 ? (game.nap ? '쿨쿨… 맞으면 깨요' : '꽁꽁 얼었어요!') : now < game.tipT ? game.tip : '');
+      text('note', watch ? `${watch} 구경 중 · 클릭: 다음 사람 · 우클릭: ${game.spy ? '3인칭' : '1인칭'}` : !play ? '' : me.climbing ? 'W/S 오르내리기 · 손을 떼면 매달리기 · 스페이스 뛰어내리기' : n === 'build' ? (game.piece === HAMMER ? '부술 것을 겨누고 클릭' : game.why && game.why !== '…' ? game.why : `남은 조각 ${game.pieces - game.built}`) : game.iced > 0 ? (game.nap ? '쿨쿨… 맞으면 깨요' : '꽁꽁 얼었어요!') : now < game.tipT ? game.tip : '');
       $('note').classList.toggle('bad', play && n === 'build' && !!game.why && game.why !== '…' && !me.climbing);
       text('help', n === 'build' ? '좌클릭 짓기 · 휠 고르기 · R 돌리기 · Q 부수기 · 우클릭 잡기 · V 시점' : n === 'fight' ? '좌클릭 공격 · 우클릭 조준(총) / 잡기(근접·던지기) · 휠 무기↔맨손 · E 바꿔 들기 · C·Ctrl 앉기' : 'WASD 이동 · Shift 달리기 · C·Ctrl 앉기 · 달리다 C·Ctrl 슬라이딩 · 스페이스 점프 · 벽에 대고 점프 후 W 등반 · V 1인칭/3인칭');
     }
@@ -2134,7 +2154,7 @@ $('copy').addEventListener('click', async () => {
 if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
-window.__room = { steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
+window.__room = { ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
 
 })();
 </script></body></html>
