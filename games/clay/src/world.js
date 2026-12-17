@@ -57,7 +57,6 @@ const World = (() => {
     if (boxes.some(b => space.hits(b))) return '겹쳐요';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => SEATS.some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
-    if (o.y > 0 && !boxes.some(b => space.hits([b[0] - .02, b[1] - .02, b[2] - .02, b[3] + .02, b[4] + .02, b[5] + .02]))) return '떠 있어요';
     return '';
   }
 

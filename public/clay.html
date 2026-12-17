@@ -140,7 +140,6 @@ const World = (() => {
     if (boxes.some(b => space.hits(b))) return '겹쳐요';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => SEATS.some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
-    if (o.y > 0 && !boxes.some(b => space.hits([b[0] - .02, b[1] - .02, b[2] - .02, b[3] + .02, b[4] + .02, b[5] + .02]))) return '떠 있어요';
     return '';
   }
 
@@ -1258,7 +1257,7 @@ function plan() {
   if (t.n) {
     const p = a.e.map((v, i) => v + a.d[i] * t.t); x = p[0] + t.n[0] * w / 2; z = p[2] + t.n[2] * d / 2;
     y = t.n[1] > 0 ? p[1] : t.n[1] < 0 ? p[1] - h : Math.max(0, Math.floor((p[1] - Math.min(.25, h / 4)) / .5) * .5);
-  } else { x = a.e[0] + Math.sin(a.yaw) * 4; z = a.e[2] + Math.cos(a.yaw) * 4; y = World.floorAt(space, x, z, game.body.y + 1); }
+  } else { const p = a.e.map((v, i) => v + a.d[i] * 4); x = p[0]; z = p[2]; y = Math.max(0, Math.min(World.TALL - h, p[1] - h / 2)); const f = World.floorAt(space, x, z, y); if (y - f < .8) y = f; }   // 허공을 보면 4m 앞 공중에. 바닥에 가까우면 바닥에 붙인다
   const o = World.snap({ k, r, x, y, z }); game.spot = o;
   game.why = game.built >= game.pieces ? '더 지을 수 없어요' : World.whyNot(space, o, [game.body, ...[...net.others()].map(q => q.man)]);
   ghost.show(o, !game.why);
