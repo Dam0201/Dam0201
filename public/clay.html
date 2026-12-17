@@ -1731,7 +1731,27 @@ view.addEventListener('mousedown', e => {
 });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mouseup', e => { if (e.button === 0) fireHeld = false; if (e.button === 2) altHeld = false; if (!e.buttons) drag = false; });
-addEventListener('mousemove', e => { if (playing && (drag || document.pointerLockElement === view)) look(e.movementX || 0, e.movementY || 0); });
+// 브라우저가 마우스를 가둬 둔 동안 가끔 수백 픽셀짜리 가짜 이동을 하나 끼워 보낸다 (화면이 튕김).
+// 갑자기 너무 큰 이동은 잠깐 붙잡아 두고, 바로 다음 이동도 같은 쪽으로 크면 진짜로 보고 합쳐서 돌린다.
+const steady = (() => {
+  let speed = 0, last = 0, held = null;   // speed = 최근 빠르기 (픽셀/ms)
+  return {
+    reset() { speed = 0; held = null; last = 0; },
+    move(x, y, t) {
+      const d = Math.hypot(x, y); if (!d) return null;
+      const gap = t - last, dt = Math.max(4, Math.min(50, gap)); last = t;
+      if (gap > 100) { speed = 0; held = null; }
+      if (held) {
+        const h = held, l = Math.hypot(h[0], h[1]); held = null;
+        if (d > l * .35 && x * h[0] + y * h[1] > d * l * .7) { speed = d / dt; return [x + h[0], y + h[1]]; }
+      }
+      if (d > Math.max(110, speed * dt * 3.5)) { held = [x, y]; return null; }
+      speed += (d / dt - speed) * .5; return [x, y];
+    }
+  };
+})();
+document.addEventListener('pointerlockchange', () => steady.reset());
+addEventListener('mousemove', e => { if (!playing || !(drag || document.pointerLockElement === view)) return; const m = steady.move(e.movementX || 0, e.movementY || 0, e.timeStamp); if (m) look(m[0], m[1]); });
 $('full').addEventListener('click', () => { $('full').blur(); toggleFull(); });
 const gfx = () => { $('gfx').textContent = `화질 ${quality.label}` + (quality.fps ? ` · ${quality.fps}fps` : '') + (net.rtt && !net.local ? ` · ${net.rtt}ms` : ''); };
 $('gfx').addEventListener('click', () => { $('gfx').blur(); quality.next(); gfx(); }); setInterval(gfx, 1000);
@@ -1964,7 +1984,7 @@ $('copy').addEventListener('click', async () => {
 if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
-window.__room = { sound, quality, fx, shots, zones, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
+window.__room = { steady, sound, quality, fx, shots, zones, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
 
 })();
 </script></body></html>
