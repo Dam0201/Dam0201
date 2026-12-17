@@ -305,15 +305,23 @@ function attach(wss, over) {
       all(r, { t: 'beam', id: p.id, e: b.pts.map(q => q.map(n)) }, p); if (hit) { const dmg = g.dmg * (hit.head ? R.head : 1); if (!guarded(r, hit.who, hit.src, dmg)) hurt(r, hit.who, dmg, p, w, hit.head); } else if (b.id) smash(r, b.id, g.dmg);
       spend(r, p); return;
     }
+    if (g.boom) {                               // 쏘는 순간 닿은 자리에서 터진다
+      const d = toward(look), { h, t, who } = cast(gun, d), e = gun.map((q, k) => q + d[k] * Math.max(0, t - .05));
+      all(r, { t: 'shot', id: p.id, w, c, e: [e.map(n)] }); spend(r, p);
+      if (who || h.n) { all(r, { t: 'end', id: 0, w, x: n(e[0]), y: n(e[1]), z: n(e[2]), c }); explode(r, p, w, g, e, c); }
+      return;
+    }
+    const pull = g.charge ? .2 + .8 * c : 1;    // 덜 당기면 약하다
     for (let i = 0; i < (g.pellets || 1); i++) {
       const a = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, d = toward(World.dir(m.yaw + Math.cos(a) * s / Math.max(.3, Math.cos(m.pt)), m.pt + Math.sin(a) * s)), { h, t, who, head } = cast(gun, d);
       ends.push(d.map((v, k) => Math.round((gun[k] + v * t) * 100) / 100));
-      if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += World.power(g, t) * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
-      else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + World.power(g, t));
+      if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += World.power(g, t) * pull * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
+      else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + World.power(g, t) * pull);
     }
-    all(r, { t: 'shot', id: p.id, w, e: ends }); spend(r, p);
+    all(r, { t: 'shot', id: p.id, w, c, e: ends }); spend(r, p);
+    if (g.freeze) all(r, { t: 'end', id: 0, w, x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
     for (const [id, d] of broke) smash(r, id, d);
-    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) hurt(r, o, e.d, p, w, e.head);
+    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); }
   }
   function past(o, at) {
     const h = o.hist; if (!h.length || at >= h[h.length - 1][0]) return o;

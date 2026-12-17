@@ -5,18 +5,20 @@ const World = (() => {
   // 앉으면 눈과 총도 내려간다
   const isLow = p => (p.h || H) < H - .01, eye = p => isLow(p) ? .92 : EYE, gunAt = p => isLow(p) ? .68 : GUN;
   const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
-  const GRAV = 17, JUMP = 5.7, PAD = 14, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
+  const GRAV = 17, JUMP = 5.7, PAD = 14, BOOST = 14, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
   // 크기는 [가로, 높이, 깊이]
   const PIECES = [
     { name: '상자', size: [1, 1, 1] }, { name: '벽', size: [3, 2.5, .5] }, { name: '판', size: [3, .5, 3] },
     { name: '기둥', size: [1, 3, 1] }, { name: '계단', size: [2, 2, 2], stair: true },
-    { name: '점프패드', size: [1.5, .25, 1.5], pad: true }
+    { name: '점프패드', size: [1.5, .25, 1.5], pad: true },
+    { name: '가속패드', size: [1.5, .25, 1.5], boost: true }
   ];
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
   const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
   // 각자의 자리 (가장자리를 따라 8곳)
   const SEATS = [[-19, -19], [19, 19], [19, -19], [-19, 19], [0, -19], [0, 19], [-19, 0], [19, 0]];
 
+  const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   const dims = (k, r) => { const [w, h, d] = PIECES[k].size; return r & 1 ? [d, h, w] : [w, h, d]; };
   function boxesOf(o) {
     const [w, h, d] = dims(o.k, o.r);
@@ -38,10 +40,10 @@ const World = (() => {
   function makeSpace() {
     const FLOOR = [-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM]; FLOOR.id = 0;   // 떠 있는 섬. 밖으로 나가면 떨어진다
     const objs = new Map(); let solid = [FLOOR];
-    const rebuild = () => { solid = [FLOOR]; for (const o of objs.values()) for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; solid.push(b); } };
+    const rebuild = () => { solid = [FLOOR]; for (const o of objs.values()) for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; solid.push(b); } };
     return {
       objs, get solid() { return solid; },
-      add(o) { o.boxes = boxesOf(o); objs.set(o.id, o); for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; solid.push(b); } },
+      add(o) { o.boxes = boxesOf(o); objs.set(o.id, o); for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; solid.push(b); } },
       remove(id) { if (objs.delete(id)) rebuild(); },
       clear() { objs.clear(); solid = [FLOOR]; },
       hits(box) { return solid.some(b => over(box, b)); }
@@ -126,7 +128,8 @@ const World = (() => {
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
     if (press && p.ground) { p.vy = JUMP; p.ground = false; }
-    const dx = (p.vx + p.kx) * dt, dz = (p.vz + p.kz) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
+    const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
+    const dx = (p.vx + p.kx + (bo && p.bd[0] * bo)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
     const ax = slide(space, p, 0, dx), az = slide(space, p, 2, dz);
     if (p.ground && (Math.abs(ax - dx) > 1e-5 || Math.abs(az - dz) > 1e-5)) {
       // 낮은 턱은 걸어서 올라간다
@@ -134,13 +137,18 @@ const World = (() => {
       if (Math.hypot(bx, bz) > Math.hypot(ax, az) + 1e-4) { p.x = t.x; p.y = t.y; p.z = t.z; }
     }
     if (p.sl > 0 && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .3) { p.sl = 0; p.rest = SLIDE.rest; }   // 벽에 부딪히면 멈춘다
+    if (bo && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .2) p.bt = 0;
     if (Math.abs(p.kx) + Math.abs(p.kz) < .1) { p.kx = p.kz = 0; if (dt > 0) { if (p.x === from.x) p.vx = 0; if (p.z === from.z) p.vz = 0; } }
     p.vy -= GRAV * dt;
     const want = p.vy * dt, got = slide(space, p, 1, want);
     p.ground = want < 0 && got > want + 1e-7;
     if (got !== want) p.vy = 0;
-    // 점프패드를 밟으면 높이 튀어 오른다
-    if (p.ground) { const me = bodyBox(p); if (space.solid.some(b => b.pad && Math.abs(me[1] - b[4]) < .02 && me[0] < b[3] && me[3] > b[0] && me[2] < b[5] && me[5] > b[2])) { p.vy = PAD; p.ground = false; p.sl = 0; p.noClimb = .25; p.padded = true; } }
+    // 점프패드를 밟으면 높이 튀어 오르고, 가속패드를 밟으면 화살표 쪽으로 쏜살같이 나간다
+    if (p.ground) {
+      const me = bodyBox(p), on = space.solid.filter(b => (b.pad || b.boost) && Math.abs(me[1] - b[4]) < .02 && me[0] < b[3] && me[3] > b[0] && me[2] < b[5] && me[5] > b[2]), go = on.find(b => b.boost);
+      if (go) { if (!(p.bt > .5)) p.boosted = true; p.bt = .9; p.bd = go.boost; }
+      if (on.some(b => b.pad)) { p.vy = PAD; p.ground = false; p.sl = 0; p.noClimb = .25; p.padded = true; }
+    }
     // 공중에서 벽을 보고 앞으로 가면: 넘을 만한 높이면 손 짚고 넘고, 더 높으면 (다 뛰어오른 뒤) 달라붙는다
     if (!p.ground && i.f > 0 && p.noClimb <= 0) {
       for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -210,6 +218,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
