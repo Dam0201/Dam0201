@@ -1261,6 +1261,8 @@ const zones = (() => {
     },
     clear() { for (const f of map.values()) scene.remove(f.g); map.clear(); for (const l of gates.values()) for (const g of l) scene.remove(g); gates.clear(); },
     pull(b, dt) { for (const f of map.values()) if (f.kind === 'hole') World.pull(b, f, dt); },
+    // 두 점 사이를 연기가 가리는가
+    hides(a, b) { for (const f of map.values()) if (f.kind === 'smoke' && f.age > .4 && f.life - f.age > .6) { const p = [f.x, f.y + 1, f.z], v = b.map((q, i) => q - a[i]), t = Math.max(0, Math.min(1, v.reduce((s, q, i) => s + q * (p[i] - a[i]), 0) / (v.reduce((s, q) => s + q * q, 0) || 1))); if (Math.hypot(...a.map((q, i) => q + v[i] * t - p[i])) < f.r * .8) return true; } return false; },
     // 카메라가 연기 속인가 (0~1)
     fog() { let k = 0; const c = camera.position; for (const f of map.values()) if (f.kind === 'smoke') k = Math.max(k, Math.min(1, (f.r * .95 - Math.hypot(c.x - f.x, (c.y - f.y - 1) * 1.2, c.z - f.z)) / .8) * Math.min(1, f.age, f.life - f.age)); return Math.max(0, k); },
     draw(dt) {
@@ -1589,6 +1591,17 @@ const net = (() => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
     s.scale.set(1.5, .25, 1); s.position.y = 2.02; return s;
   }
+  // 이름표: 머리나 몸이 실제로 보일 때만. 벽이나 연기 뒤에 있으면 서서히 사라진다
+  function plate(o, dt) {
+    const m = o.man, s = m.tag, c = camera.position;
+    if (!m.alive) { s.visible = false; o.see = 0; return; }
+    if ((o.look = (o.look || 0) - 1) < 0) {
+      o.look = 4; const from = [c.x, c.y, c.z];
+      o.seen = [World.eye(m) + .1, .8].some(y => { const v = [m.x - c.x, m.y + y - c.y, m.z - c.z], l = Math.hypot(...v) || .01; return !World.ray(space, from, v.map(q => q / l), l).n && !zones.hides(from, [m.x, m.y + y, m.z]); });
+    }
+    o.see = Math.max(0, Math.min(1, (o.see || 0) + (o.seen ? dt / .12 : -dt / .08))); s.visible = o.see > .02; s.material.opacity = o.see;
+    const k = Math.max(1, Math.min(8, Math.hypot(m.x - c.x, m.y - c.y, m.z - c.z) / 3.8)) * camera.fov / 78;   // 멀어도 읽히게 s.scale.set(1.5 * k, .25 * k, 1); s.position.y = (m.h || World.H) + .14 + .1 * k;
+  }
   function add([i, nm, x, y, z, yw, bot, alive]) {
     if (i === id || list.has(i)) return;
     const man = makeMan(false); Object.assign(man, { x, y, z, yaw: yw, alive: !!alive });
@@ -1718,7 +1731,7 @@ const net = (() => {
     draw(dt) {
       const all = [...list.values()], until = performance.now() + 2.5, cp = camera.position, e = camera.matrixWorld.elements; frameN++;
       if (off !== null) { const at = performance.now() - off - delay; for (const o of all) spot(o, at); stick(); }
-      for (const o of all) { place(o.man, dt); o.gone = o.man.alive ? 0 : (o.gone || 0) + dt; o.man.group.visible = o.gone < 2.5; o.man.tag.visible = o.man.alive && (game.name !== 'fight' || !me.alive); }
+      for (const o of all) { place(o.man, dt); o.gone = o.man.alive ? 0 : (o.gone || 0) + dt; o.man.group.visible = o.gone < 2.5; plate(o, dt); }
       // 가까운 사람은 곱고 자주, 멀거나 화면 밖인 사람은 성기고 가끔 빚는다. 한 프레임에 쓰는 시간도 정해 둔다
       for (let i = 0; i < all.length; i++) {
         const o = all[turnIdx++ % all.length], m = o.man; if (!m.group.visible) continue;
