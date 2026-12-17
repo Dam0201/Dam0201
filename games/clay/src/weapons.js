@@ -1,0 +1,43 @@
+// ---------- 무기 표 (서버와 화면이 함께 쓴다). 숫자를 바꾸면 바로 반영된다 ----------
+// dmg 데미지, gap 공격 간격(ms), ammo 쓸 수 있는 횟수(없으면 무한), auto 누르고 있으면 계속, n 나올 확률 무게
+// 근접: melee 닿는 거리, sweep 앞의 모두, push 밀치는 힘, wall 건설물 데미지, fuel 휘두를 때 횟수가 준다
+// 총: spread 퍼짐, pellets 한 번에 몇 발, fall [그대로인 거리, 최저가 되는 거리, 최저 배율], kick 쏜 사람이 밀리는 힘
+// 날아가는 것: proj { speed, grav, lift }, boom { radius, smash, push } 터지는 범위. hand 손에 들고 던지는 것
+// move 들고 있을 때 빠르기, charge 다 모으는 시간, spin 돌기 시작하는 시간, pose 'aim' 총처럼 겨누는 자세
+const WEAPONS = {
+  fist: { name: '맨손', dmg: 8, gap: 360, melee: 1.15, push: 5.5, wall: 12 },
+  knife: { n: 5, name: '칼', dmg: 45, gap: 380, melee: 1.8, push: 2.5, wall: 34, tip: '빠르고 아픈 근접 무기' },
+  katana: { n: 4, name: '일본도', dmg: 60, gap: 560, melee: 2.5, push: 2, wall: 50, tip: '길고 한 방이 아픈 칼' },
+  bat: { n: 4, name: '야구 방망이', dmg: 32, gap: 750, melee: 2.3, sweep: true, push: 15, wall: 60, tip: '앞에 있는 모두를 멀리 날려요. 맵 밖으로도!' },
+  claws: { n: 4, name: '울버린 발톱', dmg: 20, gap: 170, melee: 1.7, auto: true, wall: 22, climb: 1.8, two: true, tip: '누르고 있으면 마구 할퀴고, 벽도 빨리 타요' },
+  saw: { n: 4, name: '전기톱', dmg: 13, gap: 90, melee: 1.9, auto: true, fuel: true, ammo: 110, wall: 34, move: .9, pose: 'aim', tip: '대고 있으면 계속 갈려요. 건설물도 금방 부숴요' },
+  duck: { n: 3, name: '러버덕', dmg: 3, gap: 45, melee: 1.5, auto: true, wall: 2, tip: '약하지만 엄청나게 빨라요. 꽥꽥꽥꽥' },
+  shield: { n: 4, name: '방패', dmg: 15, gap: 700, melee: 1.6, push: 13, wall: 30, ammo: 180, guard: true, move: .85, pose: 'aim', tip: '앞에서 오는 공격을 막아요. 좌클릭은 방패치기' },
+  bayonet: { n: 4, name: '총검', dmg: 32, gap: 420, ammo: 12, spread: .006, alt: { dmg: 55, gap: 600, melee: 2.4, push: 3, wall: 40 }, tip: '좌클릭 사격, 우클릭 찌르기' },
+  pistol: { n: 5, name: '권총', dmg: 24, gap: 220, ammo: 14, spread: .008, tip: '무난하고 정확해요' },
+  dual: { n: 4, name: '쌍권총', dmg: 17, gap: 115, ammo: 28, spread: .025, two: true, auto: true, tip: '두 손으로 번갈아 쏴요' },
+  smg: { n: 5, name: '기관총', dmg: 11, gap: 90, ammo: 40, spread: .03, auto: true, tip: '누르고 있으면 계속 나가요' },
+  vector: { n: 4, name: '벡터', dmg: 8, gap: 45, ammo: 45, spread: .035, auto: true, tip: '엄청난 연사. 대신 금방 부서져요' },
+  rifle: { n: 5, name: '소총', dmg: 19, gap: 130, ammo: 30, spread: .012, auto: true, tip: '멀리서도 정확한 연사총' },
+  heavy: { n: 4, name: '기관단총', dmg: 18, gap: 85, ammo: 50, spread: .028, auto: true, move: .65, tip: '아주 강하지만 들면 느려져요' },
+  minigun: { n: 2, name: '미니건', dmg: 10, gap: 40, ammo: 170, spread: .045, auto: true, move: .45, spin: 700, tip: '잠깐 돌다가 쏟아부어요. 많이 느려져요' },
+  shotgun: { n: 5, name: '산탄총', dmg: 11, gap: 800, ammo: 7, spread: .08, pellets: 8, fall: [4, 12, .15], tip: '가까울수록 강해요' },
+  sniper: { n: 3, name: '저격총', dmg: 75, gap: 1200, ammo: 5, spread: 0, zoom: 20, tip: '우클릭으로 조준경을 봐요' },
+  giant: { n: 1.5, name: '한방포', dmg: 999, gap: 10000, ammo: 3, spread: 0, zoom: 30, move: .7, kick: 9, tip: '맞으면 무조건 한 방. 다시 쏘는 데 10초' },
+  laser: { n: 4, name: '레이저총', dmg: 30, gap: 420, ammo: 14, spread: 0, bounce: 4, tip: '건설물과 바닥에 네 번까지 튕겨요' },
+  rocket: { n: 3, name: '로켓런처', dmg: 110, gap: 1400, ammo: 3, kick: 14, proj: { speed: 24, grav: 0 }, boom: { radius: 5, smash: 3.4, push: 11 }, move: .8, tip: '크게 터져요. 반동이 아주 세니 맵 끝에선 조심!' },
+  cannon: { n: 3, name: '차지캐논', dmg: 120, gap: 400, ammo: 6, charge: 1600, proj: { speed: 38, grav: 0 }, boom: { radius: 4, smash: 3, push: 11 }, tip: '꾹 눌러 모을수록 강해요. 모으는 중엔 못 달려요' },
+  bow: { n: 4, name: '활', dmg: 80, gap: 450, ammo: 12, charge: 900, proj: { speed: 42, min: 14, grav: 7 }, tip: '꾹 눌러 당겼다 놓으세요' },
+  staff: { n: 3, name: '마법사 지팡이', dmg: 38, gap: 750, ammo: 12, proj: { speed: 14, grav: 0, home: 16 }, boom: { radius: 2.2, smash: 0, push: 6 }, tip: '마법 구슬이 상대를 쫓아가요' },
+  ice: { n: 3, name: '얼음 발사기', dmg: 10, gap: 800, ammo: 8, proj: { speed: 28, grav: 0 }, freeze: 1600, tip: '맞으면 잠깐 꽁꽁 얼어요' },
+  flame: { n: 3, name: '화염 방사기', dmg: 3, gap: 100, ammo: 100, auto: true, cone: 7, burn: 2600, tip: '가까이서 불을 뿜어요. 불이 붙으면 계속 다쳐요' },
+  shuriken: { n: 4, name: '수리검', dmg: 24, gap: 260, ammo: 16, auto: true, hand: true, proj: { speed: 32, grav: 3 }, tip: '빠르게 던져요' },
+  axe: { n: 4, name: '투척 도끼', dmg: 85, gap: 500, ammo: 1, hand: true, back: true, proj: { speed: 22, lift: 1.5, grav: 12 }, tip: '던진 뒤 주우러 가세요. 남이 주울 수도 있어요' },
+  bomb: { n: 4, name: '폭탄', dmg: 130, gap: 500, ammo: 1, hand: true, proj: { speed: 15, lift: 3, grav: 17 }, boom: { radius: 6, smash: 4, push: 10 }, tip: '닿으면 크게 터져요. 나도 다쳐요' },
+  molotov: { n: 4, name: '화염병', dmg: 9, gap: 500, ammo: 1, hand: true, proj: { speed: 15, lift: 3, grav: 17 }, field: { kind: 'fire', ms: 7000, r: 2.8 }, tip: '떨어진 곳이 한동안 불타요' },
+  flash: { n: 3, name: '섬광탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 17, lift: 3, grav: 17 }, tip: '터질 때 보고 있으면 눈이 멀어요. 나도요!' },
+  smoke: { n: 3, name: '연막탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 15, lift: 3, grav: 17 }, field: { kind: 'smoke', ms: 11000, r: 4.2 }, tip: '연기로 시야를 가려요' },
+  portal: { n: 3, name: '포탈건', dmg: 0, gap: 450, ammo: 2, tip: '두 곳에 쏘면 서로 이어져요. 두 번 쏘면 부러져요' },
+  potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
+};
+if (typeof module !== 'undefined') module.exports = WEAPONS;

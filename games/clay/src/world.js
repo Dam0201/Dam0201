@@ -1,28 +1,21 @@
-// 서버와 화면이 함께 쓰는 세계 규칙: 방, 건설 조각, 충돌, 등반, 광선
+if (typeof require === 'function' && typeof WEAPONS === 'undefined') globalThis.WEAPONS = require('./weapons.js');
+// 서버와 화면이 함께 쓰는 세계 규칙: 섬, 건설 조각, 충돌, 등반, 광선
 const World = (() => {
-  const ROOM = 16, TALL = 10, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
+  const ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
   // 앉으면 눈과 총도 내려간다
   const isLow = p => (p.h || H) < H - .01, eye = p => isLow(p) ? .92 : EYE, gunAt = p => isLow(p) ? .68 : GUN;
   const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
-  const GRAV = 17, JUMP = 5.7, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
+  const GRAV = 17, JUMP = 5.7, PAD = 14, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
   // 크기는 [가로, 높이, 깊이]
   const PIECES = [
     { name: '상자', size: [1, 1, 1] }, { name: '벽', size: [3, 2.5, .5] }, { name: '판', size: [3, .5, 3] },
-    { name: '기둥', size: [1, 3, 1] }, { name: '계단', size: [2, 2, 2], stair: true }
+    { name: '기둥', size: [1, 3, 1] }, { name: '계단', size: [2, 2, 2], stair: true },
+    { name: '점프패드', size: [1.5, .25, 1.5], pad: true }
   ];
-  const WEAPONS = {
-    fist: { name: '주먹', dmg: 8, gap: 360, melee: 1.15 },
-    knife: { name: '칼', dmg: 45, gap: 380, melee: 1.8 },
-    pistol: { name: '권총', dmg: 24, gap: 220, ammo: 14, spread: .008 },
-    smg: { name: '기관총', dmg: 11, gap: 90, ammo: 40, spread: .03, auto: true },
-    shotgun: { name: '산탄총', dmg: 11, gap: 800, ammo: 7, spread: .08, pellets: 8, fall: [4, 12, .15] },
-    sniper: { name: '저격총', dmg: 75, gap: 1200, ammo: 5, spread: 0 },
-    bomb: { name: '폭탄', dmg: 130, gap: 500, melee: 1, thrown: true, radius: 6, smash: 4 }   // radius 다치는 거리, smash 건설물이 부서지는 거리
-  };
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
   const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
-  // 각자의 자리 (벽을 따라 8곳)
-  const SEATS = [[-13, -13], [13, 13], [13, -13], [-13, 13], [0, -13], [0, 13], [-13, 0], [13, 0]];
+  // 각자의 자리 (가장자리를 따라 8곳)
+  const SEATS = [[-19, -19], [19, 19], [19, -19], [-19, 19], [0, -19], [0, 19], [-19, 0], [19, 0]];
 
   const dims = (k, r) => { const [w, h, d] = PIECES[k].size; return r & 1 ? [d, h, w] : [w, h, d]; };
   function boxesOf(o) {
@@ -43,13 +36,14 @@ const World = (() => {
   const bodyBox = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + (p.h || H), p.z + HALF];
 
   function makeSpace() {
-    const objs = new Map(); let solid = [];
-    const rebuild = () => { solid = []; for (const o of objs.values()) for (const b of o.boxes) { b.id = o.id; solid.push(b); } };
+    const FLOOR = [-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM]; FLOOR.id = 0;   // 떠 있는 섬. 밖으로 나가면 떨어진다
+    const objs = new Map(); let solid = [FLOOR];
+    const rebuild = () => { solid = [FLOOR]; for (const o of objs.values()) for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; solid.push(b); } };
     return {
       objs, get solid() { return solid; },
-      add(o) { o.boxes = boxesOf(o); objs.set(o.id, o); for (const b of o.boxes) { b.id = o.id; solid.push(b); } },
+      add(o) { o.boxes = boxesOf(o); objs.set(o.id, o); for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; solid.push(b); } },
       remove(id) { if (objs.delete(id)) rebuild(); },
-      clear() { objs.clear(); solid = []; },
+      clear() { objs.clear(); solid = [FLOOR]; },
       hits(box) { return solid.some(b => over(box, b)); }
     };
   }
@@ -57,7 +51,7 @@ const World = (() => {
   // 놓을 수 없는 이유 ('' 이면 놓을 수 있음)
   function whyNot(space, o, people) {
     const boxes = boxesOf(o);
-    if (!boxes.every(inRoom)) return '방 밖이에요';
+    if (!boxes.every(inRoom)) return '여기엔 못 지어요';
     if (boxes.some(b => space.hits(b))) return '겹쳐요';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => SEATS.some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
@@ -73,8 +67,6 @@ const World = (() => {
       if (d > 0) { const g = b[a] - me[a + 3]; if (g > -.06 && g < d) d = Math.max(0, g); }
       else { const g = b[a + 3] - me[a]; if (g < .06 && g > d) d = Math.min(0, g); }
     }
-    const lo = a === 1 ? 0 : -ROOM, hi = a === 1 ? TALL : ROOM;
-    d = Math.max(lo - me[a], Math.min(hi - me[a + 3], d));
     p[a === 0 ? 'x' : a === 1 ? 'y' : 'z'] += d;
     return d;
   }
@@ -82,21 +74,20 @@ const World = (() => {
   // (nx,nz) 쪽에 바로 붙은 벽이 높이 y0~y1 에 있는가
   function wall(space, p, nx, nz, y0, y1) {
     const r = .16, x = p.x + nx * r, z = p.z + nz * r, w = HALF - .03;
-    if (Math.abs(x) > ROOM - w || Math.abs(z) > ROOM - w) return p.y + y0 < TALL;
     return space.hits([x - w, p.y + y0, z - w, x + w, p.y + y1, z + w]);
   }
   // (nx,nz) 쪽 턱이 손 닿는 높이면 얼마나 올라가야 넘는지 (못 넘으면 0)
   const LEDGE = 1.3;
   function ledge(space, p, nx, nz, max = LEDGE) {
     const x = p.x + nx * .16, z = p.z + nz * .16;
-    if (Math.abs(x) > ROOM - HALF || Math.abs(z) > ROOM - HALF || !space.hits(bodyBox({ x, y: p.y, z }))) return 0;
+    if (!space.hits(bodyBox({ x, y: p.y, z }))) return 0;
     const t = { x: p.x, y: p.y, z: p.z }, up = slide(space, t, 1, max);
     for (let h = .1; h <= up + 1e-6; h += .1) if (!space.hits(bodyBox({ x, y: p.y + h, z }))) return h;
     return 0;
   }
   const hop = h => Math.sqrt(2 * GRAV * (h + .12));
   const makeBody = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true, h: H, sl: 0, rest: 0, sx: 0, sz: 0, duckHeld: false, wantSlide: false, climb: null, noClimb: 0, jumpHeld: false, climbing: 0 });
-  // i: { f 앞, s 오른쪽 (-1~1), yaw, jump, run, slow, duck 앉기 }
+  // i: { f 앞, s 오른쪽 (-1~1), yaw, jump, run, slow, duck 앉기, mul 빠르기 배율, grip 벽 타는 빠르기 배율 }
   function step(space, p, i, dt) {
     const press = i.jump && !p.jumpHeld; p.jumpHeld = !!i.jump;
     if (i.duck && !p.duckHeld) p.wantSlide = true; if (!i.duck) p.wantSlide = false; p.duckHeld = !!i.duck; p.rest = Math.max(0, p.rest - dt);
@@ -111,8 +102,9 @@ const World = (() => {
       const h = i.f > 0 && ledge(space, p, nx, nz, .6);
       if (h) { p.climb = null; p.noClimb = .45; p.vx = nx * 2.4; p.vz = nz * 2.4; p.vy = hop(h); return; }   // 꼭대기가 손에 닿으면 바로 올라선다
       const y0 = p.y, x0 = p.x, z0 = p.z;
-      slide(space, p, 1, i.f * CLIMB * dt);
-      slide(space, p, 0, -nz * i.s * CLIMB * .7 * dt); slide(space, p, 2, nx * i.s * CLIMB * .7 * dt);
+      const C = CLIMB * (i.grip || 1);
+      slide(space, p, 1, i.f * C * dt);
+      slide(space, p, 0, -nz * i.s * C * .7 * dt); slide(space, p, 2, nx * i.s * C * .7 * dt);
       slide(space, p, 0, nx * .1); slide(space, p, 2, nz * .1);
       p.climbing = Math.hypot(p.x - x0, p.y - y0, p.z - z0) / dt;
       if (i.f < 0 && p.y === y0) { p.climb = null; p.noClimb = .2; return; }   // 바닥에 닿음
@@ -128,8 +120,8 @@ const World = (() => {
       if (i.run && !i.slow && v > WALK * 1.1 && p.rest <= 0) { p.sl = SLIDE.time; p.sx = p.vx / v; p.sz = p.vz / v; }
     }
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
-    if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && p.y + H <= TALL && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z }))) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
-    const top = i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK), k = 1 - Math.exp(-dt * (p.ground ? 16 : 6)), fade = Math.exp(-dt * 6);
+    if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z }))) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
+    const top = i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1), k = 1 - Math.exp(-dt * (p.ground ? 16 : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
@@ -147,6 +139,8 @@ const World = (() => {
     const want = p.vy * dt, got = slide(space, p, 1, want);
     p.ground = want < 0 && got > want + 1e-7;
     if (got !== want) p.vy = 0;
+    // 점프패드를 밟으면 높이 튀어 오른다
+    if (p.ground) { const me = bodyBox(p); if (space.solid.some(b => b.pad && Math.abs(me[1] - b[4]) < .02 && me[0] < b[3] && me[3] > b[0] && me[2] < b[5] && me[5] > b[2])) { p.vy = PAD; p.ground = false; p.sl = 0; p.noClimb = .25; p.padded = true; } }
     // 공중에서 벽을 보고 앞으로 가면: 넘을 만한 높이면 손 짚고 넘고, 더 높으면 (다 뛰어오른 뒤) 달라붙는다
     if (!p.ground && i.f > 0 && p.noClimb <= 0) {
       for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -168,23 +162,32 @@ const World = (() => {
     }
     return { t: t0, ax };
   }
-  // 건설물과 방 안쪽 면에 닿는 곳
+  // 건설물과 바닥에 닿는 곳 (안 닿으면 n 이 null)
   function ray(space, o, d, max) {
     let best = { t: max, n: null, id: 0 };
-    for (let a = 0; a < 3; a++) {
-      if (Math.abs(d[a]) < 1e-9) continue;
-      const lim = d[a] > 0 ? (a === 1 ? TALL : ROOM) : (a === 1 ? 0 : -ROOM), t = (lim - o[a]) / d[a];
-      if (t >= 0 && t < best.t) { const n = [0, 0, 0]; n[a] = d[a] > 0 ? -1 : 1; best = { t, n, id: 0 }; }
-    }
     for (const b of space.solid) {
       const h = rayBox(o, d, b);
       if (h && h.ax >= 0 && h.t < best.t) { const n = [0, 0, 0]; n[h.ax] = d[h.ax] > 0 ? -1 : 1; best = { t: h.t, n, id: b.id }; }
     }
     return best;
   }
-  // 던진 폭탄: 시작 속도와 한 칸 날아가기
-  const toss = (yaw, pt) => { const d = dir(yaw, pt); return [d[0] * 15, d[1] * 15 + 3, d[2] * 15]; };
-  const fly = (b, dt) => { b.vy -= GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; };
+  // 날아가는 무기: 어디서 어떤 속도로 나가는가. c = 모은 정도(0~1)
+  function launch(space, p, yaw, pt, g, c = 1) {
+    const P = g.proj, d = dir(yaw, pt), e = [p.x, p.y + eye(p), p.z], sp = P.min ? P.min + (P.speed - P.min) * c : P.speed;
+    if (P.grav > 5) return { o: [e[0], e[1] - .1, e[2]], v: [d[0] * sp, d[1] * sp + (P.lift || 0), d[2] * sp] };
+    const o = [p.x, p.y + gunAt(p), p.z], t = ray(space, e, d, 60).t, v = d.map((q, k) => e[k] + q * t - o[k]), l = Math.hypot(...v); return { o, v: v.map(q => q / l * sp) };
+  }
+  const fly = (b, dt) => { b.vy -= b.grav * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; };
+  // 튕기는 광선이 지나는 점들. stop(o, d, t) 이 거리를 주면 거기서 멈춘다
+  function bounce(space, o, d, times, stop) {
+    const pts = [o]; let left = 70;
+    for (let i = 0; i <= times; i++) {
+      const h = ray(space, o, d, left), s = stop && stop(o, d, h.t); const t = s ? s : h.t;
+      o = o.map((q, k) => q + d[k] * t); pts.push(o); left -= t; if (s || !h.n || left <= 0) return { pts, id: s ? 0 : h.id };
+      if (i === times) return { pts, id: h.id };
+      const n = h.n; d = d.map((q, k) => n[k] ? -q : q); o = o.map((q, k) => q + n[k] * .002);
+    }
+  }
   // 사람 맞히기: 머리(공)와 몸통
   function rayBody(o, d, p) {
     const c = [p.x - o[0], p.y + eye(p) - o[1], p.z - o[2]], m = c[0] * d[0] + c[1] * d[1] + c[2] * d[2];
@@ -196,17 +199,17 @@ const World = (() => {
   }
   // 그 자리에서 떨어지면 닿는 높이
   function floorAt(space, x, z, y) {
-    let f = 0; for (const b of space.solid) if (x > b[0] - .1 && x < b[3] + .1 && z > b[2] - .1 && z < b[5] + .1 && b[4] <= y + .01 && b[4] > f) f = b[4];
+    let f = -30; for (const b of space.solid) if (x > b[0] - .1 && x < b[3] + .1 && z > b[2] - .1 && z < b[5] + .1 && b[4] <= y + .01 && b[4] > f) f = b[4];
     return f;
   }
   // 붙잡은 사람을 둘 자리 (벽 속으로 들어가지 않게)
   function front(space, p) {
     for (const d of [.62, .45, .3, .15]) {
       const q = { x: p.x + Math.sin(p.yaw) * d, y: p.y, z: p.z + Math.cos(p.yaw) * d };
-      if (inRoom(bodyBox(q)) && !stuck(space, q)) return q;
+      if (!stuck(space, q)) return q;
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, toss, fly, ray, rayBody, floorAt, front };
+  return { ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
