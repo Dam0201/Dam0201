@@ -1,6 +1,6 @@
 // 서버와 화면이 함께 쓰는 세계 규칙: 방, 건설 조각, 충돌, 등반, 광선
 const World = (() => {
-  const ROOM = 16, TALL = 10, HALF = .24, H = 1.78, EYE = 1.58;
+  const ROOM = 16, TALL = 10, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2;   // GUN = 총알이 나가는 높이
   const GRAV = 17, JUMP = 5.7, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
   // 크기는 [가로, 높이, 깊이]
   const PIECES = [
@@ -174,6 +174,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOM, TALL, HALF, H, EYE, WALK, RUN, GRID, PIECES, WEAPONS, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, ray, rayBody, floorAt, front };
+  return { ROOM, TALL, HALF, H, EYE, GUN, WALK, RUN, GRID, PIECES, WEAPONS, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

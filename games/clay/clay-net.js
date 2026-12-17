@@ -179,7 +179,6 @@ function attach(wss, over) {
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', g = W[w];
     if (now - p.lastFire < g.gap * .85) return; p.lastFire = now;
-    const eye = [p.x, p.y + World.EYE, p.z];
     if (g.melee) {
       all(r, { t: 'punch', id: p.id, w }, p);
       const yaw = m.yaw, pt = m.pt;
@@ -192,14 +191,23 @@ function attach(wss, over) {
       return;
     }
     p.ammo--;
+    // 쏜 순간 그 사람 화면에서의 자리. 서버가 아는 자리와 너무 멀거나 벽 너머면 믿지 않는다
+    let me = p;
+    if ([m.x, m.y, m.z].every(Number.isFinite)) {
+      const v = [m.x - p.x, m.y - p.y, m.z - p.z], l = Math.hypot(...v);
+      if (l < 2.5 && (l < .01 || !World.ray(r.space, [p.x, p.y + World.GUN, p.z], v.map(q => q / l), l).n)) me = m;
+    }
+    const eye = [me.x, me.y + World.EYE, me.z], gun = [me.x, me.y + World.GUN, me.z];
     // 쏜 사람 화면에 보이던 시점의 위치로 되돌려 판정한다
     const at = Number.isFinite(m.v) ? Math.max(now - 400, Math.min(now, m.v)) : now;
     const targets = alive(r).filter(o => o !== p).map(o => ({ o, p: past(o, at) })), ends = [], got = new Map(), broke = new Map();
     for (let i = 0; i < (g.pellets || 1); i++) {
-      const a = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, d = World.dir(m.yaw + Math.cos(a) * s / Math.max(.3, Math.cos(m.pt)), m.pt + Math.sin(a) * s);
-      const h = World.ray(r.space, eye, d, 60); let t = h.t, who = null, head = false;
-      for (const q of targets) { const b = World.rayBody(eye, d, q.p); if (b && b.t < t) { t = b.t; who = q.o; head = b.head; } }
-      ends.push(d.map((v, k) => Math.round((eye[k] + v * t) * 100) / 100));
+      const a = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, look = World.dir(m.yaw + Math.cos(a) * s / Math.max(.3, Math.cos(m.pt)), m.pt + Math.sin(a) * s);
+      // 조준점이 가리키는 곳을 찾고, 총알은 눈이 아니라 몸(총 높이)에서 그곳으로 날아간다
+      const cast = (o, d) => { const h = World.ray(r.space, o, d, 60); let t = h.t, who = null, head = false; for (const q of targets) { const b = World.rayBody(o, d, q.p); if (b && b.t < t) { t = b.t; who = q.o; head = b.head; } } return { h, t, who, head }; };
+      const far = cast(eye, look).t + .02, to = look.map((v, k) => eye[k] + v * far - gun[k]), l = Math.hypot(...to), d = to.map(v => v / l);
+      const { h, t, who, head } = cast(gun, d);
+      ends.push(d.map((v, k) => Math.round((gun[k] + v * t) * 100) / 100));
       if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += g.dmg * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
       else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + g.dmg);
     }
@@ -224,10 +232,11 @@ function attach(wss, over) {
     if (r.phase === 'build') {
       if (now > (a.b || 0)) { a.b = now + 1800 + Math.random() * 1500; const k = Math.random() * 5 | 0, d = 2.5; build(r, p, { k, r: Math.random() * 4 | 0, x: p.x + Math.sin(p.yaw) * d, y: World.floorAt(r.space, p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d, 3), z: p.z + Math.cos(p.yaw) * d }); }
     } else if (r.phase === 'fight') {
-      const eye = [p.x, p.y + World.EYE, p.z]; let bd = p.gun ? 16 : 7;
+      const gun = [p.x, p.y + World.GUN, p.z]; let bd = p.gun ? 16 : 7;
       for (const o of alive(r)) if (o !== p) {
         const v = [o.x - p.x, o.y - p.y - .5, o.z - p.z], d = Math.hypot(...v);
-        if (d < bd && !World.ray(r.space, eye, v.map(q => q / d), d - .3).n) { bd = d; foe = { o, v, d }; }
+        const u = [v[0], v[1] + World.EYE - World.GUN, v[2]], l = Math.hypot(...u);
+        if (d < bd && !World.ray(r.space, gun, u.map(q => q / l), l - .3).n) { bd = d; foe = { o, v, d }; }
       }
       const it = !p.gun && [...r.items.values()].filter(i => i.y <= i.to && i.w !== 'knife').sort((i, j) => Math.hypot(i.x - p.x, i.z - p.z) - Math.hypot(j.x - p.x, j.z - p.z))[0];
       if (it) { tx = it.x; tz = it.z; run = true; } else if (foe && !p.gun) { tx = foe.o.x; tz = foe.o.z; run = true; }

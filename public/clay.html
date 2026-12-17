@@ -19,6 +19,7 @@ button.pill:hover{background:#fff}
 #zone{font-size:14px;font-weight:700;color:#a3541b}#zone.out{color:#fff;background:#c9382b;border-radius:8px;padding:5px 12px;margin-top:4px}
 #phase,#clock,#hp,#help{text-shadow:0 0 6px #fff,0 0 3px #fff}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;background:linear-gradient(#2f3036,#2f3036) 50% 0/2px 7px,linear-gradient(#2f3036,#2f3036) 50% 100%/2px 7px,linear-gradient(#2f3036,#2f3036) 0 50%/7px 2px,linear-gradient(#2f3036,#2f3036) 100% 50%/7px 2px;background-repeat:no-repeat}
+#cross.no{background:none;border:3px solid #c9382b;border-radius:50%}#cross.no:after{content:"";position:absolute;left:0;top:7px;width:16px;height:3px;background:#c9382b;transform:rotate(45deg)}
 #scope{position:absolute;inset:0;background:linear-gradient(#111,#111) 50% 50%/1px 84vmin no-repeat,linear-gradient(#111,#111) 50% 50%/84vmin 1px no-repeat,radial-gradient(circle,transparent 42vmin,#111 42.3vmin)}
 #mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;transform:rotate(45deg);--c:#e07a1f;background:linear-gradient(var(--c),var(--c)) 50% 0/3px 10px,linear-gradient(var(--c),var(--c)) 50% 100%/3px 10px,linear-gradient(var(--c),var(--c)) 0 50%/10px 3px,linear-gradient(var(--c),var(--c)) 100% 50%/10px 3px;background-repeat:no-repeat}#mark.head{--c:#d02a1e}
 #red{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 130px 20px #d02a1e}
@@ -82,7 +83,7 @@ button.pill:hover{background:#fff}
 (() => {
 // 서버와 화면이 함께 쓰는 세계 규칙: 방, 건설 조각, 충돌, 등반, 광선
 const World = (() => {
-  const ROOM = 16, TALL = 10, HALF = .24, H = 1.78, EYE = 1.58;
+  const ROOM = 16, TALL = 10, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2;   // GUN = 총알이 나가는 높이
   const GRAV = 17, JUMP = 5.7, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
   // 크기는 [가로, 높이, 깊이]
   const PIECES = [
@@ -256,7 +257,7 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOM, TALL, HALF, H, EYE, WALK, RUN, GRID, PIECES, WEAPONS, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, ray, rayBody, floorAt, front };
+  return { ROOM, TALL, HALF, H, EYE, GUN, WALK, RUN, GRID, PIECES, WEAPONS, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -442,7 +443,6 @@ function attach(wss, over) {
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', g = W[w];
     if (now - p.lastFire < g.gap * .85) return; p.lastFire = now;
-    const eye = [p.x, p.y + World.EYE, p.z];
     if (g.melee) {
       all(r, { t: 'punch', id: p.id, w }, p);
       const yaw = m.yaw, pt = m.pt;
@@ -455,14 +455,23 @@ function attach(wss, over) {
       return;
     }
     p.ammo--;
+    // 쏜 순간 그 사람 화면에서의 자리. 서버가 아는 자리와 너무 멀거나 벽 너머면 믿지 않는다
+    let me = p;
+    if ([m.x, m.y, m.z].every(Number.isFinite)) {
+      const v = [m.x - p.x, m.y - p.y, m.z - p.z], l = Math.hypot(...v);
+      if (l < 2.5 && (l < .01 || !World.ray(r.space, [p.x, p.y + World.GUN, p.z], v.map(q => q / l), l).n)) me = m;
+    }
+    const eye = [me.x, me.y + World.EYE, me.z], gun = [me.x, me.y + World.GUN, me.z];
     // 쏜 사람 화면에 보이던 시점의 위치로 되돌려 판정한다
     const at = Number.isFinite(m.v) ? Math.max(now - 400, Math.min(now, m.v)) : now;
     const targets = alive(r).filter(o => o !== p).map(o => ({ o, p: past(o, at) })), ends = [], got = new Map(), broke = new Map();
     for (let i = 0; i < (g.pellets || 1); i++) {
-      const a = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, d = World.dir(m.yaw + Math.cos(a) * s / Math.max(.3, Math.cos(m.pt)), m.pt + Math.sin(a) * s);
-      const h = World.ray(r.space, eye, d, 60); let t = h.t, who = null, head = false;
-      for (const q of targets) { const b = World.rayBody(eye, d, q.p); if (b && b.t < t) { t = b.t; who = q.o; head = b.head; } }
-      ends.push(d.map((v, k) => Math.round((eye[k] + v * t) * 100) / 100));
+      const a = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, look = World.dir(m.yaw + Math.cos(a) * s / Math.max(.3, Math.cos(m.pt)), m.pt + Math.sin(a) * s);
+      // 조준점이 가리키는 곳을 찾고, 총알은 눈이 아니라 몸(총 높이)에서 그곳으로 날아간다
+      const cast = (o, d) => { const h = World.ray(r.space, o, d, 60); let t = h.t, who = null, head = false; for (const q of targets) { const b = World.rayBody(o, d, q.p); if (b && b.t < t) { t = b.t; who = q.o; head = b.head; } } return { h, t, who, head }; };
+      const far = cast(eye, look).t + .02, to = look.map((v, k) => eye[k] + v * far - gun[k]), l = Math.hypot(...to), d = to.map(v => v / l);
+      const { h, t, who, head } = cast(gun, d);
+      ends.push(d.map((v, k) => Math.round((gun[k] + v * t) * 100) / 100));
       if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += g.dmg * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
       else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + g.dmg);
     }
@@ -487,10 +496,11 @@ function attach(wss, over) {
     if (r.phase === 'build') {
       if (now > (a.b || 0)) { a.b = now + 1800 + Math.random() * 1500; const k = Math.random() * 5 | 0, d = 2.5; build(r, p, { k, r: Math.random() * 4 | 0, x: p.x + Math.sin(p.yaw) * d, y: World.floorAt(r.space, p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d, 3), z: p.z + Math.cos(p.yaw) * d }); }
     } else if (r.phase === 'fight') {
-      const eye = [p.x, p.y + World.EYE, p.z]; let bd = p.gun ? 16 : 7;
+      const gun = [p.x, p.y + World.GUN, p.z]; let bd = p.gun ? 16 : 7;
       for (const o of alive(r)) if (o !== p) {
         const v = [o.x - p.x, o.y - p.y - .5, o.z - p.z], d = Math.hypot(...v);
-        if (d < bd && !World.ray(r.space, eye, v.map(q => q / d), d - .3).n) { bd = d; foe = { o, v, d }; }
+        const u = [v[0], v[1] + World.EYE - World.GUN, v[2]], l = Math.hypot(...u);
+        if (d < bd && !World.ray(r.space, gun, u.map(q => q / l), l - .3).n) { bd = d; foe = { o, v, d }; }
       }
       const it = !p.gun && [...r.items.values()].filter(i => i.y <= i.to && i.w !== 'knife').sort((i, j) => Math.hypot(i.x - p.x, i.z - p.z) - Math.hypot(j.x - p.x, j.z - p.z))[0];
       if (it) { tx = it.x; tz = it.z; run = true; } else if (foe && !p.gun) { tx = foe.o.x; tz = foe.o.z; run = true; }
@@ -1221,6 +1231,13 @@ function aim() {
   return { yaw: Math.atan2(n[0], n[2]), pt: -Math.asin(n[1]), d: n, e };
 }
 
+// 조준점은 보이는데 총알은 앞의 벽에 막히는가 (총알은 눈이 아니라 몸에서 나간다)
+function blocked() {
+  const a = aim(), b = game.body, g = [b.x, b.y + World.GUN, b.z]; let t = World.ray(space, a.e, a.d, 60).t;
+  for (const q of net.others()) if (q.man.alive) { const h = World.rayBody(a.e, a.d, q.man); if (h && h.t < t) t = h.t; }
+  const v = a.d.map((d, i) => a.e[i] + d * t - g[i]), l = Math.hypot(...v); return World.ray(space, g, v.map(q => q / l), l).t < l - .3;
+}
+
 // ---------- 건설 ----------
 function plan() {
   game.spot = null; game.why = '';
@@ -1253,7 +1270,7 @@ function act(first) {
   if (now - game.last < g.gap) return;
   if (g.melee) { game.last = now; swing(); return; }
   if (game.ammo <= 0) return;
-  game.last = now; const a = aim(); net.send({ t: 'f', yaw: a.yaw, pt: a.pt, v: net.view }); sound.play(game.weapon);
+  game.last = now; const a = aim(); const b = game.body; net.send({ t: 'f', yaw: a.yaw, pt: a.pt, v: net.view, x: b.x, y: b.y, z: b.z }); sound.play(game.weapon);
   recoil = Math.min(1.5, recoil + (g.auto ? .45 : 1)); game.pitch = Math.max(-1.5, game.pitch - (g.auto ? .006 : g.ammo < 8 ? .03 : .014)); flash = .05;
 }
 function swing() { if (me.hit < .98) return; me.weapon = game.weapon; punch(me); sound.play(me.weapon); const a = aim(); net.send({ t: 'f', yaw: a.yaw, pt: a.pt }); }
@@ -1473,9 +1490,9 @@ const ui = (() => {
       const out = n === 'fight' && Math.max(Math.abs(me.x), Math.abs(me.z)) > game.zone && me.alive;
       text('zone', out ? '안전 구역 밖이에요! 빨간 벽 안으로 가세요' : n === 'fight' && game.zone < ROOM - .02 ? '안전 구역이 좁아지고 있어요' : ''); $('zone').classList.toggle('out', out);
       show('big', now < bigT);
-      show('cross', play && !(scope > .6 && game.weapon === 'sniper')); show('scope', play && scope > .6 && game.weapon === 'sniper' && zoomNow === 0);
+      show('scope', play && scope > .6 && game.weapon === 'sniper' && zoomNow === 0);
       show('life', play && (n === 'fight' || n === 'ready')); text('hp', String(game.hp)); $('fill').style.width = game.hp + '%'; $('fill').classList.toggle('low', game.hp <= 30);
-      const gun = n === 'fight' && game.gun && game.slot === 1; show('ammo', play && gun); text('ammo', gun ? String(game.ammo) : '');
+      const gun = n === 'fight' && game.gun && game.slot === 1; const no = !!(play && gun && blocked()); $('cross').classList.toggle('no', no); show('cross', play && (no || !(scope > .6 && game.weapon === 'sniper'))); show('ammo', play && gun); text('ammo', gun ? String(game.ammo) : '');
       markT -= dt; $('mark').style.opacity = markT > 0 ? 1 : 0; hurtT = Math.max(0, hurtT - dt * 1.4); $('red').style.opacity = Math.max(hurtT * .8, out ? .45 : 0); $('from').style.opacity = hurtT;
       // 아래쪽 칸: 건설 조각 또는 무기
       const list = !play ? [] : n === 'build' ? [...World.PIECES.map(p => p.name), '부수기'] : n === 'fight' || n === 'ready' ? [game.gun ? World.WEAPONS[game.gun].name : '', game.knife ? '칼' : '', '주먹'] : [];
