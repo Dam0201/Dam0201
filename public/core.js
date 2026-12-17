@@ -152,6 +152,19 @@
       + card(36, -18, "12", "#8a5a35", "#8a5a35") + card(58, 0, "6", "#2f5d9b", "#2f5d9b") + card(80, 18, "1", "#c8932f", "#8a5f10")
       + '<path d="M66 10 L66 2 L72 7 L80 0 L88 7 L94 2 L94 10 Z" fill="#d9a441" transform="translate(0 2)"/></svg>';
   }
+  function clayArt() {
+    function man(x, y, s, gun) {
+      return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')" fill="#fbfbfd" stroke="#c3c7d1" stroke-width="1.5"><path d="M-9 14 Q-9 4 0 4 Q9 4 9 14 L8 46 Q4 50 1 46 L0 32 L-1 46 Q-4 50 -8 46 Z"/><circle cy="-8" r="14"/><circle cx="-5" cy="-8" r="2" fill="#26262a" stroke="none"/><circle cx="5" cy="-8" r="2" fill="#26262a" stroke="none"/>'
+        + (gun ? '<rect x="5" y="14" width="25" height="6" rx="1" fill="#4d7fb8" stroke="none"/><rect x="11" y="19" width="5" height="8" fill="#3a3d46" stroke="none"/>' : '') + '<path d="M-7 12 Q-12 22 4 18" fill="none" stroke="#e3e5eb" stroke-width="6" stroke-linecap="round"/></g>';
+    }
+    return '<svg viewBox="0 0 160 112" aria-hidden="true"><rect width="160" height="112" rx="10" fill="#dfe3ea"/><rect y="78" width="160" height="34" fill="#f4f5f8"/>'
+      + '<rect x="92" y="46" width="52" height="46" fill="#bfd8ee" stroke="#93aec7" stroke-width="2"/><rect x="104" y="26" width="26" height="20" fill="#f4e0ac" stroke="#cdb77d" stroke-width="2"/>'
+      + man(46, 44, 1.05, true) + man(117, 8, .42, false) + '</svg>';
+  }
+  function openClay(name, code) {
+    try { localStorage.setItem("clay-name", name.slice(0, 10)); } catch (e) {}
+    location.href = "clay.html" + (code ? "#" + code : "");
+  }
   function renderLobby() {
     if (mounted) { if (window.Games[mounted].unmount) window.Games[mounted].unmount(); mounted = null; }
     document.body.setAttribute("data-game", "");
@@ -171,6 +184,9 @@
       + '<article class="tile t-dal"><div class="art">' + dalArt() + '</div><div class="tile-body"><h2>달무티</h2>'
       + '<p>손패를 가장 먼저 털면 달무티, 꼴찌는 농노. 인생은 불공평해요. 신분에 따라 세금도 바쳐요.</p><p class="meta">2~8명 · 봇 추가 가능 · 카드</p>'
       + '<button type="button" class="lb-create" data-game="dalmuti">방 만들기</button></div></article>'
+      + '<article class="tile t-clay"><div class="art">' + clayArt() + '</div><div class="tile-body"><h2>점토인간 서바이벌</h2>'
+      + '<p>빈 방에 함께 짓고 부순 뒤, 총과 칼을 주워 마지막 한 명이 남을 때까지 싸워요.</p><p class="meta">4~8명 · 빈자리는 봇 · 3D FPS · PC 추천</p>'
+      + '<button type="button" class="lb-create" id="lb-clay">들어가기</button></div></article>'
       + '</div>'
       + '<div class="joinbox"><label>친구 방에 참가<input id="lb-code" maxlength="6" placeholder="방 코드 (예: G7K2QP)" autocapitalize="characters" value="' + esc(urlCode || "") + '"></label>'
       + '<button type="button" id="lb-join">참가하기</button></div>'
@@ -185,17 +201,19 @@
       return n;
     }
     codeIn.addEventListener("input", function () { codeIn.value = cleanCode(codeIn.value); });
-    viewEl.querySelectorAll(".lb-create").forEach(function (b) {
+    viewEl.querySelectorAll(".lb-create[data-game]").forEach(function (b) {
       b.addEventListener("click", function () {
         var n = takeName(); if (!n) return;
         SFX.play("pop");
         send({ type: "create", game: b.getAttribute("data-game"), name: n });
       });
     });
+    document.getElementById("lb-clay").addEventListener("click", function () { var n = takeName(); if (n) openClay(n); });
     function join() {
       var n = takeName(); if (!n) return;
       var c = cleanCode(codeIn.value);
-      if (c.length < 6) { tell("6자리 방 코드를 입력해주세요."); codeIn.focus(); return; }
+      if (c.length === 4) { openClay(n, c); return; }   // 점토인간 서바이벌 방 코드는 4자리
+      if (c.length < 6) { tell("방 코드를 끝까지 입력해주세요."); codeIn.focus(); return; }
       SFX.play("pop");
       wantsRejoin = c;
       send({ type: "join", code: c, name: n });

@@ -27,7 +27,14 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ noServer: true });
+// 점토인간 서바이벌은 실시간 게임이라 방과 연결을 따로 쓴다 (원본: clay-room, 복사: clay-room/to-party.js)
+const clayWss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+require("./games/clay/clay-net").attach(clayWss);
+server.on("upgrade", (req, socket, head) => {
+  const target = req.url.split("?")[0] === "/clay-ws" ? clayWss : wss;
+  target.handleUpgrade(req, socket, head, (ws) => target.emit("connection", ws, req));
+});
 /** code -> { room, clients: Set<ws> } */
 const rooms = new Map();
 

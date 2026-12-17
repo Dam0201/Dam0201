@@ -46,7 +46,7 @@ button,input,select{font:inherit;}
 .hero p{margin:0;color:var(--pg-soft);font-size:14.5px;line-height:1.6;}
 .namebox{display:grid;gap:7px;max-width:360px;margin:0 auto 20px;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--pg-soft);}
 .namebox input,.joinbox input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--pg-line);background:var(--pg-bg2);color:var(--pg-ink);font-size:16px;letter-spacing:0;}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
 @media (max-width:860px){ .tiles{grid-template-columns:1fr;} }
 .tile{border-radius:20px;overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--pg-line);}
 .tile .art{height:150px;display:grid;place-items:center;}
@@ -68,6 +68,9 @@ button,input,select{font:inherit;}
 .t-dal .art{background:#2a1118;}
 .t-dal h2{font-family:'Song Myung','Black Han Sans',serif;}
 .t-dal .lb-create{background:#d9a441;color:#2a1a08;}
+.t-clay{background:#eef1f6;color:#2f3036;border-color:#d3d8e2;}
+.t-clay .art{background:#dfe3ea;}
+.t-clay .lb-create{background:#2f3036;color:#fff;}
 .joinbox{display:flex;gap:10px;align-items:flex-end;max-width:520px;margin:22px auto 0;}
 .joinbox label{flex:1;display:grid;gap:7px;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--pg-soft);}
 .joinbox input{letter-spacing:.12em;text-transform:uppercase;}
