@@ -16,6 +16,7 @@ const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
+const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
 const pick = a => a[Math.random() * a.length | 0];
 
 function attach(wss, over) {
@@ -30,7 +31,7 @@ function attach(wss, over) {
   const held = p => p.slot === 1 && p.w ? p.w : 'fist', n = v => Math.round(v * 1000) / 1000;
 
   function makeRoom(code) {
-    const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], fields: [], gates: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: World.ROOM, zoneHit: 0, winner: null };
+    const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: World.ROOM, zoneHit: 0, winner: null };
     rooms.set(code, r); return r;
   }
   const phaseMsg = r => ({ t: 'ph', phase: r.phase, left: r.until ? Math.max(0, r.until - Date.now()) : 0, winner: r.winner });
@@ -40,7 +41,7 @@ function attach(wss, over) {
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
   function seat(r, p) { const [x, z] = World.SEATS[p.seat % 8]; put(p, x, 0, z, Math.atan2(-x, -z)); }
   function reset(p) { Object.assign(p, { hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, burn: null, pair: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
-  function inv(p) { send(p, { t: 'inv', w: p.w, ammo: Math.ceil(p.ammo) }); }
+  function inv(p) { send(p, { t: 'inv', w: p.w, ammo: Math.ceil(p.ammo), s: p.suit || 0 }); }
   function enter(r, p, name, bot) {
     const taken = new Set(people(r).map(q => q.seat)); let s = 0; while (taken.has(s)) s++;
     Object.assign(p, { id: r.next++, name, room: r, seat: s, bot: !!bot, alive: r.phase === 'lobby' || r.phase === 'build', tp: 0, hist: [], x: 0, y: 0, z: 0, yaw: 0 });
@@ -108,7 +109,9 @@ function attach(wss, over) {
   const tally = (m, o, d) => { const k = o ? o.id : 0, e = m.get(k) || [o ? o.name : '', 0]; e[1] += d; m.set(k, e); };
   const top = m => [...m].map(([id, [name, d]]) => [id, name, Math.round(d)]).filter(e => e[2]).sort((a, b) => b[2] - a[2]);
   const stat = p => { if (p.gave) send(p, { t: 'stat', sum: Math.round([...p.gave.values()].reduce((s, e) => s + e[1], 0)), kills: p.kills, gave: top(p.gave), took: top(p.took) }); };
-  const sweep = r => { r.shots = []; r.fields = []; r.gates = []; };
+  const sweep = r => { r.shots = []; r.fields = []; r.gates = []; r.pets = []; };
+  // 공격이 닿을 수 있는 모두 (내가 부른 꼬마는 뺀다)
+  const foes = (r, by) => r.pets.length ? alive(r).concat(r.pets.filter(q => q.alive && q.by !== by)) : alive(r);
   function checkWin(r) {
     if (r.phase === 'build' || r.phase === 'lobby' || r.phase === 'end') return;
     const a = alive(r); if (a.length > 1 && a.some(p => !p.bot)) return;
@@ -119,6 +122,8 @@ function attach(wss, over) {
   }
   function hurt(r, p, dmg, by, w, head) {
     if (r.phase !== 'fight' || !p.alive) return;
+    if (p.pet) { p.hp -= dmg; p.alive = p.hp > 0; all(r, { t: 'pet', id: p.id, x: n(p.x), y: n(p.y), z: n(p.z), by: by ? by.id : 0, dead: p.alive ? 0 : 1 }); return; }
+    if (p.nap) wake(r, p);                      // 맞으면 잠이 깬다
     if (by && by !== p) p.by = { by, w, t: Date.now() };
     const real = Math.min(p.hp, dmg); p.hp -= real;   // 남은 체력보다 큰 데미지는 딜량에 안 넣는다
     if (by && by !== p) tally(by.gave, p, real); tally(p.took, by, real);
@@ -127,7 +132,7 @@ function attach(wss, over) {
     const now = Date.now();
     p.alive = false; release(p, now); if (p.heldBy) release(p.heldBy, now);
     if (p.w) drop(r, p.w, p.x, p.y + 1, p.z, p.ammo);
-    p.w = ''; p.ammo = 0; p.burn = null; inv(p);
+    p.w = ''; p.ammo = 0; p.burn = null; inv(p); r.pets = r.pets.filter(q => q.by !== p);
     all(r, { t: 'die', id: p.id, by: by ? by.id : 0, w });
     if (by && by !== p) by.kills++; stat(p);
     checkWin(r);
@@ -146,7 +151,7 @@ function attach(wss, over) {
   function take(r, i, p) {
     if (i.w === 'potion') { p.hp = Math.min(R.hp, p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
     else if (p.w === i.w) p.ammo += i.ammo;
-    else { const old = p.w, a = p.ammo; p.w = i.w; p.ammo = i.ammo; p.pair = null; p.slot = 1; if (old) drop(r, old, p.x, p.y + 1, p.z, a); }
+    else { const old = p.w, a = p.ammo; p.w = i.w; p.ammo = i.ammo; p.pair = null; p.slot = 1; p.suit = pick(DECK); if (old) drop(r, old, p.x, p.y + 1, p.z, a); }
     r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); inv(p);
   }
   const near = (i, p, d) => i.y <= i.to && Math.hypot(i.x - p.x, i.z - p.z) < d && Math.abs(i.y - p.y) < 1.2;
@@ -171,8 +176,8 @@ function attach(wss, over) {
   // ---------- 잡기 · 공격 ----------
   function around(r, p, reach, cone, ok) {
     const list = [];
-    for (const o of r.players.values()) {
-      if (o === p || !o.alive || Math.abs(o.y - p.y) > 1.1 || (ok && !ok(o))) continue;
+    for (const o of ok ? r.players.values() : [...r.players.values(), ...r.pets]) {
+      if (o === p || o.by === p || !o.alive || Math.abs(o.y - p.y) > 1.1 || (ok && !ok(o))) continue;
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
       if (d >= reach || (d > .2 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d < cone)) continue;
       if (d > .3 && World.ray(r.space, [p.x, p.y + World.gunAt(p) - .1, p.z], [dx / d, 0, dz / d], d).n) continue;   // 벽 너머는 안 닿는다
@@ -192,10 +197,13 @@ function attach(wss, over) {
     const dx = src.x - o.x, dz = src.z - o.z, d = Math.hypot(dx, dz); if (d > .05 && (dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw)) / d < .25) return false;
     all(r, { t: 'block', id: o.id }); spend(r, o, dmg); return true;
   }
-  function freeze(r, o, ms) { const now = Date.now(); if (now < o.warm) return; release(o, now); o.ice = now + ms; o.warm = o.ice + 1500; all(r, { t: 'ice', id: o.id, ms }); }
+  function freeze(r, o, ms) { const now = Date.now(); if (now < o.warm) return; release(o, now); o.nap = false; o.ice = now + ms; o.warm = o.ice + 1500; all(r, { t: 'ice', id: o.id, ms }); }
+  function mend(r, p, up, w) { if (r.phase !== 'fight' || !p.alive || p.hp >= R.hp) return; up = Math.min(up, R.hp - p.hp); p.hp += up; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp), n: Math.round(up), w }); }
+  function doze(r, o, ms) { const now = Date.now(); if (!o.alive || now < o.warm) return; release(o, now); o.ice = now + ms; o.warm = o.ice + 2500; o.nap = true; all(r, { t: 'ice', id: o.id, ms, nap: 1 }); }
+  function wake(r, o) { o.nap = false; if (Date.now() < o.ice) { o.ice = 0; o.warm = Date.now() + 2500; all(r, { t: 'ice', id: o.id, ms: 0 }); } }
   function ignite(o, by, ms, w) { const now = Date.now(); if (!o.burn || now > o.burn.until) o.burn = { next: now + 500 }; Object.assign(o.burn, { until: now + ms, by, w }); }
   // 쓸 수 있는 횟수를 줄이고, 다 쓰면 부러진다
-  function spend(r, p, n = 1) { p.ammo -= n; if (p.ammo <= 0) { const w = p.w; p.w = ''; p.ammo = 0; p.pair = null; if (!W[w].hand) all(r, { t: 'broke', id: p.id, w }); } inv(p); }
+  function spend(r, p, n = 1) { if (!p.w || !W[p.w].ammo) return; p.ammo -= n; p.suit = pick(DECK); if (p.ammo <= 0) { const w = p.w; p.w = ''; p.ammo = 0; p.pair = null; if (!W[w].hand) all(r, { t: 'broke', id: p.id, w }); } inv(p); }
   // 쏜 순간 그 사람 화면에서의 자리. 서버가 아는 자리와 너무 멀거나 벽 너머면 믿지 않는다
   function from(r, p, m) {
     if (![m.x, m.y, m.z].every(Number.isFinite)) return p;
@@ -209,21 +217,22 @@ function attach(wss, over) {
     for (const b of [...r.shots]) {
       const a = [b.x, b.y, b.z], g = W[b.w];
       if (g.proj.home) {                        // 가까운 상대 쪽으로 조금씩 꺾는다
-        let t = null, bd = g.proj.home; for (const o of alive(r)) if (o !== b.by) { const v = [o.x - b.x, o.y + 1 - b.y, o.z - b.z], d = Math.hypot(...v); if (d < bd && (v[0] * b.vx + v[1] * b.vy + v[2] * b.vz) / d / g.proj.speed > .2 && !World.ray(r.space, a, v.map(q => q / d), d - .3).n) { bd = d; t = v.map(q => q / d); } }
+        let t = null, bd = g.proj.home; for (const o of foes(r, b.by)) if (o !== b.by) { const v = [o.x - b.x, o.y + 1 - b.y, o.z - b.z], d = Math.hypot(...v); if (d < bd && (v[0] * b.vx + v[1] * b.vy + v[2] * b.vz) / d / g.proj.speed > .2 && !World.ray(r.space, a, v.map(q => q / d), d - .3).n) { bd = d; t = v.map(q => q / d); } }
         if (t) { const v = [b.vx, b.vy, b.vz].map((q, i) => q + t[i] * g.proj.speed * .28), l = Math.hypot(...v) / g.proj.speed; [b.vx, b.vy, b.vz] = v.map(q => q / l); all(r, { t: 'bend', id: b.id, o: a.map(n), v: [b.vx, b.vy, b.vz].map(n) }); }
       }
       World.fly(b, TICK / 1000);
       const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); let t = h.n ? h.t : null, who = null, head = false;
-      for (const o of alive(r)) if (o !== b.by) { const q = World.rayBody(a, d, o); if (q && q.t < (t === null ? l : t)) { t = q.t; who = o; head = q.head; } }
+      for (const o of foes(r, b.by)) if (o !== b.by) { const q = World.rayBody(a, d, o); if (q && q.t < (t === null ? l : t)) { t = q.t; who = o; head = q.head; } }
       if (t === null && b.y > -14 && now < b.end) continue;
       r.shots.splice(r.shots.indexOf(b), 1);
+      if (t === null && g.open && b.y > -4) t = l;   // 블랙홀은 어느 만큼 날면 허공에서도 열린다
       if (t === null) { all(r, { t: 'end', id: b.id, w: '' }); if (g.back) drop(r, b.w, b.x, 1, b.z, 1); continue; }   // 섬 밖으로 떨어짐 (도끼는 가장자리로 돌아온다)
       land(r, b, g, a.map((q, i) => q + d[i] * Math.max(0, t - .05)), who, head, who ? 0 : h.id); if (r.phase !== 'fight') return;
     }
   }
   function land(r, b, g, [x, y, z], who, head, id) {
     const now = Date.now(); all(r, { t: 'end', id: b.id, w: b.w, x: n(x), y: n(y), z: n(z), c: b.c });
-    if (g.field) { const f = { id: r.uid++, kind: g.field.kind, x, y: Math.max(World.floorAt(r.space, x, z, y + .3), -2), z, r: g.field.r, until: now + g.field.ms, next: now, by: b.by, w: b.w }; r.fields.push(f); all(r, fcard(f, now)); return; }
+    if (g.field) { const f = { id: r.uid++, kind: g.field.kind, x, y: g.field.kind === 'hole' ? Math.max(y, 1.3) : Math.max(World.floorAt(r.space, x, z, y + .3), -2), z, r: g.field.r, until: now + g.field.ms, next: now, by: b.by, w: b.w }; r.fields.push(f); all(r, fcard(f, now)); return; }
     if (b.w === 'flash') {
       for (const o of alive(r)) {
         const v = [x - o.x, y - o.y - World.eye(o), z - o.z], d = Math.hypot(...v) || .1; if (d > 20 || World.ray(r.space, [o.x, o.y + World.eye(o), o.z], v.map(q => q / d), d - .1).n) continue;
@@ -240,7 +249,7 @@ function attach(wss, over) {
   }
   function explode(r, by, w, g, [x, y, z], c = 1) {
     const B = g.boom, radius = B.radius * (.5 + .5 * c), power = g.dmg * (.08 + .92 * c * c), hits = [];
-    for (const o of alive(r)) {
+    for (const o of foes(r, by)) {
       const v = [o.x - x, o.y + .9 - y, o.z - z], d = Math.hypot(...v) || .01; if (d > radius + .4) continue;
       const cover = World.ray(r.space, [x, y, z], v.map(q => q / d), d).n ? .4 : 1;   // 벽 뒤에 숨으면 덜 아프다
       hits.push({ o, yaw: Math.atan2(v[0], v[2]), dmg: power * (1 - .8 * Math.max(0, Math.min(1, (d - 1) / Math.max(.5, radius - 1)))) * cover });
@@ -259,7 +268,7 @@ function attach(wss, over) {
   function fire(r, p, m) {
     const now = Date.now(); if (!p.alive || p.heldBy || p.holding || now < p.stun || now < p.ice || r.phase === 'ready' || r.phase === 'end') return;
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
-    const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), g = alt ? W[w].alt : W[w], key = w + (alt ? '+' : '');
+    const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), su = p.suit || 0, g = alt ? W[w].alt : w === 'card' ? { ...W.card, ...W.card.suits[su] } : W[w], key = w + (alt ? '+' : '');
     if ((p.nx[key] || 0) - now > 100) return; p.nx[key] = Math.max(p.nx[key] || 0, now) + g.gap * .97;   // 조금 몰려 와도 평균 속도만 지키면 된다
     const c = g.charge ? Math.max(0, Math.min(1, +m.c || 0)) : 1;
     if (g.melee) {
@@ -267,7 +276,10 @@ function attach(wss, over) {
       setTimeout(() => {
         if (p.room !== r || p.heldBy || !p.alive) return;
         const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .5); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
-        for (const o of list) { const block = guarded(r, o, p, g.dmg); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) hurt(r, o, g.dmg, p, w); }
+        for (const o of list) { const block = guarded(r, o, p, g.dmg); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
+            const was = o.hp; hurt(r, o, g.dmg, p, w);
+            if (g.steal && !o.pet && p.alive && p.hp < R.hp) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
+          } }
         if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4); if (h.id) smash(r, h.id, g.wall); }
       }, Math.min(PUNCH.delay, g.gap / 2));
       if (g.fuel) spend(r, p);
@@ -276,8 +288,14 @@ function attach(wss, over) {
     const me = from(r, p, m), eye = [me.x, me.y + World.eye(me), me.z], gun = [me.x, me.y + World.gunAt(me), me.z];
     if (g.proj) {
       const { o, v } = World.launch(r.space, me, m.yaw, m.pt, g, c), id = r.uid++;
-      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + 6000 });
+      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.open || 6000) });
       all(r, { t: 'toss', id, by: p.id, w, o: o.map(n), v: v.map(n), c }); spend(r, p); return;
+    }
+    if (g.summon) {
+      const s = g.summon, q = { x: me.x + Math.sin(m.yaw) * 1.1, y: me.y + .05, z: me.z + Math.cos(m.yaw) * 1.1 }; if (World.stuck(r.space, q)) Object.assign(q, { x: me.x, z: me.z });
+      const mine = r.pets.filter(o => o.by === p); if (mine.length >= s.max) r.pets.splice(r.pets.indexOf(mine[0]), 1);
+      r.pets.push({ id: r.uid++, pet: true, alive: true, by: p, ...q, yaw: m.yaw, h: .95, hp: s.hp, until: now + s.ms, bite: now + 500, hist: [], body: World.makeBody(q.x, q.y, q.z) });
+      all(r, { t: 'call', id: p.id, x: n(q.x), y: n(q.y), z: n(q.z) }); spend(r, p); return;
     }
     const look = World.dir(m.yaw, m.pt);
     if (w === 'portal') {
@@ -288,7 +306,7 @@ function attach(wss, over) {
     }
     if (g.cone) {
       all(r, { t: 'flame', id: p.id, yaw: m.yaw, pt: m.pt }, p); const h = World.ray(r.space, gun, look, g.cone);
-      for (const o of alive(r)) if (o !== p) {
+      for (const o of foes(r, p)) if (o !== p) {
         const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.cone || (d > .8 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .9) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
         if (!guarded(r, o, p, g.dmg)) { ignite(o, p, g.burn, w); hurt(r, o, g.dmg, p, w); }
       }
@@ -296,7 +314,7 @@ function attach(wss, over) {
     }
     // 쏜 사람 화면에 보이던 시점의 위치로 되돌려 판정한다
     const at = Number.isFinite(m.v) ? Math.max(now - 400, Math.min(now, m.v)) : now;
-    const targets = alive(r).filter(o => o !== p).map(o => ({ o, p: past(o, at) })), ends = [], got = new Map(), broke = new Map();
+    const targets = foes(r, p).filter(o => o !== p).map(o => ({ o, p: past(o, at) })), ends = [], got = new Map(), broke = new Map();
     const near = (o, d, t) => { let who = null, head = false; for (const q of targets) { const b = World.rayBody(o, d, q.p); if (b && b.t < t) { t = b.t; who = q.o; head = b.head; } } return { t, who, head }; };
     const cast = (o, d) => { const h = World.ray(r.space, o, d, 90); return { h, ...near(o, d, h.t) }; };
     const toward = look => { const far = cast(eye, look).t + .02, to = look.map((v, k) => eye[k] + v * far - gun[k]), l = Math.hypot(...to); return to.map(v => v / l); };   // 조준점이 가리키는 곳으로, 눈이 아니라 몸에서
@@ -307,8 +325,8 @@ function attach(wss, over) {
     }
     if (g.boom) {                               // 쏘는 순간 닿은 자리에서 터진다
       const d = toward(look), { h, t, who } = cast(gun, d), e = gun.map((q, k) => q + d[k] * Math.max(0, t - .05));
-      all(r, { t: 'shot', id: p.id, w, c, e: [e.map(n)] }); spend(r, p);
-      if (who || h.n) { all(r, { t: 'end', id: 0, w, x: n(e[0]), y: n(e[1]), z: n(e[2]), c }); explode(r, p, w, g, e, c); }
+      all(r, { t: 'shot', id: p.id, w, c, s: su, e: [e.map(n)] }); spend(r, p);
+      if (who || h.n) { all(r, { t: 'end', id: 0, w: w === 'card' ? 'bomb' : w, x: n(e[0]), y: n(e[1]), z: n(e[2]), c: w === 'card' ? .4 : c }); explode(r, p, w, g, e, c); }
       return;
     }
     const pull = g.charge ? .2 + .8 * c : 1;    // 덜 당기면 약하다
@@ -318,10 +336,10 @@ function attach(wss, over) {
       if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += World.power(g, t) * pull * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
       else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + World.power(g, t) * pull);
     }
-    all(r, { t: 'shot', id: p.id, w, c, e: ends }); spend(r, p);
-    if (g.freeze) all(r, { t: 'end', id: 0, w, x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
+    all(r, { t: 'shot', id: p.id, w, c, s: su, e: ends }); spend(r, p);
+    if (g.freeze) all(r, { t: 'end', id: 0, w: 'ice', x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
     for (const [id, d] of broke) smash(r, id, d);
-    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); }
+    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.mend && !o.pet) mend(r, p, g.mend, w); }
   }
   function past(o, at) {
     const h = o.hist; if (!h.length || at >= h[h.length - 1][0]) return o;
@@ -353,12 +371,13 @@ function attach(wss, over) {
     const go = Math.atan2(tx - p.x, tz - p.z), face = foe ? Math.atan2(foe.v[0], foe.v[2]) : go;
     const diff = Math.atan2(Math.sin(face - p.yaw), Math.cos(face - p.yaw)); p.yaw += Math.max(-.25, Math.min(.25, diff));
     const g1 = W[held(p)], rel = go - p.yaw, ox = b.x, oz = b.z, oy = b.y, climbing = !!b.climb, hop = (a.still || 0) > 4;
+    for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
     for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: g1.move, grip: g1.climb }, TICK / 2000);
     a.still = Math.hypot(b.x - ox, b.y - oy, b.z - oz) < .03 ? (a.still || 0) + 1 : 0; if (a.still > 14) { a.t = 0; a.still = 0; }
     p.x = b.x; p.y = b.y; p.z = b.z; p.f = (b.ground ? 2 : 0) | (b.climb ? 4 : 0);
     if (foe && a.foe !== foe.o) { a.foe = foe.o; a.f = now + 700; } if (!foe) a.foe = null;   // 발견하고 잠깐 뒤에 쏜다
     if (foe && Math.abs(diff) < .3 && now > (a.f || 0)) {
-      const g = W[held(p)]; if (g.melee ? foe.d > g.melee : foe.d > range + 1 || g.boom && foe.d < 4) return;
+      const g = W[held(p)]; if (g.melee ? foe.d > g.melee : foe.d > range + 1 || (g.boom || g.open) && foe.d < (g.open ? 8 : 4)) return;
       a.f = now + g.gap * (g.auto ? 1.6 : 2.5) + Math.random() * 250; const e = () => (Math.random() - .5) * .22;
       const P = g.proj, far = P ? foe.d * P.grav / P.speed / P.speed / 2 - (P.lift || 0) / P.speed : 0;
       p.pitch = -Math.asin(foe.v[1] / foe.d); fire(r, p, { yaw: face + e(), pt: p.pitch - far + e() * .7, c: Math.random() * .6 + .4 });
@@ -393,14 +412,18 @@ function attach(wss, over) {
   // 섬에서 떨어지면 다치고, 떨어진 곳 근처로 돌아온다. 방금 민 사람이 있으면 그 사람 공이다
   function fell(r, p, now) {
     release(p, now); const L = Math.max(1, Math.min(World.ROOM - 2, r.phase === 'fight' ? r.zone - 1 : World.ROOM)), c = v => Math.max(-L, Math.min(L, v)), x = c(p.x), z = c(p.z), by = p.by && now - p.by.t < 6000 && r.players.has(p.by.by.id) ? p.by.by : null;
-    p.ice = 0; hurt(r, p, R.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') put(p, x, Math.max(0, World.floorAt(r.space, x, z, 99)) + .05, z, Math.atan2(-x, -z)); else p.y = -9;
+    p.ice = 0; p.nap = false; hurt(r, p, R.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') put(p, x, Math.max(0, World.floorAt(r.space, x, z, 99)) + .05, z, Math.atan2(-x, -z)); else p.y = -9;
   }
   // 불길, 화상, 포탈
   function hazards(r, now) {
     for (const f of [...r.fields]) {
       if (now > f.until) { r.fields.splice(r.fields.indexOf(f), 1); continue; }
+      if (f.kind === 'hole' && now >= f.next) {
+        f.next = now + 300; for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.y + .9 - f.y, o.z - f.z) < 1.8) hurt(r, o, W[f.w].dmg, f.by, f.w); if (r.phase !== 'fight') return;
+        for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[1] - f.y, 0, f.y - q[4]), Math.max(q[2] - f.z, 0, f.z - q[5])) < 3)) smash(r, o.id, 40);
+      }
       if (f.kind !== 'fire' || now < f.next) continue; f.next = now + 400;
-      for (const o of alive(r)) if (Math.hypot(o.x - f.x, o.z - f.z) < f.r && o.y > f.y - .6 && o.y < f.y + 1.2) { ignite(o, f.by, 700, f.w); hurt(r, o, W[f.w].dmg, f.by, f.w); }
+      for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.z - f.z) < f.r && o.y > f.y - .6 && o.y < f.y + 1.2) { ignite(o, f.by, 700, f.w); hurt(r, o, W[f.w].dmg, f.by, f.w); }
     }
     for (const p of alive(r)) if (p.burn) { if (now > p.burn.until) p.burn = null; else if (now > p.burn.next) { p.burn.next = now + 500; hurt(r, p, 5, p.burn.by, p.burn.w); } }
     const close = (s, p) => { const y = Math.max(p.y, Math.min(p.y + (p.h || World.H), s.p[1])); return Math.hypot(s.p[0] - p.x, s.p[1] - y, s.p[2] - p.z) < .8; };
@@ -414,12 +437,25 @@ function attach(wss, over) {
       p.gate = true;
     }
   }
+  // 불러낸 꼬마들: 주인 말고 가장 가까운 사람에게 달려가 때린다
+  function petsGo(r, now) {
+    for (const q of [...r.pets]) {
+      if (!q.alive || now > q.until || q.y < -9 || !q.by.alive || q.by.room !== r) { r.pets.splice(r.pets.indexOf(q), 1); continue; }
+      if (now < q.ice) continue; const b = q.body, t = alive(r).filter(o => o !== q.by).sort((a, c) => Math.hypot(a.x - q.x, a.y - q.y, a.z - q.z) - Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z))[0]; if (!t) continue;
+      const d = Math.hypot(t.x - q.x, t.z - q.z), hit = d < 1.1 && Math.abs(t.y - q.y) < 1.3, ox = b.x, oy = b.y, oz = b.z; q.yaw = Math.atan2(t.x - q.x, t.z - q.z);
+      for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
+      for (let i = 0; i < 2; i++) World.step(r.space, b, { f: d < .7 && hit ? 0 : 1, s: 0, yaw: b.climb ? Math.atan2(...b.climb) : q.yaw, jump: !b.climb && i === 0 && q.still > 4, run: true, mul: .85 }, TICK / 2000);
+      q.still = !hit && Math.hypot(b.x - ox, b.y - oy, b.z - oz) < .03 ? (q.still || 0) + 1 : 0; q.x = b.x; q.y = b.y; q.z = b.z;
+      if (hit && now > q.bite) { q.bite = now + 650; if (!guarded(r, t, q, W.summon.dmg)) hurt(r, t, W.summon.dmg, q.by, 'summon'); if (r.phase !== 'fight') return; }
+    }
+  }
   function tick(r, now) {
     if (r.until && now >= r.until) advance(r, now);
     for (const p of people(r)) if (p.bot) think(r, p, now);
     for (const i of r.items.values()) if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000);
     if (r.phase === 'fight') {
-      flyShots(r); hazards(r, now); if (r.phase !== 'fight') sweep(r);
+      for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
+      flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
       if (now > r.nextDrop) { r.nextDrop = now + R.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p)) take(r, i, p);
       r.zone = World.ROOM * Math.max(0, Math.min(1, 1 - (now - r.started - R.zoneAt) / R.zoneTime));
@@ -438,7 +474,7 @@ function attach(wss, over) {
     const list = people(r);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
     for (const p of list) { if (p.bot || p.heldBy || !p.at) p.at = now; p.hist.push([p.at, p.x, p.y, p.z, p.h]); if (p.hist.length > 12) p.hist.shift(); }
-    all(r, { t: 's', n: now, z: n(r.zone), p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]) });
+    all(r, { t: 's', n: now, z: n(r.zone), p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
   }
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);

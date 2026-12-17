@@ -5,6 +5,7 @@
 // proj 가 없는 총·활은 모두 쏘는 순간 맞는다 (날아가는 모습은 보여 주기용)
 // 날아가는 것: proj { speed, grav, lift }, boom { radius, smash, push } 터지는 범위. hand 손에 들고 던지는 것
 // unit 남은 횟수를 부르는 이름 (없으면 탄환)
+// summon 꼬마 소환, sleep 재우는 시간, open 이만큼 날면 저절로 열림, steal 준 데미지로 회복하는 비율
 // move 들고 있을 때 빠르기, charge 다 모으는 시간, spin 돌기 시작하는 시간, pose 'aim' 총처럼 겨누는 자세
 const WEAPONS = {
   fist: { name: '맨손', dmg: 8, gap: 360, melee: 1.15, push: 5.5, wall: 12 },
@@ -40,6 +41,14 @@ const WEAPONS = {
   flash: { n: 3, name: '섬광탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 17, lift: 3, grav: 17 }, tip: '터질 때 보고 있으면 눈이 멀어요. 나도요!' },
   smoke: { n: 3, name: '연막탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 15, lift: 3, grav: 17 }, field: { kind: 'smoke', ms: 11000, r: 4.2 }, tip: '연기로 시야를 가려요' },
   portal: { n: 3, name: '포탈건', dmg: 0, gap: 450, ammo: 2, tip: '두 곳에 쏘면 서로 이어져요. 두 번 쏘면 부러져요' },
+  grenade: { n: 4, name: '유탄 발사기', dmg: 80, gap: 700, ammo: 6, proj: { speed: 22, lift: 2, grav: 14 }, boom: { radius: 4.5, smash: 2.6, push: 9 }, tip: '폭탄을 여섯 번 쏴요. 가까이 쏘면 나도 다쳐요' },
+  finger: { n: 3, name: '손가락총', dmg: 14, gap: 260, spread: .012, tip: '빵야! 약하지만 끝없이 쏠 수 있어요' },
+  summon: { n: 3, name: '소환술 지팡이', dmg: 9, gap: 1200, ammo: 3, summon: { hp: 45, ms: 20000, max: 3 }, tip: '꼬마 점토인간을 불러요. 알아서 쫓아가 싸워요' },
+  sleep: { n: 3, name: '수면총', dmg: 5, gap: 900, ammo: 6, spread: .004, sleep: 4000, tip: '맞으면 4초 동안 잠들어요. 때리면 깨요' },
+  hole: { n: 1.5, name: '블랙홀', dmg: 15, gap: 1000, ammo: 1, proj: { speed: 16, grav: 0 }, field: { kind: 'hole', ms: 6000, r: 9 }, open: 1500, tip: '딱 한 발! 주변을 모두 빨아들여요. 나도 조심' },
+  blood: { n: 3, name: '피바라기', dmg: 38, gap: 480, melee: 2.2, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
+  card: { n: 5, name: '트럼프 카드', dmg: 20, gap: 420, ammo: 13, hand: true, spread: .006, tip: '던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방',
+    suits: [{ mark: '♠ 강타', dmg: 55, n: 5 }, { mark: '♥ 회복', dmg: 25, mend: 35, n: 5 }, { mark: '♦ 폭발', dmg: 55, boom: { radius: 3.2, smash: 2, push: 8 }, n: 5 }, { mark: '♣ 얼음', dmg: 15, freeze: 1400, n: 5 }, { mark: '★ 조커', dmg: 150, n: 1 }] },
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
 if (typeof module !== 'undefined') module.exports = WEAPONS;

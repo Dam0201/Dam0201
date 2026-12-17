@@ -185,6 +185,12 @@ const World = (() => {
     if (P.grav > 5) return { o: [e[0], e[1] - .1, e[2]], v: [d[0] * sp, d[1] * sp + (P.lift || 0), d[2] * sp] };
     const o = [p.x, p.y + gunAt(p), p.z], t = ray(space, e, d, 60).t, v = d.map((q, k) => e[k] + q * t - o[k]), l = Math.hypot(...v); return { o, v: v.map(q => q / l * sp) };
   }
+  // 블랙홀이 몸을 끌어당긴다. f: { x, y, z, r }
+  function pull(b, f, dt) {
+    const v = [f.x - b.x, f.y - b.y - .9, f.z - b.z], d = Math.hypot(...v); if (d > f.r || d < .05) return; const k = 1 - d / f.r, a = (14 + 60 * k) * Math.min(1, d / .6);
+    b.kx += v[0] / d * a * dt; b.kz += v[2] / d * a * dt;
+    if (k > .35) { b.climb = null; b.noClimb = .2; b.sl = 0; b.vy = Math.max(-5, Math.min(6, b.vy + (GRAV + v[1] * 9 - b.vy * 3) * dt)); if (v[1] > .2) b.ground = false; }
+  }
   const fly = (b, dt) => { b.vy -= b.grav * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; };
   // 튕기는 광선이 지나는 점들. stop(o, d, t) 이 거리를 주면 거기서 멈춘다
   function bounce(space, o, d, times, stop) {
@@ -218,6 +224,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
