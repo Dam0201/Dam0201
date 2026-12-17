@@ -12,9 +12,11 @@ const World = (() => {
     knife: { name: '칼', dmg: 45, gap: 380, melee: 1.8 },
     pistol: { name: '권총', dmg: 24, gap: 220, ammo: 14, spread: .008 },
     smg: { name: '기관총', dmg: 11, gap: 90, ammo: 40, spread: .03, auto: true },
-    shotgun: { name: '산탄총', dmg: 11, gap: 800, ammo: 7, spread: .07, pellets: 8 },
+    shotgun: { name: '산탄총', dmg: 11, gap: 800, ammo: 7, spread: .08, pellets: 8, fall: [4, 12, .15] },
     sniper: { name: '저격총', dmg: 75, gap: 1200, ammo: 5, spread: 0 }
   };
+  // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
+  const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
   // 각자의 자리 (벽을 따라 8곳)
   const SEATS = [[-13, -13], [13, 13], [13, -13], [-13, 13], [0, -13], [0, 13], [-13, 0], [13, 0]];
 
@@ -174,6 +176,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOM, TALL, HALF, H, EYE, GUN, WALK, RUN, GRID, PIECES, WEAPONS, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, ray, rayBody, floorAt, front };
+  return { ROOM, TALL, HALF, H, EYE, GUN, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

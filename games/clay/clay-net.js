@@ -208,8 +208,8 @@ function attach(wss, over) {
       const far = cast(eye, look).t + .02, to = look.map((v, k) => eye[k] + v * far - gun[k]), l = Math.hypot(...to), d = to.map(v => v / l);
       const { h, t, who, head } = cast(gun, d);
       ends.push(d.map((v, k) => Math.round((gun[k] + v * t) * 100) / 100));
-      if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += g.dmg * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
-      else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + g.dmg);
+      if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += World.power(g, t) * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
+      else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + World.power(g, t));
     }
     all(r, { t: 'shot', id: p.id, w, e: ends });
     if (p.ammo <= 0) { p.gun = null; p.slot = p.knife ? 2 : 3; }
