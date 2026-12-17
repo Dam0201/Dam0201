@@ -36,7 +36,7 @@ function attach(wss, over) {
   const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: R.min, max: R.max }); };
 
   // ---------- 사람 ----------
-  function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
+  function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
   function seat(r, p) { const [x, z] = World.SEATS[p.seat % 8]; put(p, x, 0, z, Math.atan2(-x, -z)); }
   function reset(p) { Object.assign(p, { hp: R.hp, gun: null, ammo: 0, knife: false, slot: 3, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
   function inv(p) { send(p, { t: 'inv', gun: p.gun, ammo: p.ammo, knife: p.knife }); }
@@ -259,7 +259,8 @@ function attach(wss, over) {
         p.yaw = m.yaw; p.pitch = Math.max(-1.6, Math.min(1.6, m.pt)); p.f = m.f & 7; p.slot = [1, 2, 3].includes(m.w) ? m.w : 3;
         if (!(p.f & 1)) p.mustLetGo = false;
         if (!p.heldBy && p.alive && r.phase !== 'ready') { const L = World.ROOM - World.HALF; p.x = Math.max(-L, Math.min(L, m.x)); p.y = Math.max(0, Math.min(World.TALL, m.y)); p.z = Math.max(-L, Math.min(L, m.z)); }
-      } else if (!p.alive) return;
+        p.at = now;
+      } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c }); else if (!p.alive) return;
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9); } }
@@ -291,8 +292,9 @@ function attach(wss, over) {
     }
     for (const p of people(r)) if (p.holding) { const f = World.front(r.space, p); p.holding.x = f.x; p.holding.y = f.y; p.holding.z = f.z; }
     const list = people(r);
-    for (const p of list) { p.hist.push([now, p.x, p.y, p.z]); if (p.hist.length > 12) p.hist.shift(); }
-    all(r, { t: 's', n: now, z: n(r.zone), p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f, r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]) });
+    // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
+    for (const p of list) { if (p.bot || p.heldBy || !p.at) p.at = now; p.hist.push([p.at, p.x, p.y, p.z]); if (p.hist.length > 12) p.hist.shift(); }
+    all(r, { t: 's', n: now, z: n(r.zone), p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f, r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]) });
   }
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
