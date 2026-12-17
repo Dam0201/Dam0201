@@ -1600,7 +1600,7 @@ const net = (() => {
       o.seen = [World.eye(m) + .1, .8].some(y => { const v = [m.x - c.x, m.y + y - c.y, m.z - c.z], l = Math.hypot(...v) || .01; return !World.ray(space, from, v.map(q => q / l), l).n && !zones.hides(from, [m.x, m.y + y, m.z]); });
     }
     o.see = Math.max(0, Math.min(1, (o.see || 0) + (o.seen ? dt / .12 : -dt / .08))); s.visible = o.see > .02; s.material.opacity = o.see;
-    const k = Math.max(1, Math.min(8, Math.hypot(m.x - c.x, m.y - c.y, m.z - c.z) / 3.8)) * camera.fov / 78;   // 멀어도 읽히게 s.scale.set(1.5 * k, .25 * k, 1); s.position.y = (m.h || World.H) + .14 + .1 * k;
+    const k = Math.max(1, Math.min(8, Math.hypot(m.x - c.x, m.y - c.y, m.z - c.z) / 3.8)) * camera.fov / 78; s.scale.set(1.5 * k, .25 * k, 1); s.position.y = (m.h || World.H) + .14 + .1 * k;
   }
   function add([i, nm, x, y, z, yw, bot, alive]) {
     if (i === id || list.has(i)) return;
