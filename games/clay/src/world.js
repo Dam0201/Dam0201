@@ -1,7 +1,7 @@
 if (typeof require === 'function' && typeof WEAPONS === 'undefined') globalThis.WEAPONS = require('./weapons.js');
 // 서버와 화면이 함께 쓰는 세계 규칙: 섬, 건설 조각, 충돌, 등반, 광선
 const World = (() => {
-  const ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
+  const HP = 150, ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
   // 앉으면 눈과 총도 내려간다
   const isLow = p => (p.h || H) < H - .01, eye = p => isLow(p) ? .92 : EYE, gunAt = p => isLow(p) ? .68 : GUN;
   const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
@@ -210,6 +210,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

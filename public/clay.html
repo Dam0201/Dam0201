@@ -27,6 +27,7 @@ button.pill:hover{background:#fff}
 #red{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 130px 20px #d02a1e}
 #from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#from:before{content:"";position:absolute;left:-32px;top:-150px;width:64px;height:14px;border-radius:50% 50% 0 0;background:#d02a1e}
 #feed{position:absolute;right:14px;top:56px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:14px}#feed div{background:rgba(255,255,255,.85);border-radius:6px;padding:4px 10px}#feed .mine{background:#2f3036;color:#fff}
+#stat{position:absolute;left:14px;top:56px;width:230px;max-height:calc(100% - 150px);overflow:hidden;background:rgba(255,255,255,.9);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.6}#stat div{display:flex;justify-content:space-between;gap:10px}#stat span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#stat .sum{font-weight:700;align-items:baseline}#stat .sum span:last-child{font-size:28px;line-height:1.2;color:#d0382b}#stat .kill,#stat .head{font-weight:700}#stat .kill{border-bottom:1px solid rgba(0,0,0,.12);padding-bottom:5px;margin-bottom:5px}#stat .head{border-top:1px solid rgba(0,0,0,.12);padding-top:5px;margin-top:5px}
 #big{position:absolute;left:0;right:0;top:22%;text-align:center;padding:0 16px}#bigT{font-size:clamp(34px,7vw,60px);font-weight:700;text-shadow:0 0 14px #fff,0 0 5px #fff}#bigS{font-size:17px;font-weight:700;text-shadow:0 0 8px #fff,0 0 4px #fff}
 #foot{position:absolute;left:0;right:0;bottom:40px;display:flex;flex-direction:column;align-items:center;gap:8px}
 #note{min-height:1.4em;font-size:15px;font-weight:700;text-shadow:0 0 6px #fff,0 0 3px #fff}#note.bad{color:#c9382b}
@@ -58,6 +59,7 @@ button.pill:hover{background:#fff}
 <div id="haze"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
 <div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
 <div id="feed"></div>
+<div id="stat" hidden></div>
 <div id="big" hidden><div id="bigT"></div><div id="bigS"></div></div>
 <div id="lobby" hidden><div id="who"></div><button id="go">게임 시작 (Enter)</button><div id="tip"></div></div>
 <div id="life"><div id="hp"></div><div id="bar"><div id="fill"></div></div></div><div id="ammo"></div>
@@ -129,7 +131,7 @@ if (typeof module !== 'undefined') module.exports = WEAPONS;
 if (typeof require === 'function' && typeof WEAPONS === 'undefined') globalThis.WEAPONS = require('./weapons.js');
 // 서버와 화면이 함께 쓰는 세계 규칙: 섬, 건설 조각, 충돌, 등반, 광선
 const World = (() => {
-  const ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
+  const HP = 150, ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
   // 앉으면 눈과 총도 내려간다
   const isLow = p => (p.h || H) < H - .01, eye = p => isLow(p) ? .92 : EYE, gunAt = p => isLow(p) ? .68 : GUN;
   const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
@@ -338,7 +340,7 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { HP, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -352,7 +354,7 @@ const RULES = {
   max: 8, min: 4,                        // 최대 인원 / 모자라면 봇으로 채우는 인원
   build: 60000, ready: 3000, end: 6000,  // 건설, 전투 준비, 결과 화면 (ms)
   pieces: 60,                            // 한 사람이 세울 수 있는 개수
-  blockHp: 100, hp: 100, head: 1.6,
+  blockHp: 100, hp: World.HP, head: 1.6,
   dropEvery: 3000, dropMax: 24, fall: 25,   // fall = 섬에서 떨어졌을 때 데미지
            // 무기 떨어지는 간격 / 바닥에 깔리는 최대 개수
   zoneAt: 75000, zoneTime: 50000, zoneDps: 10   // 이때부터 안전 구역이 좁아진다
@@ -436,7 +438,7 @@ function attach(wss, over) {
   }
   function advance(r, now) {
     if (r.phase === 'build') {
-      for (const p of people(r)) { release(p, 0); p.alive = true; p.hp = R.hp; seat(r, p); }   // 각자 자리로
+      for (const p of people(r)) { release(p, 0); p.alive = true; p.hp = R.hp; p.gave = new Map(); p.took = new Map(); p.kills = 0; seat(r, p); }   // 각자 자리로
       setPhase(r, 'ready', R.ready);
     } else if (r.phase === 'ready') {
       r.started = now; r.nextDrop = now + R.dropEvery; r.zoneHit = now;
@@ -449,6 +451,10 @@ function attach(wss, over) {
       setPhase(r, 'lobby', 0); who(r);
     }
   }
+  // 탈락했을 때와 판이 끝났을 때 본인에게 보여 주는 딜량
+  const tally = (m, o, d) => { const k = o ? o.id : 0, e = m.get(k) || [o ? o.name : '', 0]; e[1] += d; m.set(k, e); };
+  const top = m => [...m].map(([id, [name, d]]) => [id, name, Math.round(d)]).filter(e => e[2]).sort((a, b) => b[2] - a[2]);
+  const stat = p => { if (p.gave) send(p, { t: 'stat', sum: Math.round([...p.gave.values()].reduce((s, e) => s + e[1], 0)), kills: p.kills, gave: top(p.gave), took: top(p.took) }); };
   const sweep = r => { r.shots = []; r.fields = []; r.gates = []; };
   function checkWin(r) {
     if (r.phase === 'build' || r.phase === 'lobby' || r.phase === 'end') return;
@@ -456,12 +462,13 @@ function attach(wss, over) {
     // 사람이 모두 탈락하면 봇끼리 끝까지 기다리지 않는다
     r.winner = !a.length ? null : a.length > 1 ? [0, '봇들'] : [a[0].id, a[0].name];
     for (const p of people(r)) release(p, 0);
-    sweep(r); for (const p of people(r)) p.burn = null; setPhase(r, 'end', R.end);
+    sweep(r); for (const p of people(r)) { p.burn = null; stat(p); } setPhase(r, 'end', R.end);
   }
   function hurt(r, p, dmg, by, w, head) {
     if (r.phase !== 'fight' || !p.alive) return;
     if (by && by !== p) p.by = { by, w, t: Date.now() };
-    p.hp = Math.max(0, p.hp - dmg);
+    const real = Math.min(p.hp, dmg); p.hp -= real;   // 남은 체력보다 큰 데미지는 딜량에 안 넣는다
+    if (by && by !== p) tally(by.gave, p, real); tally(p.took, by, real);
     all(r, { t: 'dmg', id: p.id, hp: Math.ceil(p.hp), by: by ? by.id : 0, w, head: head ? 1 : 0 });
     if (p.hp > 0) return;
     const now = Date.now();
@@ -469,6 +476,7 @@ function attach(wss, over) {
     if (p.w) drop(r, p.w, p.x, p.y + 1, p.z, p.ammo);
     p.w = ''; p.ammo = 0; p.burn = null; inv(p);
     all(r, { t: 'die', id: p.id, by: by ? by.id : 0, w });
+    if (by && by !== p) by.kills++; stat(p);
     checkWin(r);
   }
 
@@ -1456,6 +1464,7 @@ const net = (() => {
       fx.burst(v.x, v.y + (m.head ? World.eye(v) : World.gunAt(v) - .1), v.z, '#ffffff', 5, .06, 1.6);
       if (m.id === id) game.hurt(m.hp, m.by); else if (m.by === id) game.mark(m.head);
     },
+    stat(m) { ui.stat(m, id); },
     die(m) {
       const v = manOf(m.id); if (v) { v.alive = false; sound.play('die', v.x, v.y, v.z); }
       ui.feed(m.by ? `${nameOf(m.by)} → ${nameOf(m.id)} (${m.w === 'fall' ? '밀어서 떨어뜨림' : WEAPONS[m.w] ? WEAPONS[m.w].name : ''})` : `${nameOf(m.id)} 탈락 (${m.w === 'fall' ? '떨어짐' : '안전 구역 밖'})`, m.by === id || m.id === id);
@@ -1555,7 +1564,7 @@ const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: fals
 let playing = false, yaw = 0, zoom = 0, zoomNow = 0, scope = 0, recoil = 0, shake = 0;
 const HAMMER = World.PIECES.length;
 const game = {
-  name: '', until: 0, body: World.makeBody(0, 0, 0), pitch: 0, slot: 2, piece: 0, rot: 0, hp: 100, w: '', ammo: 0, cd: {}, since: 0, charge: 0, iced: 0, side: 1, tip: '', tipT: 0, blindT: 0, blindMs: 1,
+  name: '', until: 0, body: World.makeBody(0, 0, 0), pitch: 0, slot: 2, piece: 0, rot: 0, hp: World.HP, w: '', ammo: 0, cd: {}, since: 0, charge: 0, iced: 0, side: 1, tip: '', tipT: 0, blindT: 0, blindMs: 1,
   built: 0, pieces: 60, zone: ROOM, left: 0, winner: null, stun: 0, last: 0, watch: 0, spot: null, why: '', beep: 0,
   get weapon() { return this.name === 'fight' && this.slot === 1 && this.w ? this.w : 'fist'; },
   ready(w) { return performance.now() >= (this.cd[w] || 0); },
@@ -1565,7 +1574,7 @@ const game = {
   teleport(m) { this.body = World.makeBody(m.x, m.y, m.z); yaw = me.yaw = m.yaw; this.pitch = 0; me.x = m.x; me.y = m.y; me.z = m.z; },
   phase(m) {
     const old = this.name; this.name = m.phase; this.until = m.left ? performance.now() + m.left : 0; this.winner = m.winner; this.beep = 0;
-    if (old && old !== m.phase && (m.phase === 'build' || m.phase === 'ready' || m.phase === 'lobby')) { me.alive = true; me.dead = 0; this.hp = 100; }
+    if (old && old !== m.phase && (m.phase === 'build' || m.phase === 'ready' || m.phase === 'lobby')) { me.alive = true; me.dead = 0; this.hp = World.HP; ui.stat(null); }
     if (m.phase === 'build') { this.built = 0; this.piece = 0; zoom = zoomNow = 0; ui.big('건설 시작!', '마음껏 짓고, 남의 것도 부수세요'); sound.play('go'); }
     if (m.phase === 'ready') { ui.big('각자 자리로!', '곧 전투가 시작돼요'); sound.play('beep'); }
     if (m.phase === 'fight') { ui.big('전투 시작!', '무기는 하나만 들 수 있어요. 섬에서 떨어지면 다쳐요'); sound.play('go'); this.cd = {}; this.slot = 1; }
@@ -1584,7 +1593,7 @@ const game = {
   hurt(hp, by) { this.hp = hp; shake = 1; const o = net.manOf(by); ui.hurt(o && by !== net.id ? angle(yaw - Math.atan2(o.x - me.x, o.z - me.z)) : null); sound.play('hit'); },
   mark(head) { ui.mark(head); sound.play(head ? 'head' : 'mark'); },
   died(by) { this.hp = 0; this.watch = by && by !== net.id ? by : 0; ui.big('탈락', '클릭하면 다른 사람을 볼 수 있어요'); },
-  leave() { playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
+  leave() { ui.stat(null); playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
 };
 const eyeOf = b => [b.x, b.y + World.eye(b), b.z];
 // 화면 가운데가 가리키는 방향 (3인칭이면 카메라가 보는 지점을 향하도록 고친다)
@@ -1863,6 +1872,14 @@ const ui = (() => {
   const self = {
     say(t) { $('msg').textContent = t; }, held(t) { show('held', t); text('held', t); },
     start(why) { playing = false; $('start').hidden = false; self.say(why || ''); self.room(); },
+    stat(m, id) {
+      show('stat', !!m); if (!m) return; const box = $('stat'); box.textContent = '';
+      const add = (cls, a, b) => { const d = document.createElement('div'); d.className = cls; for (const t of [a, b]) { const s = document.createElement('span'); s.textContent = t; d.append(s); } box.append(d); };
+      add('sum', '내가 준 딜량', m.sum); add('kill', '잡은 사람', m.kills + '명');
+      for (const [, name, d] of m.gave) add('', name, d);
+      if (m.took.length) add('head', '내가 받은 데미지', m.took.reduce((s, e) => s + e[2], 0));
+      for (const [k, name, d] of m.took) add('', k === id ? '나' : k ? name : '떨어짐·안전 구역', d);
+    },
     big(t, sub = '', ms = 2600) { bigT = t ? performance.now() + ms : 0; if (t) { text('bigT', t); text('bigS', sub); } },
     hurt(dir) { hurtT = 1; show('from', dir !== null); if (dir !== null) $('from').style.transform = `rotate(${dir}rad)`; },
     mark(head) { markT = .18; $('mark').className = head ? 'head' : ''; },
@@ -1886,7 +1903,7 @@ const ui = (() => {
       text('zone', out ? '안전 구역 밖이에요! 빨간 벽 안으로 가세요' : n === 'fight' && game.zone < ROOM - .02 ? '안전 구역이 좁아지고 있어요' : ''); $('zone').classList.toggle('out', out);
       show('big', now < bigT);
       show('scope', play && scope > .6 && WEAPONS[game.weapon].zoom && zoomNow === 0);
-      show('life', play && (n === 'fight' || n === 'ready')); text('hp', String(game.hp)); $('fill').style.width = game.hp + '%'; $('fill').classList.toggle('low', game.hp <= 30);
+      show('life', play && (n === 'fight' || n === 'ready')); text('hp', String(game.hp)); $('fill').style.width = game.hp / World.HP * 100 + '%'; $('fill').classList.toggle('low', game.hp <= World.HP * .3);
       const wg = WEAPONS[game.weapon], gun = !!wg.ammo, no = !!(play && !wg.melee && !wg.hand && !wg.cone && blocked()); $('cross').classList.toggle('no', no); show('cross', play && (no || !(scope > .6 && wg.zoom))); show('ammo', play && gun); text('ammo', gun ? String(game.ammo) : '');
       // 모으기 · 돌기 · 다시 쏠 때까지 (긴 것만)
       const cd = (game.cd[game.weapon] || 0) - now, gk = !play ? 0 : game.charge ? Math.min(1, (now - game.charge) / wg.charge) : wg.spin && fireHeld ? Math.min(1, (now - game.since) / wg.spin) : cd > 0 && wg.gap > 1000 ? 1 - cd / wg.gap : 0;

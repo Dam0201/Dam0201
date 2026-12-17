@@ -7,7 +7,7 @@ const RULES = {
   max: 8, min: 4,                        // 최대 인원 / 모자라면 봇으로 채우는 인원
   build: 60000, ready: 3000, end: 6000,  // 건설, 전투 준비, 결과 화면 (ms)
   pieces: 60,                            // 한 사람이 세울 수 있는 개수
-  blockHp: 100, hp: 100, head: 1.6,
+  blockHp: 100, hp: World.HP, head: 1.6,
   dropEvery: 3000, dropMax: 24, fall: 25,   // fall = 섬에서 떨어졌을 때 데미지
            // 무기 떨어지는 간격 / 바닥에 깔리는 최대 개수
   zoneAt: 75000, zoneTime: 50000, zoneDps: 10   // 이때부터 안전 구역이 좁아진다
@@ -91,7 +91,7 @@ function attach(wss, over) {
   }
   function advance(r, now) {
     if (r.phase === 'build') {
-      for (const p of people(r)) { release(p, 0); p.alive = true; p.hp = R.hp; seat(r, p); }   // 각자 자리로
+      for (const p of people(r)) { release(p, 0); p.alive = true; p.hp = R.hp; p.gave = new Map(); p.took = new Map(); p.kills = 0; seat(r, p); }   // 각자 자리로
       setPhase(r, 'ready', R.ready);
     } else if (r.phase === 'ready') {
       r.started = now; r.nextDrop = now + R.dropEvery; r.zoneHit = now;
@@ -104,6 +104,10 @@ function attach(wss, over) {
       setPhase(r, 'lobby', 0); who(r);
     }
   }
+  // 탈락했을 때와 판이 끝났을 때 본인에게 보여 주는 딜량
+  const tally = (m, o, d) => { const k = o ? o.id : 0, e = m.get(k) || [o ? o.name : '', 0]; e[1] += d; m.set(k, e); };
+  const top = m => [...m].map(([id, [name, d]]) => [id, name, Math.round(d)]).filter(e => e[2]).sort((a, b) => b[2] - a[2]);
+  const stat = p => { if (p.gave) send(p, { t: 'stat', sum: Math.round([...p.gave.values()].reduce((s, e) => s + e[1], 0)), kills: p.kills, gave: top(p.gave), took: top(p.took) }); };
   const sweep = r => { r.shots = []; r.fields = []; r.gates = []; };
   function checkWin(r) {
     if (r.phase === 'build' || r.phase === 'lobby' || r.phase === 'end') return;
@@ -111,12 +115,13 @@ function attach(wss, over) {
     // 사람이 모두 탈락하면 봇끼리 끝까지 기다리지 않는다
     r.winner = !a.length ? null : a.length > 1 ? [0, '봇들'] : [a[0].id, a[0].name];
     for (const p of people(r)) release(p, 0);
-    sweep(r); for (const p of people(r)) p.burn = null; setPhase(r, 'end', R.end);
+    sweep(r); for (const p of people(r)) { p.burn = null; stat(p); } setPhase(r, 'end', R.end);
   }
   function hurt(r, p, dmg, by, w, head) {
     if (r.phase !== 'fight' || !p.alive) return;
     if (by && by !== p) p.by = { by, w, t: Date.now() };
-    p.hp = Math.max(0, p.hp - dmg);
+    const real = Math.min(p.hp, dmg); p.hp -= real;   // 남은 체력보다 큰 데미지는 딜량에 안 넣는다
+    if (by && by !== p) tally(by.gave, p, real); tally(p.took, by, real);
     all(r, { t: 'dmg', id: p.id, hp: Math.ceil(p.hp), by: by ? by.id : 0, w, head: head ? 1 : 0 });
     if (p.hp > 0) return;
     const now = Date.now();
@@ -124,6 +129,7 @@ function attach(wss, over) {
     if (p.w) drop(r, p.w, p.x, p.y + 1, p.z, p.ammo);
     p.w = ''; p.ammo = 0; p.burn = null; inv(p);
     all(r, { t: 'die', id: p.id, by: by ? by.id : 0, w });
+    if (by && by !== p) by.kills++; stat(p);
     checkWin(r);
   }
 
