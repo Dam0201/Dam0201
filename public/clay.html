@@ -814,16 +814,25 @@ const items = (() => {
 const fx = (() => {
   const N = 160, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), N), list = [], m4 = new THREE.Matrix4(), col = new THREE.Color();
   bits.frustumCulled = false; bits.setColorAt(0, col); bits.count = 0; scene.add(bits);
-  const lines = [], lm = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: .75 }), lg = new THREE.BoxGeometry(.018, .018, 1); lg.translate(0, 0, .5);
+  const lines = [], lm = new THREE.MeshBasicMaterial({ color: 0xf59a1c }), lg = new THREE.BoxGeometry(.04, .04, 1), SPEED_B = 55, TAIL = 1.3; lg.translate(0, 0, .5);
   return {
     burst(x, y, z, color, n = 8, size = .09, power = 2.5) { for (let i = 0; i < n; i++) { if (list.length >= N) list.shift(); const r = () => (Math.random() - .5) * 2 * power; list.push({ x, y, z, vx: r(), vy: Math.random() * power * 1.2, vz: r(), s: size * (.6 + Math.random() * .8), c: color, t: .7 }); } },
-    tracer(a, b) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); if (l < .3) return; const m = new THREE.Mesh(lg, lm); m.position.set(...a); m.scale.z = l; m.lookAt(b[0], b[1], b[2]); scene.add(m); lines.push({ m, t: .07 }); },
+    // 날아가는 총알. 보여 주기만 하고, 데미지는 쏘는 순간 서버가 이미 정했다. done = 도착했을 때 할 일
+    bullet(a, b, done) {
+      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); if (l < .3) { if (done) done(); return; }
+      const m = new THREE.Mesh(lg, lm); m.position.set(...a); m.lookAt(b[0], b[1], b[2]); m.scale.z = .01; scene.add(m); lines.push({ m, a, d: d.divideScalar(l), l, p: 0, done });
+    },
     draw(dt) {
       if (!list.length && !lines.length) { bits.count = 0; return; }
       for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; p.t -= dt; if (p.t <= 0) { list.splice(i, 1); continue; } p.vy -= 12 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y = Math.max(.03, p.y + p.vy * dt); }
       list.forEach((p, i) => { const s = p.s * Math.min(1, p.t * 3); m4.makeScale(s, s, s); m4.setPosition(p.x, p.y, p.z); bits.setMatrixAt(i, m4); bits.setColorAt(i, col.set(p.c)); });
       bits.count = list.length; bits.instanceMatrix.needsUpdate = true; if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
-      for (let i = lines.length - 1; i >= 0; i--) if ((lines[i].t -= dt) <= 0) { scene.remove(lines[i].m); lines.splice(i, 1); }
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const b = lines[i]; b.p += SPEED_B * dt; const head = Math.min(b.l, b.p), tail = Math.max(0, b.p - TAIL);
+        if (b.done && b.p >= b.l) { b.done(); b.done = null; }
+        if (tail >= b.l) { scene.remove(b.m); lines.splice(i, 1); continue; }
+        b.m.position.set(b.a[0] + b.d.x * tail, b.a[1] + b.d.y * tail, b.a[2] + b.d.z * tail); b.m.scale.z = Math.max(.01, head - tail);
+      }
     }
   };
 })();
@@ -1090,8 +1099,8 @@ const net = (() => {
     punch(m) { const o = list.get(m.id); if (o) { o.man.hit = 0; o.man.hitSide = m.w === 'knife' ? 1 : -o.man.hitSide; sound.play(m.w, o.man.x, o.man.y, o.man.z); } },
     shot(m) {
       const p = manOf(m.id); if (!p) return; if (m.id !== id) sound.play(m.w, p.x, p.y + 1, p.z);   // 내 총소리는 쏘는 순간 이미 났다
-      const a = m.id === id ? game.muzzle() : [p.x + Math.sin(p.yaw) * .7 - Math.cos(p.yaw) * .1, p.y + 1.15, p.z + Math.cos(p.yaw) * .7 + Math.sin(p.yaw) * .1];
-      for (const e of m.e) { fx.tracer(a, e); fx.burst(e[0], e[1], e[2], '#c9ccd6', 2, .05, 1.2); }
+      const a = [p.x + Math.sin(p.yaw) * .7 - Math.cos(p.yaw) * .1, p.y + 1.15, p.z + Math.cos(p.yaw) * .7 + Math.sin(p.yaw) * .1];
+      for (const e of m.e) { const puff = () => fx.burst(e[0], e[1], e[2], '#c9ccd6', 2, .05, 1.2); if (m.id === id) puff(); else fx.bullet(a, e, puff); }   // 내 총알도 쏘는 순간 이미 날아갔다
     },
     hit(m) { const v = manOf(m.id); if (!v) return; v.flinch = 1; sound.play('hit', v.x, v.y + 1, v.z); if (m.id === id) game.knock(m.x, m.z); },
     dmg(m) {
@@ -1270,8 +1279,18 @@ function act(first) {
   if (now - game.last < g.gap) return;
   if (g.melee) { game.last = now; swing(); return; }
   if (game.ammo <= 0) return;
-  game.last = now; const a = aim(); const b = game.body; net.send({ t: 'f', yaw: a.yaw, pt: a.pt, v: net.view, x: b.x, y: b.y, z: b.z }); sound.play(game.weapon);
+  game.last = now; const a = aim(); const b = game.body; net.send({ t: 'f', yaw: a.yaw, pt: a.pt, v: net.view, x: b.x, y: b.y, z: b.z }); sound.play(game.weapon); shoot(g, a);
   recoil = Math.min(1.5, recoil + (g.auto ? .45 : 1)); game.pitch = Math.max(-1.5, game.pitch - (g.auto ? .006 : g.ammo < 8 ? .03 : .014)); flash = .05;
+}
+// 내 총알이 날아가는 모습 (서버 답을 기다리지 않고 바로)
+function shoot(g, a) {
+  const from = game.muzzle(), b = game.body, o = [b.x, b.y + World.GUN, b.z];
+  const cast = (o, d) => { let t = World.ray(space, o, d, 60).t; for (const q of net.others()) if (q.man.alive) { const h = World.rayBody(o, d, q.man); if (h && h.t < t) t = h.t; } return t; };
+  for (let i = 0; i < (g.pellets || 1); i++) {
+    const r = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, e = World.dir(a.yaw + Math.cos(r) * s / Math.max(.3, Math.cos(a.pt)), a.pt + Math.sin(r) * s);
+    const far = cast(a.e, e) + .02, v = e.map((d, k) => a.e[k] + d * far - o[k]), l = Math.hypot(...v), d = v.map(q => q / l), t = cast(o, d);
+    fx.bullet(from, d.map((q, k) => o[k] + q * t));
+  }
 }
 function swing() { if (me.hit < .98) return; me.weapon = game.weapon; punch(me); sound.play(me.weapon); const a = aim(); net.send({ t: 'f', yaw: a.yaw, pt: a.pt }); }
 let flash = 0, fast = 0;
@@ -1548,7 +1567,7 @@ $('copy').addEventListener('click', async () => {
 if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
-window.__room = { sound, quality, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
+window.__room = { sound, quality, fx, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
 
 })();
 </script></body></html>
