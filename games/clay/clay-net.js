@@ -409,7 +409,7 @@ function attach(wss, over) {
       if (now > r.nextDrop) { r.nextDrop = now + R.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p)) take(r, i, p);
       r.zone = World.ROOM * Math.max(0, Math.min(1, 1 - (now - r.started - R.zoneAt) / R.zoneTime));
-      if (now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (Math.max(Math.abs(p.x), Math.abs(p.z)) > r.zone) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
+      if (r.zone < World.ROOM && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (Math.max(Math.abs(p.x), Math.abs(p.z)) > r.zone) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
     }
     for (const p of people(r)) {
       const want = p.f & 1 && p.alive && r.phase !== 'ready' && r.phase !== 'end';

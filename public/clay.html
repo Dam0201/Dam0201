@@ -754,7 +754,7 @@ function attach(wss, over) {
       if (now > r.nextDrop) { r.nextDrop = now + R.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p)) take(r, i, p);
       r.zone = World.ROOM * Math.max(0, Math.min(1, 1 - (now - r.started - R.zoneAt) / R.zoneTime));
-      if (now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (Math.max(Math.abs(p.x), Math.abs(p.z)) > r.zone) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
+      if (r.zone < World.ROOM && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (Math.max(Math.abs(p.x), Math.abs(p.z)) > r.zone) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
     }
     for (const p of people(r)) {
       const want = p.f & 1 && p.alive && r.phase !== 'ready' && r.phase !== 'end';
@@ -1882,7 +1882,7 @@ const ui = (() => {
       text('phase', n === 'build' ? '건설 시간' : n === 'ready' ? '전투 준비' : n === 'fight' ? `남은 사람 ${game.left}명` : n === 'end' ? '게임 끝' : '대기실');
       show('clock', n === 'build' || n === 'ready'); text('clock', clock(left)); $('clock').classList.toggle('soon', n === 'build' && left < 10000);
       if ((n === 'build' || n === 'ready') && left < 3000 && Math.ceil(left / 1000) !== game.beep && left > 0) { game.beep = Math.ceil(left / 1000); sound.play('beep'); }
-      const out = n === 'fight' && Math.max(Math.abs(me.x), Math.abs(me.z)) > game.zone && me.alive;
+      const out = n === 'fight' && game.zone < ROOM && Math.max(Math.abs(me.x), Math.abs(me.z)) > game.zone && me.alive;
       text('zone', out ? '안전 구역 밖이에요! 빨간 벽 안으로 가세요' : n === 'fight' && game.zone < ROOM - .02 ? '안전 구역이 좁아지고 있어요' : ''); $('zone').classList.toggle('out', out);
       show('big', now < bigT);
       show('scope', play && scope > .6 && WEAPONS[game.weapon].zoom && zoomNow === 0);
