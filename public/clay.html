@@ -1050,9 +1050,9 @@ const net = (() => {
     s.onclose = () => {
       if (s !== ws || !want) return;
       const c = code; clear();
-      if (++retry > 6 || !c) { want = false; back('서버와 연결이 끊겼어요. 다시 들어와 주세요.'); return; }
-      ui.held('다시 연결하는 중…');
-      setTimeout(() => { if (want) connect({ t: 'join', name, code: c, again: true }); }, 800 * retry);
+      if (++retry > 6) { want = false; back('서버와 연결이 끊겼어요. 다시 들어와 주세요.'); return; }
+      ui.held(c ? '다시 연결하는 중…' : '접속하는 중…');
+      setTimeout(() => { if (want) connect(c ? { t: 'join', name, code: c, again: true } : first); }, 800 * retry);
     };
   }
   return {
@@ -1063,7 +1063,7 @@ const net = (() => {
       const none = () => { $('multi').style.display = 'none'; $('msg').style.color = '#666'; ui.say('이 주소에서는 혼자 연습만 할 수 있어요.'); };
       try { const s = new WebSocket(addr); let ok = false; s.onopen = () => { ok = true; s.close(); }; s.onclose = () => { if (!ok) none(); }; } catch (e) { none(); }
     },
-    join(nm, c, alone) { name = nm; want = true; retry = 0; code = ''; local = !!alone; connect({ t: 'join', name, code: c }); },
+    join(nm, c, alone) { name = nm; want = true; retry = 0; code = ''; local = !!alone; ui.held('접속하는 중…'); connect({ t: 'join', name, code: c }); },
     leave() { want = false; if (ws) ws.close(); back(''); try { history.replaceState(null, '', location.pathname); } catch (e) {} },
     tick() {
       if (id && ++beat % 3 === 0) { const n = v => Math.round(v * 1000) / 1000, b = game.body; send({ t: 'p', n: tpN, x: n(b.x), y: n(b.y), z: n(b.z), yaw: n(angle(me.yaw)), pt: n(game.pitch), f: (me.reach ? 1 : 0) | (b.ground ? 2 : 0) | (b.climb ? 4 : 0), w: game.slot }); }
