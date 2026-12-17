@@ -43,7 +43,7 @@ button.pill:hover{background:#fff}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.35)}
 #jump,#hit,#grab,#duck{display:none;position:fixed;right:24px;bottom:112px;width:74px;height:74px;border-radius:50%;background:rgba(0,0,0,.14);align-items:center;justify-content:center;touch-action:none;font-size:14px}
 .touch #stick{display:block}#hit{bottom:196px}#grab{right:108px;bottom:196px}#duck{right:108px}.touch #jump,.touch #hit,.touch #grab,.touch #duck{display:flex}
-.touch #help,.touch #mute{display:none}.touch #foot{bottom:12px}.touch #slots button{padding:8px 9px;font-size:13px}.touch #life{bottom:auto;top:56px;width:130px}.touch #ammo{bottom:auto;top:56px}.touch #lobby{top:104px}
+.touch #help,.touch #sens,.touch #mute{display:none}.touch #foot{bottom:12px}.touch #slots button{padding:8px 9px;font-size:13px}.touch #life{bottom:auto;top:56px;width:130px}.touch #ammo{bottom:auto;top:56px}.touch #lobby{top:104px}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(235,236,240,.55);padding:16px;overflow:auto}
 .card{margin:auto;width:100%;max-width:340px;background:#fff;border-radius:18px;padding:26px 24px;box-shadow:0 12px 40px rgba(0,0,0,.14);display:flex;flex-direction:column;gap:10px}
 .card h1{font-size:23px;text-align:center}.card p{font-size:14px;line-height:1.55;text-align:center;color:#555;margin-bottom:4px;word-break:keep-all}
@@ -66,7 +66,7 @@ button.pill:hover{background:#fff}
 <div id="foot"><button id="take" hidden></button><div id="note"></div><div id="slots"></div></div>
 <div id="help"></div>
 </div>
-<div id="tools"><button id="gfx" class="pill">화질</button><button id="mute" class="pill">소리 끄기 (M)</button><button id="full" class="pill">전체화면 (F)</button></div>
+<div id="tools"><button id="sens" class="pill"></button><button id="gfx" class="pill">화질</button><button id="mute" class="pill">소리 끄기 (M)</button><button id="full" class="pill">전체화면 (F)</button></div>
 <div id="stick"><div id="knob"></div></div><div id="jump">점프</div><div id="duck">앉기</div><div id="hit">공격</div><div id="grab">잡기</div>
 <div id="info" hidden><span id="where" class="pill"></span><button id="copy" class="pill">초대 링크 복사</button><button id="exit" class="pill">나가기</button></div>
 <div id="held" hidden></div>
@@ -1691,6 +1691,7 @@ addEventListener('keydown', e => {
   // 컨트롤로 앉아 있는 중에 브라우저 단축키가 열리지 않게 한다
   if (e.ctrlKey || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
+  if (e.code === 'BracketLeft') sens.set(sens.v - 10); if (e.code === 'BracketRight') sens.set(sens.v + 10);
   if (/^Digit[1-9]$/.test(e.code)) choose(+e.code[5]);
   if (e.code === 'KeyF') toggleFull();
   if (e.code === 'KeyV') zoom = zoom ? 0 : 3;
@@ -1712,11 +1713,16 @@ const enterFull = async () => {
   // 응답이 아예 없는 환경도 있어 잠깐만 기다린다
   await Promise.race([attempt(() => (root.requestFullscreen || root.webkitRequestFullscreen).call(root)), new Promise(r => setTimeout(r, 700))]);
   // 전체화면에서는 Ctrl+W, Ctrl+숫자까지 게임이 받는다 (크롬·엣지)
-  if (isFull() && navigator.keyboard && navigator.keyboard.lock) attempt(() => navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'Space', ...[1, 2, 3, 4, 5, 6, 7].map(n => 'Digit' + n)]));
+  if (isFull() && navigator.keyboard && navigator.keyboard.lock) attempt(() => navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'Space', 'BracketLeft', 'BracketRight', ...[1, 2, 3, 4, 5, 6, 7].map(n => 'Digit' + n)]));
   if (!isFull()) { $('full').textContent = '여기선 전체화면이 막혀 있어요'; setTimeout(label, 2500); }
 };
 const toggleFull = () => isFull() ? attempt(() => (document.exitFullscreen || document.webkitExitFullscreen).call(document)) : enterFull();
-const lock = () => attempt(() => view.requestPointerLock());
+// 윈도우 커서를 거치지 않은 마우스 값을 바로 받는다 (커서를 가운데로 되돌리다 생기는 튐이 없다). 안 되는 브라우저는 예전 방식으로
+const lock = async () => { try { await view.requestPointerLock({ unadjustedMovement: true }); } catch (e) { attempt(() => view.requestPointerLock()); } };
+// 마우스 감도 ([ ] 키나 위쪽 버튼)
+const sens = { v: 100, show() { $('sens').textContent = `감도 ${this.v}% [ ]`; }, set(v) { this.v = Math.max(20, Math.min(300, v)); try { localStorage.setItem('clay-sens', this.v); } catch (e) {} this.show(); } };
+try { sens.v = Math.max(20, Math.min(300, +localStorage.getItem('clay-sens') || 100)); } catch (e) {} sens.show();
+$('sens').addEventListener('click', () => { $('sens').blur(); sens.set(sens.v >= 200 ? 40 : sens.v + 20); });
 function press() {
   if (!me.alive) { const l = [...net.others()].filter(o => o.man.alive).map(o => o.id); game.watch = l[(l.indexOf(game.watch) + 1) % l.length] || 0; return; }
   fireHeld = true; act(true);
@@ -1734,24 +1740,32 @@ addEventListener('mouseup', e => { if (e.button === 0) fireHeld = false; if (e.b
 // 브라우저가 마우스를 가둬 둔 동안 가끔 수백 픽셀짜리 가짜 이동을 하나 끼워 보낸다 (화면이 튕김).
 // 갑자기 너무 큰 이동은 잠깐 붙잡아 두고, 바로 다음 이동도 같은 쪽으로 크면 진짜로 보고 합쳐서 돌린다.
 const steady = (() => {
-  let speed = 0, last = 0, held = null;   // speed = 최근 빠르기 (픽셀/ms)
+  let speed = 0, last = 0, held = null, cut = 0;   // speed = 최근 빠르기 (픽셀/ms)
   return {
+    get cut() { return cut; },
     reset() { speed = 0; held = null; last = 0; },
     move(x, y, t) {
       const d = Math.hypot(x, y); if (!d) return null;
-      const gap = t - last, dt = Math.max(4, Math.min(50, gap)); last = t;
-      if (gap > 100) { speed = 0; held = null; }
+      const gap = t - last, dt = Math.max(1, Math.min(50, gap)); last = t;
+      if (gap > 100) { speed = 0; if (held) { held = null; cut++; } }
       if (held) {
         const h = held, l = Math.hypot(h[0], h[1]); held = null;
         if (d > l * .35 && x * h[0] + y * h[1] > d * l * .7) { speed = d / dt; return [x + h[0], y + h[1]]; }
+        cut++;
       }
-      if (d > Math.max(110, speed * dt * 3.5)) { held = [x, y]; return null; }
+      if (d > Math.max(Math.min(110, 35 + dt * 5), speed * dt * 3.5)) { held = [x, y]; return null; }
       speed += (d / dt - speed) * .5; return [x, y];
     }
   };
 })();
 document.addEventListener('pointerlockchange', () => steady.reset());
-addEventListener('mousemove', e => { if (!playing || !(drag || document.pointerLockElement === view)) return; const m = steady.move(e.movementX || 0, e.movementY || 0, e.timeStamp); if (m) look(m[0], m[1]); });
+// 한 프레임에 합쳐진 이동도 하나씩 풀어서 본다. 합쳐진 채로는 가짜가 진짜에 묻혀 안 보인다
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' || !playing || !(drag || document.pointerLockElement === view)) return;
+  let l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; const sum = k => l.reduce((s, q) => s + (q[k] || 0), 0);
+  if (!l.length || Math.abs(sum('movementX') - e.movementX) > 2 || Math.abs(sum('movementY') - e.movementY) > 2) l = [e];
+  for (const q of l) { const m = steady.move(q.movementX || 0, q.movementY || 0, q.timeStamp); if (m) look(m[0] * sens.v / 100, m[1] * sens.v / 100); }
+});
 $('full').addEventListener('click', () => { $('full').blur(); toggleFull(); });
 const gfx = () => { $('gfx').textContent = `화질 ${quality.label}` + (quality.fps ? ` · ${quality.fps}fps` : '') + (net.rtt && !net.local ? ` · ${net.rtt}ms` : ''); };
 $('gfx').addEventListener('click', () => { $('gfx').blur(); quality.next(); gfx(); }); setInterval(gfx, 1000);
