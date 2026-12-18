@@ -17,6 +17,7 @@ const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
 const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
+const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
 const pick = a => a[Math.random() * a.length | 0];
 
@@ -85,6 +86,7 @@ function attach(wss, over) {
   // ---------- 한 판의 흐름 ----------
   function setPhase(r, phase, ms) { r.phase = phase; r.until = ms ? Date.now() + ms : 0; all(r, phaseMsg(r)); }
   function start(r) {
+    r.pool = null;
     if (r.phase !== 'lobby') return;
     while (r.players.size < Math.max(2, r.set.min)) { const b = { ws: null }; enter(r, b, '봇 ' + (people(r).filter(q => q.bot).length + 1), true); b.body = World.makeBody(0, 0, 0); b.ai = { t: 0 }; all(r, { t: 'join', p: card(b) }); }
     const seats = World.seatsOf(r.space).map((_, i) => i).sort(() => Math.random() - .5);
@@ -146,7 +148,14 @@ function attach(wss, over) {
     const i = { id: r.uid++, w, x, y, z, ammo, to: World.floorAt(r.space, x, z, y) };
     r.items.set(i.id, i); all(r, { t: 'item', i: icard(i) });
   }
-  function dropRandom(r) { const w = r.space.map === 'forest' && Math.random() < .45 ? 'shroom' : pick(DROPS), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
+  // 한 판에서 한 번 나온 무기는 다시 안 나온다. 다 나오면 처음부터 (회복약은 따로 언제든)
+  const POOL = Object.keys(W).filter(k => W[k].n > 0 && !W[k].item), POTION = DROPS.filter(k => k === 'potion').length / DROPS.length;
+  function nextWeapon(r) {
+    if (Math.random() < POTION) return 'potion'; if (!r.pool || !r.pool.length) r.pool = POOL.slice();
+    let s = r.pool.reduce((a, k) => a + W[k].n, 0) * Math.random(), i = 0; for (; i < r.pool.length - 1; i++) { s -= W[r.pool[i]].n; if (s < 0) break; }
+    return r.pool.splice(i, 1)[0];
+  }
+  function dropRandom(r) { const w = r.space.map === 'forest' && Math.random() < .45 ? 'shroom' : nextWeapon(r), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
   function resettle(r) { for (const i of r.items.values()) { const to = World.floorAt(r.space, i.x, i.z, i.y); if (to !== i.to) { i.to = to; all(r, { t: 'item', i: icard(i) }); } } }
   // 저절로 줍는 것: 회복약(다쳤을 때), 같은 무기, 빈손일 때 아무거나
   const wants = (i, p) => i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < hpTop(p) : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
@@ -271,7 +280,7 @@ function attach(wss, over) {
   function wake(r, o) { o.nap = false; if (Date.now() < o.ice) { o.ice = 0; o.warm = Date.now() + 2500; all(r, { t: 'ice', id: o.id, ms: 0 }); } }
   function ignite(o, by, ms, w) { const now = Date.now(); if (!o.burn || now > o.burn.until) o.burn = { next: now + 500 }; Object.assign(o.burn, { until: now + ms, by, w }); }
   // 쓸 수 있는 횟수를 줄이고, 다 쓰면 부러진다
-  function spend(r, p, n = 1) { if (!p.w || !W[p.w].ammo) return; p.ammo -= n; p.suit = pick(DECK); if (p.ammo <= 0) { const w = p.w; p.w = ''; p.ammo = 0; p.pair = null; if (!W[w].hand) all(r, { t: 'broke', id: p.id, w }); } inv(p); }
+  function spend(r, p, n = 1) { if (!p.w || !W[p.w].ammo) return; p.ammo -= n; p.suit = pick(DECK); if (p.ammo <= 0) { const w = p.w; p.w = ''; p.ammo = 0; p.pair = null; if (!W[w].hand && !W[w].snap) all(r, { t: 'broke', id: p.id, w }); } inv(p); }
   // 쏜 순간 그 사람 화면에서의 자리. 서버가 아는 자리와 너무 멀거나 벽 너머면 믿지 않는다
   function from(r, p, m) {
     if (![m.x, m.y, m.z].every(Number.isFinite)) return p;
@@ -288,6 +297,8 @@ function attach(wss, over) {
         let t = null, bd = g.proj.home; for (const o of foes(r, b.by)) if (o !== b.by) { const v = [o.x - b.x, o.y + 1 - b.y, o.z - b.z], d = Math.hypot(...v); if (d < bd && (v[0] * b.vx + v[1] * b.vy + v[2] * b.vz) / d / g.proj.speed > .2 && !World.ray(r.space, a, v.map(q => q / d), d - .3).n) { bd = d; t = v.map(q => q / d); } }
         if (t) { const v = [b.vx, b.vy, b.vz].map((q, i) => q + t[i] * g.proj.speed * .28), l = Math.hypot(...v) / g.proj.speed; [b.vx, b.vy, b.vz] = v.map(q => q / l); all(r, { t: 'bend', id: b.id, o: a.map(n), v: [b.vx, b.vy, b.vz].map(n) }); }
       }
+      if (g.yoyo) { yoyo(r, b, g, a, now); continue; }
+      if (g.twister) { twister(r, b, g, a, now); continue; }
       World.fly(b, TICK / 1000);
       const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); let t = h.n ? h.t : null, who = null, head = false;
       for (const o of foes(r, b.by)) if (o !== b.by) { const q = World.rayBody(a, d, o); if (q && q.t < (t === null ? l : t)) { t = q.t; who = o; head = q.head; } }
@@ -297,6 +308,26 @@ function attach(wss, over) {
       if (t === null) { all(r, { t: 'end', id: b.id, w: '' }); if (g.back) drop(r, b.w, b.x, 1, b.z, 1); continue; }   // 섬 밖으로 떨어짐 (도끼는 가장자리로 돌아온다)
       land(r, b, g, a.map((q, i) => q + d[i] * Math.max(0, t - .05)), who, head, who ? 0 : h.id); if (r.phase !== 'fight') return;
     }
+  }
+  const unshot = (r, b) => { const i = r.shots.indexOf(b); if (i >= 0) r.shots.splice(i, 1); all(r, { t: 'end', id: b.id, w: '' }); };
+  // 요요: 끝까지 날아가거나 무언가에 맞으면 던진 손으로 돌아온다 (가고 올 때 한 번씩 맞힌다)
+  function yoyo(r, b, g, a, now) {
+    const p = b.by; if (!p.alive || !r.players.has(p.id) || now > b.end) return unshot(r, b);
+    const s = g.proj.speed, dt = TICK / 1000;
+    if (b.back) { const hand = [p.x, p.y + World.gunAt(p), p.z], v = hand.map((q, i) => q - a[i]), d = Math.hypot(...v) || 1e-6; if (d < s * 1.2 * dt + .6) return unshot(r, b); [b.vx, b.vy, b.vz] = v.map(q => q / d * s * 1.2); all(r, { t: 'bend', id: b.id, o: a.map(n), v: [b.vx, b.vy, b.vz].map(n) }); }
+    World.fly(b, dt); const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l); b.went = (b.went || 0) + l; b.hit = b.hit || new Set();
+    if (!b.back) { const h = World.ray(r.space, a, d, l); if (h.n) { b.back = true; [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.dmg, b.w, [b.x, b.y, b.z]); } }
+    for (const o of foes(r, p)) if (o !== p && !b.hit.has(o.id)) { const q = World.rayBody(a, d, o); if (q && q.t <= l) { b.hit.add(o.id); b.back = true; const src = { x: a[0] - b.vx, z: a[2] - b.vz }; if (!guarded(r, o, src, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 3); hurt(r, o, g.dmg * (q.head ? R.head : 1), p, b.w, q.head); } if (r.phase !== 'fight') return; } }
+    if (b.went >= g.yoyo) b.back = true; if (b.back && !b.turned) { b.turned = true; b.hit.clear(); }
+  }
+  // 토네이도: 바닥을 타고 천천히 나아가며 닿는 사람을 하늘로 띄운다
+  function twister(r, b, g, a, now) {
+    const T = g.twister, dt = TICK / 1000; if (now > b.end) return unshot(r, b);
+    World.fly(b, dt); const l = Math.hypot(b.x - a[0], b.z - a[2]) || 1e-6, h = World.ray(r.space, [a[0], a[1] + .6, a[2]], [(b.x - a[0]) / l, 0, (b.z - a[2]) / l], l + .3);
+    if (h.n) return unshot(r, b);
+    const f = World.floorAt(r.space, b.x, b.z, b.y + .6); if (f > -5 && f > b.y - 1.5) { if (Math.abs(f - b.y) > .02) { b.y = f; b.vy = 0; all(r, { t: 'bend', id: b.id, o: [b.x, b.y, b.z].map(n), v: [b.vx, 0, b.vz].map(n) }); } } else { b.vy -= 18 * dt; if (b.y < -6) return unshot(r, b); }
+    b.hit = b.hit || {};
+    for (const o of foes(r, b.by)) if (o !== b.by && Math.hypot(o.x - b.x, o.z - b.z) < T.r && o.y > b.y - 1 && o.y < b.y + 2.6 && (b.hit[o.id] || 0) < now) { b.hit[o.id] = now + 800; if (o.body) o.body.vy = 0; knock(r, o, Math.atan2(b.vx, b.vz), 3, T.lift); hurt(r, o, g.dmg, b.by, b.w); if (r.phase !== 'fight') return; }
   }
   function land(r, b, g, [x, y, z], who, head, id) {
     const now = Date.now(); all(r, { t: 'end', id: b.id, w: b.w, x: n(x), y: n(y), z: n(z), c: b.c });
@@ -311,7 +342,7 @@ function attach(wss, over) {
     if (g.boom) return explode(r, b.by, b.w, g, [x, y, z], b.c);
     if (who) {
       const dmg = g.dmg * (g.charge ? .2 + .8 * b.c : 1) * (head ? R.head : 1), src = { x: x - b.vx, z: z - b.vz };
-      if (!guarded(r, who, src, dmg)) { if (g.freeze) freeze(r, who, g.freeze); hurt(r, who, dmg, b.by, b.w, head); }
+      if (!guarded(r, who, src, dmg)) { if (g.knock) knock(r, who, Math.atan2(b.vx, b.vz), g.knock, g.knock * .45); if (g.freeze) freeze(r, who, g.freeze); hurt(r, who, dmg, b.by, b.w, head); }
     } else if (id) { const l = Math.hypot(b.vx, b.vy, b.vz) || 1; hitBlock(r, id, g.dmg, b.w, [x + b.vx / l * .17, y + b.vy / l * .17, z + b.vz / l * .17]); }
     if (g.back && r.phase === 'fight') drop(r, b.w, x, y, z, 1);
   }
@@ -342,23 +373,29 @@ function attach(wss, over) {
     if ((p.nx[key] || 0) - now > 100) return; p.nx[key] = Math.max(p.nx[key] || 0, now) + g.gap * .97;   // 조금 몰려 와도 평균 속도만 지키면 된다
     const c = g.charge ? Math.max(0, Math.min(1, +m.c || 0)) : 1; p.shotAt = now;   // 공격하면 수풀 속에서도 잠깐 드러난다
     if (g.melee) {
-      all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt;
+      all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt, hit = g.dmg * (g.sharpen && W[w].ammo ? 1 + g.sharpen * Math.max(0, Math.min(1, 1 - p.ammo / W[w].ammo)) : 1);   // 캔디케인은 닳을수록 세다
       setTimeout(() => {
         if (p.room !== r || p.heldBy || !p.alive) return;
         const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .5); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
-        for (const o of list) { const block = guarded(r, o, p, g.dmg); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
-            const was = o.hp; hurt(r, o, g.dmg, p, w);
+        for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
+            const was = o.hp; hurt(r, o, hit, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
           } }
-        if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4, 'see'); if (h.id) { const e = [p.x, p.y + World.eye(p), p.z], d = World.dir(yaw, pt); hitBlock(r, h.id, g.wall, key, e.map((q, k) => q + d[k] * (h.t + .12))); } }
+        if (g.crush && r.phase === 'fight') {   // 거대 해머: 내리친 자리 둘레의 건설물을 모두
+          const e = [p.x, p.y + World.eye(p), p.z], d = World.dir(yaw, pt), h = World.ray(r.space, e, d, g.melee + .4, 'see'), at = e.map((q, k) => q + d[k] * Math.min(h.t, g.melee));
+          for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - at[0], 0, at[0] - q[3]), Math.max(q[1] - at[1], 0, at[1] - q[4]), Math.max(q[2] - at[2], 0, at[2] - q[5])) < g.crush)) hitBlock(r, o.id, g.wall, key, at, 1.3);
+          all(r, { t: 'end', id: 0, w: 'mallet', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 });
+        } else if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4, 'see'); if (h.id) { const e = [p.x, p.y + World.eye(p), p.z], d = World.dir(yaw, pt); hitBlock(r, h.id, g.wall, key, e.map((q, k) => q + d[k] * (h.t + .12))); } }
       }, Math.min(PUNCH.delay, g.gap / 2));
       if (g.fuel) spend(r, p);
       return;
     }
     const me = from(r, p, m), eye = [me.x, me.y + World.eye(me), me.z], gun = [me.x, me.y + World.gunAt(me), me.z];
+    if (g.yoyo && r.shots.some(b => b.by === p && b.w === w)) return;   // 요요는 돌아와야 다시 던진다
     if (g.proj) {
       const { o, v } = World.launch(r.space, me, m.yaw, m.pt, g, c), id = r.uid++;
-      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.open || 6000) });
+      if (g.twister) { const f = World.floorAt(r.space, o[0], o[2], me.y + .6); o[1] = f > -5 ? f : me.y; const l = Math.hypot(v[0], v[2]) || 1; v[0] = v[0] / l * g.proj.speed; v[2] = v[2] / l * g.proj.speed; v[1] = 0; }
+      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.twister ? g.twister.ms : g.open || 6000) });
       all(r, { t: 'toss', id, by: p.id, w, o: o.map(n), v: v.map(n), c }); spend(r, p); return;
     }
     if (g.summon) {
@@ -366,6 +403,11 @@ function attach(wss, over) {
       const mine = r.pets.filter(o => o.by === p); if (mine.length >= s.max) r.pets.splice(r.pets.indexOf(mine[0]), 1);
       r.pets.push({ id: r.uid++, pet: true, alive: true, by: p, ...q, yaw: m.yaw, h: .95, hp: s.hp, until: now + s.ms, bite: now + 500, hist: [], body: World.makeBody(q.x, q.y, q.z) });
       all(r, { t: 'call', id: p.id, x: n(q.x), y: n(q.y), z: n(q.z) }); spend(r, p); return;
+    }
+    if (g.snap) {   // 동전: 앞면이면 가장 가까운 사람, 뒷면이면 나
+      spend(r, p); const up = Math.random() < .5, t = alive(r).filter(o => o !== p).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) - Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z))[0], v = up ? t : p;
+      all(r, { t: 'coin', id: p.id, up: up ? 1 : 0, to: v ? v.id : 0 });
+      setTimeout(() => { if (r.phase === 'fight' && v && v.alive && r.players.has(v.id)) hurt(r, v, 1e6, p, 'gauntlet'); }, COIN_MS); return;
     }
     const look = World.dir(m.yaw, m.pt);
     if (w === 'portal') {
@@ -409,7 +451,7 @@ function attach(wss, over) {
     all(r, { t: 'shot', id: p.id, w, c, s: su, e: ends }); spend(r, p);
     if (g.freeze) all(r, { t: 'end', id: 0, w: 'ice', x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
     for (const [id, q] of broke) { const o = r.space.objs.get(id); if (o && World.PIECES[o.k].cake) for (const [at, dm] of q.at) hitBlock(r, id, dm, w, at); else hitBlock(r, id, q.d, w); }
-    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.paint && !o.pet) { send(o, { t: 'paint', ms: g.paint }); if (o.ai) o.ai.blind = Math.max(o.ai.blind || 0, now + 900); } if (g.mend && !o.pet) mend(r, p, g.mend, w); }
+    for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.knock) knock(r, o, m.yaw, g.knock, 2.5); if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.paint && !o.pet) { send(o, { t: 'paint', ms: g.paint }); if (o.ai) o.ai.blind = Math.max(o.ai.blind || 0, now + 900); } if (g.mend && !o.pet) mend(r, p, g.mend, w); }
   }
   function past(o, at) {
     const h = o.hist; if (!h.length || at >= h[h.length - 1][0]) return o;
