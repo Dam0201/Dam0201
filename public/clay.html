@@ -15,7 +15,9 @@ button.pill:hover{background:#fff}
 #tools{position:fixed;right:14px;top:12px;display:flex;gap:8px}
 #info{position:fixed;left:14px;top:12px;display:flex;gap:8px;align-items:center;font-size:14px}
 #top{position:absolute;left:50%;top:12px;transform:translateX(-50%);text-align:center;white-space:nowrap}
-#phase{font-size:16px;font-weight:700}#clock{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}#clock.soon{color:#c9382b}
+#phase{font-size:16px;font-weight:700}
+#wait{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(340px,80vw);padding:10px 0 14px;text-align:center;color:#fff;background:#8d929c;clip-path:polygon(0 0,100% 0,86% 100%,14% 100%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
+#wait[hidden]{display:none}#wait.go{background:#2f9e5c;pointer-events:auto;cursor:pointer}#waitT{font-size:24px;font-weight:800;letter-spacing:1px}#waitN{font-size:16px;font-weight:700;opacity:.92;font-variant-numeric:tabular-nums}#clock{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}#clock.soon{color:#c9382b}
 #zone{font-size:14px;font-weight:700;color:#a3541b}#zone.out{color:#fff;background:#c9382b;border-radius:8px;padding:5px 12px;margin-top:4px}
 #phase,#clock,#hp,#help{text-shadow:0 0 6px #fff,0 0 3px #fff}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;background:linear-gradient(#2f3036,#2f3036) 50% 0/2px 7px,linear-gradient(#2f3036,#2f3036) 50% 100%/2px 7px,linear-gradient(#2f3036,#2f3036) 0 50%/7px 2px,linear-gradient(#2f3036,#2f3036) 100% 50%/7px 2px;background-repeat:no-repeat}
@@ -44,7 +46,7 @@ button.pill:hover{background:#fff}
 #help{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:13px;color:#555}
 #held{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#2f3036;color:#fff;border-radius:12px;padding:10px 20px;font-size:18px;font-weight:700;pointer-events:none;white-space:nowrap}
 #lobby{position:absolute;left:14px;top:60px;width:min(300px,calc(100vw - 28px));background:rgba(255,255,255,.9);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.5}
-#menu{position:fixed;inset:0;background:rgba(20,24,32,.45);display:flex;align-items:center;justify-content:center;z-index:30}#menu[hidden]{display:none}
+#menu{position:fixed;inset:0;background:rgba(20,24,32,.38);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;z-index:30}#menu[hidden]{display:none}
 #menuBox{background:#fff;border-radius:16px;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px;font-size:14px;color:#222;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 #menuBox h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}#menuBox h2 small{font-size:12px;color:#888;font-weight:400}
 #menuBox h3{margin:4px 0 -4px;font-size:13px;color:#666}
@@ -55,7 +57,7 @@ button.pill:hover{background:#fff}
 .mBtn.go{background:#2c2f36;border-color:#2c2f36;color:#fff}.mBtn.red{color:#c0392b}.mBtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .mNote{font-size:12px;color:#888}.mTip{font-size:12px;color:#888;margin-top:-4px}.mAsk{font-size:15px;padding:8px 0}
 #menuBox h2 span{flex:1}.mBack{border:0;background:#eef0f3;border-radius:8px;padding:5px 10px;font-weight:700;font-size:13px;margin-right:10px;cursor:pointer}
-.mBig{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mCard{border:2px solid #e1e3e8;border-radius:14px;background:#f7f8fa;padding:18px 16px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px}.mCard:hover{border-color:#3f9e6b;background:#eef8f2}.mCard b{font-size:19px}.mCard span{font-size:12px;color:#777}.mCard.red b{color:#c0392b}.mCard:last-child{grid-column:1/-1;text-align:center;align-items:center;padding:12px}
+#menuBox.bare{background:none;box-shadow:none;padding:0;overflow:visible}.mBig{display:flex;flex-direction:column;gap:12px;width:min(360px,100%);margin:0 auto}.mCard{border:0;border-radius:14px;background:rgba(28,31,38,.88);color:#fff;font-size:22px;font-weight:800;padding:18px 16px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:transform .08s,background .12s}.mCard:hover{background:#3f9e6b;transform:scale(1.03)}.mCard.red{color:#ff8a7a}.mCard.red:hover{background:#c0392b;color:#fff}
 .mKeys{display:flex;flex-direction:column;gap:4px}.mKey{display:grid;grid-template-columns:1fr 128px 128px;gap:6px;align-items:center;padding:3px 6px;border-radius:8px}.mKey:nth-child(odd){background:#f5f6f8}.mKey span{font-size:13px}.mKey .mBtn{padding:5px 6px;font-size:12px}.mBtn.none{color:#aaa;font-weight:400}.mBtn.wait{border-color:#e6a23c;background:#fff6e5;color:#a86b00}
 .mSlide{width:100%}#tools[hidden]{display:none!important}
 #who{font-weight:700;overflow-wrap:anywhere}#mapTip{font-size:12px;color:#666;margin-bottom:-5px}#maps{display:flex;gap:6px}#maps button{flex:1;border:2px solid #d4d6dc;border-radius:10px;background:#fff;font-weight:700;font-size:14px;padding:8px;cursor:pointer}#maps button.on{border-color:#3f9e62;background:#e6f4ea;color:#23683d}#maps button:disabled{cursor:default}#maps button:disabled:not(.on){opacity:.45}#go{border:0;border-radius:10px;background:#2f3036;color:#fff;font-weight:700;font-size:16px;padding:11px}
@@ -77,7 +79,7 @@ button.pill:hover{background:#fff}
 <canvas id="view"></canvas>
 <div id="hud" hidden>
 <div id="paint"></div><div id="haze"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
-<div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
+<div id="wait" hidden><b id="waitT"></b><span id="waitN"></span></div><div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
 <div id="feed"></div>
 <div id="stat" hidden></div>
 <div id="big" hidden><div id="bigT"></div><div id="bigS"></div></div>
@@ -2658,10 +2660,8 @@ const menu = (() => {
   };
   const pages = {
     main(box) {
-      head(box, '메뉴'); const g = el('div', 'mBig');
-      for (const [p, t, sub] of [['room', '방 설정', net.local ? '혼자 연습 · 규칙' : '방 ' + net.code + ' · ' + net.count + '명 · 규칙'], ['keys', '조작 설정', '키 바꾸기'], ['me', '개인 설정', '감도 · 화질 · 소리 · 전체화면'], ['leave', '방 나가기', '처음 화면으로'], ['close', '창 닫기', '게임으로 돌아가기']]) {
-        const b = el('button', 'mCard' + (p === 'leave' ? ' red' : ''), undefined, () => p === 'close' ? toggle(false) : go(p)); b.append(el('b', '', t)); b.append(el('span', '', sub)); g.append(b);
-      }
+      const g = el('div', 'mBig');   // 첫 화면: 큰 버튼만
+      for (const [p, t] of [['room', '방 설정'], ['keys', '조작 설정'], ['me', '개인 설정'], ['leave', '방 나가기'], ['close', '창 닫기']]) g.append(el('button', 'mCard' + (p === 'leave' ? ' red' : ''), t, () => p === 'close' ? toggle(false) : go(p)));
       box.append(g);
     },
     room(box) {
@@ -2706,7 +2706,7 @@ const menu = (() => {
       const bs = el('div', 'mBtns'); bs.append(el('button', 'mBtn red', '나가기', () => net.leave())); bs.append(el('button', 'mBtn', '취소', () => go('main'))); box.append(bs);
     }
   };
-  function render() { if (!open) return; const box = $('menuBox'); box.textContent = ''; (pages[page] || pages.main)(box); }
+  function render() { if (!open) return; const box = $('menuBox'); box.textContent = ''; box.className = page === 'main' ? 'bare' : ''; (pages[page] || pages.main)(box); }
   function toggle(v = !open) {
     if (v === open) return; open = v; $('menu').hidden = !open; cap = null;
     if (open) { page = 'main'; note = ''; for (const k in keys) keys[k] = false; fireHeld = altHeld = false; if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); render(); }
@@ -2771,6 +2771,8 @@ const ui = (() => {
     draw(dt) {
       const n = game.name, on = !!net.id && playing, now = performance.now(), left = game.until - now, play = on && me.alive;
       show('hud', on); if (!on) return;
+      { const lobby = n === 'lobby', host = net.host, max = (net.limits.set || {}).max || net.limits.max || 8; show('wait', lobby); show('phase', !lobby);
+        if (lobby) { text('waitT', host ? `시작하기 (${keyOf('start')})` : '대기중'); text('waitN', `${net.count} / ${max}`); $('wait').className = host && !menu.open ? 'go' : ''; } }
       text('phase', n === 'build' ? '건설 시간' : n === 'ready' ? '전투 준비' : n === 'fight' ? `남은 사람 ${game.left}명` : n === 'end' ? '게임 끝' : '대기실');
       show('clock', n === 'build' || n === 'ready'); text('clock', clock(left)); $('clock').classList.toggle('soon', n === 'build' && left < 10000);
       if ((n === 'build' || n === 'ready') && left < 3000 && Math.ceil(left / 1000) !== game.beep && left > 0) { game.beep = Math.ceil(left / 1000); sound.play('beep'); }
@@ -2844,6 +2846,8 @@ if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
 window.__room = { scene, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
+// 대기실 위쪽 표시: 방장이 누르면 시작
+$('wait').addEventListener('click', () => { if (game.name === 'lobby' && net.host) { net.send({ t: 'start' }); lock(); } });
 
 })();
 </script></body></html>
