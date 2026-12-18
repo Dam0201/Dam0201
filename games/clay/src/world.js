@@ -72,7 +72,7 @@ const World = (() => {
 
   // 떠 있는 섬. 밖으로 나가면 떨어진다. 둥근 섬은 가는 띠를 이어 붙여 만든다
   function floorOf(name) {
-    const R = (MAPS[name] || MAPS.white).round, f = b => { b.id = 0; return b; };
+    const R = (MAPS[name] || MAPS.white).round, f = b => { b.id = 0; b.slick = true; return b; };   // 섬 가장자리는 아래가 안쪽으로 깎여 있어 손이 걸리지 않는다
     if (!R) return [f([-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM])];
     const out = [], W = .5; for (let x = -R; x < R - 1e-6; x += W) { const m = Math.abs(x + W / 2), h = Math.sqrt(Math.max(0, R * R - m * m)); if (h > .05) out.push(f([x, -DEEP, -h, x + W, 0, h])); }
     return out;
@@ -135,7 +135,7 @@ const World = (() => {
   // (nx,nz) 쪽에 바로 붙은 벽이 높이 y0~y1 에 있는가
   function wall(space, p, nx, nz, y0, y1) {
     const r = .16, x = p.x + nx * r, z = p.z + nz * r, w = HALF - .03;
-    return space.hits([x - w, p.y + y0, z - w, x + w, p.y + y1, z + w]);
+    const box = [x - w, p.y + y0, z - w, x + w, p.y + y1, z + w]; return space.solid.some(b => !b.slick && over(box, b));
   }
   // (nx,nz) 쪽 턱이 손 닿는 높이면 얼마나 올라가야 넘는지 (못 넘으면 0)
   const LEDGE = 1.3;

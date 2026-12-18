@@ -224,7 +224,7 @@ const World = (() => {
 
   // 떠 있는 섬. 밖으로 나가면 떨어진다. 둥근 섬은 가는 띠를 이어 붙여 만든다
   function floorOf(name) {
-    const R = (MAPS[name] || MAPS.white).round, f = b => { b.id = 0; return b; };
+    const R = (MAPS[name] || MAPS.white).round, f = b => { b.id = 0; b.slick = true; return b; };   // 섬 가장자리는 아래가 안쪽으로 깎여 있어 손이 걸리지 않는다
     if (!R) return [f([-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM])];
     const out = [], W = .5; for (let x = -R; x < R - 1e-6; x += W) { const m = Math.abs(x + W / 2), h = Math.sqrt(Math.max(0, R * R - m * m)); if (h > .05) out.push(f([x, -DEEP, -h, x + W, 0, h])); }
     return out;
@@ -287,7 +287,7 @@ const World = (() => {
   // (nx,nz) 쪽에 바로 붙은 벽이 높이 y0~y1 에 있는가
   function wall(space, p, nx, nz, y0, y1) {
     const r = .16, x = p.x + nx * r, z = p.z + nz * r, w = HALF - .03;
-    return space.hits([x - w, p.y + y0, z - w, x + w, p.y + y1, z + w]);
+    const box = [x - w, p.y + y0, z - w, x + w, p.y + y1, z + w]; return space.solid.some(b => !b.slick && over(box, b));
   }
   // (nx,nz) 쪽 턱이 손 닿는 높이면 얼마나 올라가야 넘는지 (못 넘으면 0)
   const LEDGE = 1.3;
@@ -1943,7 +1943,21 @@ const net = (() => {
 // ---------- 하늘에 떠 있는 섬 (맵마다 다르게 생겼다) ----------
 const scenery = (() => {
   const white = new THREE.Group(), rings = new THREE.Group(); scene.add(white, rings);
-  const island = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, 2, ROOM * 2), new THREE.MeshLambertMaterial({ color: 0xd9dade, emissive: 0x2a2a2a })); island.position.y = -1; island.receiveShadow = true; white.add(island);
+  // 섬 아래: 얇은 판 바로 밑부터 안쪽으로 깎여 들어가 뾰족하게 끝난다 (매달릴 턱이 없다)
+  const under = shades => {
+    const A = 64, bands = [[1, -.3], [.93, -1.6], [.8, -3.2], [.58, -5.2], [.32, -7.6], [.1, -10]], pos = [], col = [], c = new THREE.Color();
+    const hash2 = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
+    // 네모 둘레를 따라 고르게 찍은 점. 아래로 갈수록 안쪽으로 들어가고 들쭉날쭉하다
+    const at = (b, a) => { const [k, y] = bands[b], t = ((a % A) + A) % A / A * 4, s = Math.floor(t), u = t - s, e = [[-1 + 2 * u, -1], [1, -1 + 2 * u], [1 - 2 * u, 1], [-1, 1 - 2 * u]][s], j = b ? 1 + (hash2(a, b) - .5) * .16 : 1; return { x: e[0] * ROOM * k * j, y: y + (b ? (hash2(a * 3, b) - .5) * 1.1 : 0), z: e[1] * ROOM * k * j }; };
+    for (let b = 0; b < bands.length - 1; b++) for (let a = 0; a < A; a++) {
+      const p = at(b, a), q = at(b, a + 1), r = at(b + 1, a), w = at(b + 1, a + 1); c.set(shades[Math.min(b, shades.length - 1)]).multiplyScalar(.9 + hash2(a, b * 5) * .2);
+      for (const v of [p, r, q, q, r, w]) { pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+    }
+    for (let a = 0; a < A; a++) { const p = at(bands.length - 1, a), q = at(bands.length - 1, a + 1); c.set(shades[shades.length - 1]); for (const v of [p, { x: 0, y: -12, z: 0 }, q]) { pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  };
+  const island = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, .3, ROOM * 2), new THREE.MeshLambertMaterial({ color: 0xd9dade, emissive: 0x2a2a2a })); island.position.y = -.15; island.receiveShadow = true; white.add(island, under(['#c9ccd3', '#b9bcc4', '#a9adb6', '#999ea8', '#8a8f9a']));
   const grid = new THREE.GridHelper(ROOM * 2, ROOM * 2, 0x9aa0ae, 0xaab0bd); grid.material.transparent = true; grid.material.opacity = .32; grid.position.y = .004; white.add(grid);
   const line = new THREE.MeshBasicMaterial({ color: 0xe8944a }); for (const [x, z, w, d] of [[0, ROOM, 1, 0], [0, -ROOM, 1, 0], [ROOM, 0, 0, 1], [-ROOM, 0, 0, 1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w ? ROOM * 2 : .16, .02, d ? ROOM * 2 : .16), line); m.position.set(x * .997, .004, z * .997); white.add(m); }
   { // 아래쪽 구름
@@ -1998,7 +2012,7 @@ const scenery = (() => {
     for (let r = 0; r < 16; r++) for (let i = -1; i < 9; i++) { const v = 142 + (hash(i * 3 + 1, r * 7 + 3) - .5) * 30 | 0, bx = i * 64 + (r & 1) * 32; x.fillStyle = `rgb(${v},${v + 2},${v + 5})`; x.fillRect(bx + 2, r * 32 + 2, 60, 28); x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(bx + 2, r * 32 + 2, 60, 4); }
     const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(12, 12); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const side = new THREE.MeshLambertMaterial({ color: 0x75777c }), top = new THREE.MeshLambertMaterial({ map: tex });
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, 3, ROOM * 2), [side, side, top, side, side, side]); ground.position.y = -1.5; ground.receiveShadow = true; g.add(ground);
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, .3, ROOM * 2), [side, side, top, side, side, side]); ground.position.y = -.15; ground.receiveShadow = true; g.add(ground, under(['#8a8c91', '#7a7c82', '#6d6f75', '#615f5c', '#55524e']));
     const curb = new THREE.MeshLambertMaterial({ color: 0xb8babd }); for (const [px, pz, w, d] of [[0, ROOM, 1, 0], [0, -ROOM, 1, 0], [ROOM, 0, 0, 1], [-ROOM, 0, 0, 1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w ? ROOM * 2 + .3 : .3, .08, d ? ROOM * 2 + .3 : .3), curb); m.position.set(px * .997, .0, pz * .997); m.receiveShadow = true; g.add(m); }
     scene.add(g); return g;
   }
