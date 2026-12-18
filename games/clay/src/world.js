@@ -12,7 +12,15 @@ const World = (() => {
     { name: '상자', size: [1, 1, 1] }, { name: '벽', size: [3, 2.5, .5] }, { name: '판', size: [3, .5, 3] },
     { name: '기둥', size: [1, 3, 1] }, { name: '계단', size: [2, 2, 2], stair: true },
     { name: '점프패드', size: [1.5, .25, 1.5], pad: true },
-    { name: '가속패드', size: [1.5, .25, 1.5], boost: true }
+    { name: '가속패드', size: [1.5, .25, 1.5], boost: true },
+    // 숲 (look = 그리는 모양)
+    { name: '바위', size: [1.5, 1.25, 1.5], tough: 2, look: 'rock' },
+    { name: '수풀', size: [2, 1.3, 2], soft: true, see: true, look: 'bush' },          // 지나갈 수 있고 총알도 지나간다. 안에 숨으면 안 보인다
+    { name: '나무', size: [2.5, 4.4, 2.5], tree: true, look: 'tree' },                 // 줄기는 타고 오르고, 잎은 지나갈 수 있지만 몸을 가린다
+    { name: '쓰러진 통나무', size: [3, .9, 1], look: 'log' },
+    { name: '그루터기', size: [1, 1.5, 3], stump: true, look: 'stump' },               // 높이가 다른 그루터기 셋 (계단)
+    { name: '낮은나무', size: [3, 1.6, 1], soft: true, slow: true, look: 'hedge' },   // 지나갈 수 있지만 느려진다. 총알은 막는다
+    { name: '통통버섯', size: [1.5, .6, 1.5], pad: true, look: 'shroom' }
   ];
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
   const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
@@ -20,10 +28,21 @@ const World = (() => {
   const SEATS = [[-19, -19], [19, 19], [19, -19], [-19, 19], [0, -19], [0, 19], [-19, 0], [19, 0]];
 
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
+  // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
+  const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
+  const MAPS = { forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
+  const mapOf = s => MAPS[s.map] || MAPS.white, kinds = s => mapOf(s).pieces, seatsOf = s => mapOf(s).seats, edge = s => mapOf(s).round || ROOM;
+  // 안전 구역 밖인가 (둥근 섬은 둥글게 좁아진다)
+  const outside = (s, x, z, zone) => mapOf(s).round ? Math.hypot(x, z) > zone : Math.max(Math.abs(x), Math.abs(z)) > zone;
+  const clampIn = (s, x, z, L) => { if (mapOf(s).round) { const d = Math.hypot(x, z); return d > L ? [x * L / d, z * L / d] : [x, z]; } return [Math.max(-L, Math.min(L, x)), Math.max(-L, Math.min(L, z))]; };
+  const randomIn = (s, L) => { if (mapOf(s).round) { const r = L * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2; return [Math.sin(a) * r, Math.cos(a) * r]; } return [(Math.random() * 2 - 1) * L, (Math.random() * 2 - 1) * L]; };
   const dims = (k, r) => { const [w, h, d] = PIECES[k].size; return r & 1 ? [d, h, w] : [w, h, d]; };
   function boxesOf(o) {
     const [w, h, d] = dims(o.k, o.r);
-    if (!PIECES[o.k].stair) return [[o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]];
+    const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
+    if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
+    if (P.stump) { const [fx, fz] = FACE[o.r]; return [0, 1, 2].map(i => { const x = o.x + fx * (i - 1), z = o.z + fz * (i - 1); return [x - .5, o.y, z - .5, x + .5, o.y + .5 * (i + 1), z + .5]; }); }
+    if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: !!P.slow }) : b]; }
     return [0, 1, 2, 3].map(i => {             // r 방향으로 갈수록 높아진다
       const a = -1 + i * .5, b = a + .5, t = o.y + (i + 1) * .5;
       const q = [[-1, a, 1, b], [a, -1, b, 1], [-1, -b, 1, -a], [-b, -1, -a, 1]][o.r];
@@ -38,26 +57,40 @@ const World = (() => {
   const over = (a, b, e = .001) => a[0] < b[3] - e && a[3] > b[0] + e && a[1] < b[4] - e && a[4] > b[1] + e && a[2] < b[5] - e && a[5] > b[2] + e;
   const bodyBox = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + (p.h || H), p.z + HALF];
 
-  function makeSpace() {
-    const FLOOR = [-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM]; FLOOR.id = 0;   // 떠 있는 섬. 밖으로 나가면 떨어진다
-    const objs = new Map(); let solid = [FLOOR];
-    const rebuild = () => { solid = [FLOOR]; for (const o of objs.values()) for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; solid.push(b); } };
+  // 떠 있는 섬. 밖으로 나가면 떨어진다. 둥근 섬은 가는 띠를 이어 붙여 만든다
+  function floorOf(name) {
+    const R = (MAPS[name] || MAPS.white).round, f = b => { b.id = 0; return b; };
+    if (!R) return [f([-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM])];
+    const out = [], W = .5; for (let x = -R; x < R - 1e-6; x += W) { const m = Math.abs(x + W / 2), h = Math.sqrt(Math.max(0, R * R - m * m)); if (h > .05) out.push(f([x, -DEEP, -h, x + W, 0, h])); }
+    return out;
+  }
+  // solid = 몸이 부딪히는 것, shot = 총알을 막는 것, view = 눈을 가리는 것
+  function makeSpace(map = 'forest') {
+    const objs = new Map(); let floor = floorOf(map), solid, shot, view, slow;
+    const put = b => { if (!b.soft) solid.push(b); if (!b.soft || !b.see) shot.push(b); view.push(b); if (b.slow) slow.push(b); };
+    const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; } };
+    const rebuild = () => { solid = [...floor]; shot = [...floor]; view = [...floor]; slow = []; for (const o of objs.values()) o.boxes.forEach(put); };
+    rebuild();
     return {
-      objs, get solid() { return solid; },
-      add(o) { o.boxes = boxesOf(o); objs.set(o.id, o); for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; solid.push(b); } },
+      objs, map, get solid() { return solid; }, get shot() { return shot; }, get view() { return view; },
+      add(o) { o.boxes = boxesOf(o); mark(o); objs.set(o.id, o); o.boxes.forEach(put); },
       remove(id) { if (objs.delete(id)) rebuild(); },
-      clear() { objs.clear(); solid = [FLOOR]; },
-      hits(box) { return solid.some(b => over(box, b)); }
+      clear() { objs.clear(); rebuild(); },
+      setMap(name) { if (!MAPS[name]) return; this.map = name; floor = floorOf(name); objs.clear(); rebuild(); },
+      hits(box) { return solid.some(b => over(box, b)); },
+      taken(box) { return view.some(b => over(box, b)); },
+      slowAt(box) { return slow.length > 0 && slow.some(b => over(box, b)); }
     };
   }
-  const inRoom = b => b[0] >= -ROOM - .001 && b[3] <= ROOM + .001 && b[2] >= -ROOM - .001 && b[5] <= ROOM + .001 && b[1] >= -.001 && b[4] <= TALL + .001;
+  const inRoom = (s, b) => b[1] >= -.001 && b[4] <= TALL + .001 && (mapOf(s).round ? [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]].every(([x, z]) => Math.hypot(x, z) <= mapOf(s).round - .3) : b[0] >= -ROOM - .001 && b[3] <= ROOM + .001 && b[2] >= -ROOM - .001 && b[5] <= ROOM + .001);
   // 놓을 수 없는 이유 ('' 이면 놓을 수 있음)
   function whyNot(space, o, people) {
     const boxes = boxesOf(o);
-    if (!boxes.every(inRoom)) return '여기엔 못 지어요';
-    if (boxes.some(b => space.hits(b))) return '겹쳐요';
+    if (!boxes.every(b => inRoom(space, b))) return '여기엔 못 지어요';
+    if (!kinds(space).includes(o.k)) return '이 맵에선 못 지어요';
+    if (boxes.some(b => space.taken(b))) return '겹쳐요';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
-    if (boxes.some(b => SEATS.some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
+    if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
     return '';
   }
 
@@ -124,7 +157,8 @@ const World = (() => {
     }
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z }))) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
-    const top = i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1), k = 1 - Math.exp(-dt * (p.ground ? 16 : 6)), fade = Math.exp(-dt * 6);
+    const thick = space.slowAt && space.slowAt(bodyBox(p)) ? .45 : 1;   // 낮은나무 속에선 느리다
+    const top = thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? 16 : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
@@ -172,9 +206,10 @@ const World = (() => {
     return { t: t0, ax };
   }
   // 건설물과 바닥에 닿는 곳 (안 닿으면 n 이 null)
-  function ray(space, o, d, max) {
+  // see = 눈으로 보기 (수풀·나뭇잎도 가린다), move = 몸이 부딪히는 것만. 아니면 총알
+  function ray(space, o, d, max, what) {
     let best = { t: max, n: null, id: 0 };
-    for (const b of space.solid) {
+    for (const b of what === 'see' ? space.view : what === 'move' ? space.solid : space.shot) {
       const h = rayBox(o, d, b);
       if (h && h.ax >= 0 && h.t < best.t) { const n = [0, 0, 0]; n[h.ax] = d[h.ax] > 0 ? -1 : 1; best = { t: h.t, n, id: b.id }; }
     }
@@ -194,7 +229,7 @@ const World = (() => {
   }
   const fly = (b, dt) => { b.vy -= b.grav * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; };
   // 튕기는 광선이 지나는 점들. stop(o, d, t) 이 거리를 주면 거기서 멈춘다
-  function bounce(space, o, d, times, stop) {
+  function bounce(space, o, d, times, stop) {   // (총알처럼 막힌다)
     const pts = [o]; let left = 70;
     for (let i = 0; i <= times; i++) {
       const h = ray(space, o, d, left), s = stop && stop(o, d, h.t); const t = s ? s : h.t;
@@ -225,6 +260,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
