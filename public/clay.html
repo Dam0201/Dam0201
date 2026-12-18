@@ -181,7 +181,7 @@ const WEAPONS = {
   barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
   // 설산: 산타가 뿌리는 선물상자 (닿으면 열린다)
-  giftR: { n: 0, name: '빨간 선물상자', dmg: 45, gap: 1, item: true, gift: true, boom: { radius: 3.5, smash: 0, push: 9 } },
+  giftR: { n: 0, name: '빨간 선물상자', dmg: 45, gap: 1, item: true, gift: true, boom: { radius: 3.5, smash: 2.2, push: 9 } },
   giftG: { n: 0, name: '초록 선물상자', dmg: 0, gap: 1, item: true, gift: true },
   giftB: { n: 0, name: '파란 선물상자', dmg: 0, gap: 1, item: true, gift: true },
   giftY: { n: 0, name: '금색 선물상자', dmg: 0, gap: 1, item: true, gift: true },
@@ -823,17 +823,17 @@ function attach(wss, over) {
   // 저절로 줍는 것: 회복약(다쳤을 때), 같은 무기, 빈손일 때 아무거나
   const wants = (i, p) => W[i.w].gift ? true : i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < hpTop(p) : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
   // ---------- 산타 (설산) ----------
-  const SANTA = { first: 30000, every: 45000, gifts: 9, gold: .025, fly: 7000 }, PARTY = { ms: 15000, speed: 1.45, hop: 1.5 };
+  const SANTA = { first: 20000, every: 25000, gifts: 28, gold: .01, fly: 6000, fall: 16 }, PARTY = { speed: 1.45, hop: 1.5 };   // 선물은 폭탄처럼 빠르게 우수수
   function santa(r) {
     const a = Math.random() * Math.PI * 2, L = World.edge(r.space) + 14; all(r, { t: 'santa', ms: SANTA.fly, a: [n(Math.cos(a) * L), n(Math.sin(a) * L)], b: [n(-Math.cos(a) * L), n(-Math.sin(a) * L)] });
-    for (let k = 0; k < SANTA.gifts; k++) setTimeout(() => { if (r.phase !== 'fight') return; const w = Math.random() < SANTA.gold ? 'giftY' : pick(['giftR', 'giftG', 'giftB']), [x, z] = World.randomIn(r.space, World.edge(r.space) - 1.5); drop(r, w, x, World.TALL - .3, z, 0); }, 800 + k * 600);
+    for (let k = 0; k < SANTA.gifts; k++) setTimeout(() => { if (r.phase !== 'fight') return; const w = Math.random() < SANTA.gold ? 'giftY' : pick(['giftR', 'giftG', 'giftB']), [x, z] = World.randomIn(r.space, World.edge(r.space) - 1.5); drop(r, w, x, World.TALL - .3, z, 0); }, 500 + k * 160);
   }
   function gift(r, i, p) {
     const at = [i.x, i.y + .4, i.z];
     if (i.w === 'giftR') { all(r, { t: 'end', id: 0, w: 'barrel', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); explode(r, null, 'giftR', W.giftR, at, 1); }
     else if (i.w === 'giftG') { const now = Date.now(), f = { id: r.uid++, kind: 'heal', x: i.x, y: Math.max(World.floorAt(r.space, i.x, i.z, i.y + .3), -2), z: i.z, r: 3, until: now + 9000, next: now, by: null, w: 'giftG' }; r.fields.push(f); all(r, fcard(f, now)); }
     else if (i.w === 'giftB') { all(r, { t: 'end', id: 0, w: 'ice', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); for (const o of foes(r)) if (Math.hypot(o.x - i.x, o.y - i.y, o.z - i.z) < 4.5) freeze(r, o, 3000); }
-    else if (i.w === 'giftY') { r.party = Date.now() + PARTY.ms; all(r, { t: 'party', ms: PARTY.ms, by: p.id }); }
+    else if (i.w === 'giftY' && !r.party) { r.party = Infinity; all(r, { t: 'party', ms: -1, by: p ? p.id : 0 }); }   // 판이 끝날 때까지
   }
   function take(r, i, p) {
     if (W[i.w].gift) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); return gift(r, i, p); }
@@ -1253,7 +1253,7 @@ function attach(wss, over) {
     if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
     if (r.phase !== 'fight' && r.party) { r.party = 0; all(r, { t: 'party', ms: 0 }); }
     for (const p of people(r)) if (p.bot) think(r, p, now);
-    for (const i of [...r.items.values()]) { if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000); if (i.to < -5 && i.y < -1) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); } }
+    for (const i of [...r.items.values()]) { if (i.y > i.to) { i.y = Math.max(i.to, i.y - (W[i.w].gift ? SANTA.fall : 5) * TICK / 1000); if (W[i.w].gift && i.y <= i.to && i.to > -5) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); if (r.phase === 'fight') gift(r, i, null); continue; } } if (i.to < -5 && i.y < -1) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); } }
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
@@ -1850,7 +1850,7 @@ const items = (() => {
     // to = 주운 사람. 그 사람 손으로 빨려 들어간다
     remove(id, to) { const i = map.get(id); if (i) { map.delete(id); if (to) { i.t = 0; i.man = to; i.g.children[1].visible = false; got.push(i); } else scene.remove(i.g); } return i; },
     clear() { for (const id of [...map.keys()]) this.remove(id); for (const i of got) scene.remove(i.g); got.length = 0; },
-    draw(dt) { for (const i of map.values()) { i.y = i.y > i.to ? Math.max(i.to, i.y - 5 * dt) : i.to; const fall = i.y > i.to; if (i.fell && !fall) i.b = 0; i.fell = fall; i.b = Math.min(1, (i.b === undefined ? 1 : i.b) + dt / .5);
+    draw(dt) { for (const i of map.values()) { const gf = WEAPONS[i.w] && WEAPONS[i.w].gift; i.y = i.y > i.to ? Math.max(i.to, i.y - (gf ? 16 : 5) * dt) : i.to; if (gf && i.y > i.to && Math.random() < dt * 25) fx.burst(i.x, i.y + .6, i.z, '#fff3b0', 1, .06, .8); const fall = i.y > i.to; if (i.fell && !fall) i.b = 0; i.fell = fall; i.b = Math.min(1, (i.b === undefined ? 1 : i.b) + dt / .5);
         i.g.position.set(i.x, i.y, i.z); i.gun.rotation.y += dt * (fall ? 7 : 1.6); i.s = (i.s || 0) + dt * 2.4; i.gun.position.y = .42 + .05 * Math.sin(i.s) + .35 * Math.abs(Math.sin(i.b * Math.PI * 2)) * (1 - i.b) ** 1.5; }
       for (let k = got.length - 1; k >= 0; k--) { const i = got[k], m = i.man; i.t += dt / .2; if (i.t >= 1) { scene.remove(i.g); got.splice(k, 1); continue; } const e = i.t * i.t; i.g.position.set(lerp(i.x, m.x, e), lerp(i.y, m.y + .7, e), lerp(i.z, m.z, e)); i.g.scale.setScalar(1 - .7 * e); i.gun.rotation.y += dt * 12; } }
   };
@@ -1967,7 +1967,7 @@ const xmas = (() => {
       const ball = mesh(g, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xdfe6f2, emissive: 0x8090a8, flatShading: true }), 0, 15, 0, .9, .9, .9);
       const spots = beams.concat(beams).map((c, i) => { const o = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); o.rotation.x = -Math.PI / 2; o.userData.a = i * 1.3; g.add(o); return o; });
       const amb = new THREE.AmbientLight(0xff00ff, 0); g.add(amb);
-      party = { g, d: [a, b], bl, ball, spots, amb, t: 0, life: ms / 1000, step: -1 };
+      party = { g, d: [a, b], bl, ball, spots, amb, t: 0, life: ms < 0 ? Infinity : ms / 1000, step: -1 };
     },
     draw(dt) {
       if (fly) {   // 썰매가 하늘을 가로지른다
@@ -2449,7 +2449,7 @@ const net = (() => {
     bh(m) { const o = blocks.hurt(m.id, m.hp); if (!o) return; if (m.how === 'mend') { fx.burst(o.x, o.y + .6, o.z, '#bfeaff', 6, .08, 1.5); return; } sound.play('crack', o.x, o.y, o.z); },
     cut(m) { blocks.cut(m.id, m.c); },
     santa(m) { xmas.fly(m); game.say('🎅 산타가 선물상자를 뿌리고 가요!', 3000); },
-    party(m) { game.party = m.ms ? performance.now() + m.ms : 0; xmas.party(m.ms); if (m.ms) game.say(`🎉 ${m.by === id ? '내가' : nameOf(m.by) + ' 님이'} 금색 선물상자를 열었어요! 파티 타임 — 모두 빨라지고 높이 뛰어요`, 4000); },
+    party(m) { game.party = m.ms ? (m.ms < 0 ? Infinity : performance.now() + m.ms) : 0; xmas.party(m.ms); if (m.ms) game.say('🎉 금색 선물상자가 터졌어요! 판이 끝날 때까지 파티 타임 — 모두 빨라지고 높이 뛰어요', 4500); },
     coin(m) { const p = manOf(m.id); if (!p) return; sound.play('snap', p.x, p.y + 1.5, p.z); if (m.id !== id) { p.hit = 0; p.hitSide = 1; } coins.add(p.x + Math.sin(p.yaw) * .8, p.y + 1.6 * (p.big || 1), p.z + Math.cos(p.yaw) * .8, m.up);
       setTimeout(() => game.say(m.up ? (m.to === id ? '앞면 👍 … 가장 가까운 내가 탈락!' : '동전 앞면 👍 가장 가까운 사람이 탈락!') : (m.id === id ? '뒷면 👎 … 내가 탈락!' : '동전 뒷면 👎 던진 사람이 탈락!')), 1700); },
     bx(m) { const o = blocks.remove(m.id); if (!o) return; if (o.by === id) game.built--;

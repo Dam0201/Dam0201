@@ -161,17 +161,17 @@ function attach(wss, over) {
   // 저절로 줍는 것: 회복약(다쳤을 때), 같은 무기, 빈손일 때 아무거나
   const wants = (i, p) => W[i.w].gift ? true : i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < hpTop(p) : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
   // ---------- 산타 (설산) ----------
-  const SANTA = { first: 30000, every: 45000, gifts: 9, gold: .025, fly: 7000 }, PARTY = { ms: 15000, speed: 1.45, hop: 1.5 };
+  const SANTA = { first: 20000, every: 25000, gifts: 28, gold: .01, fly: 6000, fall: 16 }, PARTY = { speed: 1.45, hop: 1.5 };   // 선물은 폭탄처럼 빠르게 우수수
   function santa(r) {
     const a = Math.random() * Math.PI * 2, L = World.edge(r.space) + 14; all(r, { t: 'santa', ms: SANTA.fly, a: [n(Math.cos(a) * L), n(Math.sin(a) * L)], b: [n(-Math.cos(a) * L), n(-Math.sin(a) * L)] });
-    for (let k = 0; k < SANTA.gifts; k++) setTimeout(() => { if (r.phase !== 'fight') return; const w = Math.random() < SANTA.gold ? 'giftY' : pick(['giftR', 'giftG', 'giftB']), [x, z] = World.randomIn(r.space, World.edge(r.space) - 1.5); drop(r, w, x, World.TALL - .3, z, 0); }, 800 + k * 600);
+    for (let k = 0; k < SANTA.gifts; k++) setTimeout(() => { if (r.phase !== 'fight') return; const w = Math.random() < SANTA.gold ? 'giftY' : pick(['giftR', 'giftG', 'giftB']), [x, z] = World.randomIn(r.space, World.edge(r.space) - 1.5); drop(r, w, x, World.TALL - .3, z, 0); }, 500 + k * 160);
   }
   function gift(r, i, p) {
     const at = [i.x, i.y + .4, i.z];
     if (i.w === 'giftR') { all(r, { t: 'end', id: 0, w: 'barrel', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); explode(r, null, 'giftR', W.giftR, at, 1); }
     else if (i.w === 'giftG') { const now = Date.now(), f = { id: r.uid++, kind: 'heal', x: i.x, y: Math.max(World.floorAt(r.space, i.x, i.z, i.y + .3), -2), z: i.z, r: 3, until: now + 9000, next: now, by: null, w: 'giftG' }; r.fields.push(f); all(r, fcard(f, now)); }
     else if (i.w === 'giftB') { all(r, { t: 'end', id: 0, w: 'ice', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); for (const o of foes(r)) if (Math.hypot(o.x - i.x, o.y - i.y, o.z - i.z) < 4.5) freeze(r, o, 3000); }
-    else if (i.w === 'giftY') { r.party = Date.now() + PARTY.ms; all(r, { t: 'party', ms: PARTY.ms, by: p.id }); }
+    else if (i.w === 'giftY' && !r.party) { r.party = Infinity; all(r, { t: 'party', ms: -1, by: p ? p.id : 0 }); }   // 판이 끝날 때까지
   }
   function take(r, i, p) {
     if (W[i.w].gift) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); return gift(r, i, p); }
@@ -591,7 +591,7 @@ function attach(wss, over) {
     if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
     if (r.phase !== 'fight' && r.party) { r.party = 0; all(r, { t: 'party', ms: 0 }); }
     for (const p of people(r)) if (p.bot) think(r, p, now);
-    for (const i of [...r.items.values()]) { if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000); if (i.to < -5 && i.y < -1) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); } }
+    for (const i of [...r.items.values()]) { if (i.y > i.to) { i.y = Math.max(i.to, i.y - (W[i.w].gift ? SANTA.fall : 5) * TICK / 1000); if (W[i.w].gift && i.y <= i.to && i.to > -5) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); if (r.phase === 'fight') gift(r, i, null); continue; } } if (i.to < -5 && i.y < -1) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); } }
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
