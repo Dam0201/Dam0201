@@ -162,16 +162,35 @@ function attach(wss, over) {
     if (p.built >= R.pieces) return;
     const o = World.snap(m);
     if (Math.hypot(o.x - p.x, o.y - p.y - 1, o.z - p.z) > 9 || World.whyNot(r.space, o, people(r))) return;
-    o.id = r.uid++; o.by = p.id; o.hp = R.blockHp * (World.PIECES[o.k].tough || 1); p.built++;
+    o.id = r.uid++; o.by = p.id; o.hp = o.max = R.blockHp * (World.PIECES[o.k].tough || 1); p.built++;
     r.space.add(o); all(r, { t: 'b', b: bcard(o) });
   }
   // quiet = 건설 시간에 망치로 치운 것 (드럼통도 안 터진다)
-  function smash(r, id, dmg, quiet) {
+  // ---------- 무기와 블럭 재질 ----------
+  // 무기가 블럭에 주는 피해 배율. Infinity = 바로 없어짐 (불에 타거나 녹음), 음수 = 그만큼 고쳐짐
+  const HOW = { flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', 'bayonet+': 'blade', hole: 'pull' };
+  const VS = {
+    fire: { wood: Infinity, grass: Infinity, shroom: Infinity, ice: Infinity, snow: Infinity, stone: .3, metal: .3 },   // 나무·풀은 타 버리고, 얼음·눈은 녹아 버린다
+    heat: { ice: 4, snow: 4, wood: 1.5, grass: 2, metal: .5 },                     // 레이저는 얼음·눈을 빨리 녹인다
+    frost: { ice: -3, snow: -3, grass: .5 },                                        // 얼음 발사기는 얼음·눈을 다시 얼려 고친다
+    blade: { wood: 2.5, grass: Infinity, shroom: 3, snow: 1.5, ice: .6, stone: .25, metal: .25 },   // 칼은 나무를 잘 베고 풀은 한 번에 벤다. 돌·쇠엔 안 든다
+    blunt: { ice: 3, snow: 2, clay: 1.3, stone: .6, metal: .5, shroom: .3 },        // 둔기는 얼음을 깨뜨린다. 버섯은 말랑해서 튕긴다
+    bullet: { metal: .4, stone: .6, ice: 1.5, snow: .5, shroom: .5 },               // 총알은 쇠·돌에 튕기고, 얼음엔 금이 가고, 눈엔 박혀 버린다
+    pull: { grass: Infinity, snow: Infinity, ice: 2 }
+  };
+  const vsOf = (w, o) => { const P = World.PIECES[o.k], how = HOW[w] || 'bullet'; if (how === 'fire' && P.barrel) return { how, k: Infinity }; const k = VS[how][P.mat]; return { how, k: k === undefined ? 1 : k }; };
+  function hit(r, id, dmg, w) {
+    const o = r.space.objs.get(id); if (!o) return; const { how, k } = vsOf(w, o), mat = World.PIECES[o.k].mat;
+    if (k < 0) { o.hp = Math.min(o.max || o.hp, o.hp - dmg * k); return all(r, { t: 'bh', id, hp: Math.ceil(o.hp), how: 'mend' }); }
+    const end = how === 'fire' || how === 'heat' ? (mat === 'ice' || mat === 'snow' ? 'melt' : 'burn') : mat === 'ice' ? 'shatter' : '';
+    smash(r, id, k === Infinity ? 1e9 : dmg * k, false, end);
+  }
+  function smash(r, id, dmg, quiet, how) {
     const o = r.space.objs.get(id); if (!o) return;
     o.hp -= dmg;
     if (o.hp > 0) return all(r, { t: 'bh', id, hp: Math.ceil(o.hp) });
     r.space.remove(id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1);
-    all(r, { t: 'bx', id }); resettle(r);
+    all(r, how ? { t: 'bx', id, how } : { t: 'bx', id }); resettle(r);
     if (World.PIECES[o.k].barrel && !quiet) blowBarrel(r, o, b);
   }
   // 드럼통이 터진다. 세운 사람이 터뜨린 셈이고, 가까운 드럼통도 이어서 터진다
@@ -270,7 +289,7 @@ function attach(wss, over) {
     if (who) {
       const dmg = g.dmg * (g.charge ? .2 + .8 * b.c : 1) * (head ? R.head : 1), src = { x: x - b.vx, z: z - b.vz };
       if (!guarded(r, who, src, dmg)) { if (g.freeze) freeze(r, who, g.freeze); hurt(r, who, dmg, b.by, b.w, head); }
-    } else if (id) smash(r, id, g.dmg);
+    } else if (id) hit(r, id, g.dmg, b.w);
     if (g.back && r.phase === 'fight') drop(r, b.w, x, y, z, 1);
   }
   function explode(r, by, w, g, [x, y, z], c = 1) {
@@ -280,7 +299,7 @@ function attach(wss, over) {
       const cover = World.ray(r.space, [x, y, z], v.map(q => q / d), d).n ? .4 : 1;   // 벽 뒤에 숨으면 덜 아프다
       hits.push({ o, yaw: Math.atan2(v[0], v[2]), dmg: power * (1 - .8 * Math.max(0, Math.min(1, (d - 1) / Math.max(.5, radius - 1)))) * cover });
     }
-    const s = B.smash * c, gone = s > .5 ? [...r.space.objs.values()].filter(o => o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < s)) : [];
+    const s = B.smash * c, light = m => m === 'ice' || m === 'snow' || m === 'grass', gone = [...r.space.objs.values()].filter(o => { const reach = light(World.PIECES[o.k].mat) ? Math.max(s, radius * .75) : s; return reach > .5 && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < reach); });   // 얼음·눈·풀은 폭발에 약하다
     for (const o of gone) { r.space.remove(o.id); const q = r.players.get(o.by); if (q) q.built = Math.max(0, q.built - 1); }
     if (gone.length) { all(r, { t: 'bxs', ids: gone.map(o => o.id) }); resettle(r); }
     for (const h of hits.sort((p, q) => (p.o === by) - (q.o === by))) {      // 쏜 사람은 마지막에
@@ -306,7 +325,7 @@ function attach(wss, over) {
             const was = o.hp; hurt(r, o, g.dmg, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < R.hp) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
           } }
-        if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4); if (h.id) smash(r, h.id, g.wall); }
+        if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4, 'see'); if (h.id) hit(r, h.id, g.wall, key); }
       }, Math.min(PUNCH.delay, g.gap / 2));
       if (g.fuel) spend(r, p);
       return;
@@ -331,12 +350,12 @@ function attach(wss, over) {
       all(r, gcard(q)); spend(r, p); return;
     }
     if (g.cone) {
-      all(r, { t: 'flame', id: p.id, yaw: m.yaw, pt: m.pt }, p); const h = World.ray(r.space, gun, look, g.cone);
+      all(r, { t: 'flame', id: p.id, yaw: m.yaw, pt: m.pt }, p); const h = World.ray(r.space, gun, look, g.cone, 'see');   // 불은 풀·나뭇잎에도 붙는다
       for (const o of foes(r, p)) if (o !== p) {
         const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.cone || (d > .8 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .9) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
         if (!guarded(r, o, p, g.dmg)) { ignite(o, p, g.burn, w); hurt(r, o, g.dmg, p, w); }
       }
-      if (h.id) smash(r, h.id, 5); spend(r, p); return;
+      if (h.id) hit(r, h.id, 5, w); spend(r, p); return;
     }
     // 쏜 사람 화면에 보이던 시점의 위치로 되돌려 판정한다
     const at = Number.isFinite(m.v) ? Math.max(now - 400, Math.min(now, m.v)) : now;
@@ -346,7 +365,7 @@ function attach(wss, over) {
     const toward = look => { const far = cast(eye, look).t + .02, to = look.map((v, k) => eye[k] + v * far - gun[k]), l = Math.hypot(...to); return to.map(v => v / l); };   // 조준점이 가리키는 곳으로, 눈이 아니라 몸에서
     if (g.bounce) {
       let hit = null; const b = World.bounce(r.space, gun, toward(look), g.bounce, (o, d, t) => { const q = near(o, d, t); if (q.who) { hit = { ...q, src: { x: o[0], z: o[2] } }; return q.t; } return 0; });
-      all(r, { t: 'beam', id: p.id, e: b.pts.map(q => q.map(n)) }, p); if (hit) { const dmg = g.dmg * (hit.head ? R.head : 1); if (!guarded(r, hit.who, hit.src, dmg)) hurt(r, hit.who, dmg, p, w, hit.head); } else if (b.id) smash(r, b.id, g.dmg);
+      all(r, { t: 'beam', id: p.id, e: b.pts.map(q => q.map(n)) }, p); if (hit) { const dmg = g.dmg * (hit.head ? R.head : 1); if (!guarded(r, hit.who, hit.src, dmg)) hurt(r, hit.who, dmg, p, w, hit.head); } else if (b.id) hit(r, b.id, g.dmg, w);
       spend(r, p); return;
     }
     if (g.boom) {                               // 쏘는 순간 닿은 자리에서 터진다
@@ -364,7 +383,7 @@ function attach(wss, over) {
     }
     all(r, { t: 'shot', id: p.id, w, c, s: su, e: ends }); spend(r, p);
     if (g.freeze) all(r, { t: 'end', id: 0, w: 'ice', x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
-    for (const [id, d] of broke) smash(r, id, d);
+    for (const [id, d] of broke) hit(r, id, d, w);
     for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.paint && !o.pet) { send(o, { t: 'paint', ms: g.paint }); if (o.ai) o.ai.blind = Math.max(o.ai.blind || 0, now + 900); } if (g.mend && !o.pet) mend(r, p, g.mend, w); }
   }
   function past(o, at) {
@@ -447,9 +466,10 @@ function attach(wss, over) {
       if (now > f.until) { r.fields.splice(r.fields.indexOf(f), 1); continue; }
       if (f.kind === 'hole' && now >= f.next) {
         f.next = now + 300; for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.y + .9 - f.y, o.z - f.z) < 1.8) hurt(r, o, W[f.w].dmg, f.by, f.w); if (r.phase !== 'fight') return;
-        for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[1] - f.y, 0, f.y - q[4]), Math.max(q[2] - f.z, 0, f.z - q[5])) < 3)) smash(r, o.id, 40);
+        for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[1] - f.y, 0, f.y - q[4]), Math.max(q[2] - f.z, 0, f.z - q[5])) < 3)) hit(r, o.id, 40, 'hole');
       }
       if (f.kind !== 'fire' || now < f.next) continue; f.next = now + 400;
+      if (r.phase === 'fight') for (const o of [...r.space.objs.values()]) if (vsOf('molotov', o).k === Infinity && o.boxes.some(q => q[1] < f.y + 1.2 && q[4] > f.y - .6 && Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[2] - f.z, 0, f.z - q[5])) < f.r)) hit(r, o.id, 1, 'molotov');   // 불길에 닿은 나무·풀·눈·얼음
       for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.z - f.z) < f.r && o.y > f.y - .6 && o.y < f.y + 1.2) { ignite(o, f.by, 700, f.w); hurt(r, o, W[f.w].dmg, f.by, f.w); }
     }
     for (const p of alive(r)) if (p.burn) { if (now > p.burn.until) p.burn = null; else if (now > p.burn.next) { p.burn.next = now + 500; hurt(r, p, 5, p.burn.by, p.burn.w); } }

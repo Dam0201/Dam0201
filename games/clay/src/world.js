@@ -39,6 +39,8 @@ const World = (() => {
     { name: '얼음 벽', size: [3, 2.5, .5], ice: true, look: 'icewall' },                // 27
     { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
   ];
+  // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
+  ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
   const ICE = 1.5, SINK = .45;   // 얼음 위 미끄러움 (작을수록 미끄럽다), 눈에 꺼지는 빠르기
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
@@ -49,7 +51,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 24, 25, 26, 27, 28], seats: RING, round: 24, wall: true, ice: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 24, 25, 26, 28], seats: RING, round: 24, wall: true, ice: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
   const mapOf = s => MAPS[s.map] || MAPS.white, kinds = s => mapOf(s).pieces, seatsOf = s => mapOf(s).seats, edge = s => mapOf(s).round || ROOM;
   // 안전 구역 밖인가 (둥근 섬은 둥글게 좁아진다)
   const outside = (s, x, z, zone) => mapOf(s).round ? Math.hypot(x, z) > zone : Math.max(Math.abs(x), Math.abs(z)) > zone;
