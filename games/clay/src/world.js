@@ -33,11 +33,11 @@ const World = (() => {
     { name: '얼음 블럭', size: [1, 1, 1], ice: true, look: 'iceblock' },                // 21
     { name: '얼음 판', size: [3, .5, 3], ice: true, look: 'iceplate' },                 // 22
     { name: '얼음 계단', size: [2, 2, 2], stair: true, ice: true, look: 'icestair' },   // 23
-    { name: '눈', size: [2, 1, 2], snow: true, look: 'snow' },                          // 24 밟고 있으면 천천히 꺼진다
+    { name: '눈', size: [2, 1.2, 2], soft: true, slow: .2, look: 'snow' },              // 24 몸은 들어갈 수 있지만 몹시 느려진다. 눈을 가리고 총알도 막는다
     { name: '눈 덮인 나무', size: [2.5, 4.4, 2.5], tree: true, look: 'pine' },          // 25
     { name: '눈사람', size: [1, 1.7, 1], look: 'snowman' },                             // 26
     { name: '얼음 벽', size: [3, 2.5, .5], ice: true, look: 'icewall' },                // 27
-    { name: '이글루', size: [4, 2.4, 4], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
+    { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
   ];
   const ICE = 1.5, SINK = .45;   // 얼음 위 미끄러움 (작을수록 미끄럽다), 눈에 꺼지는 빠르기
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
@@ -61,17 +61,20 @@ const World = (() => {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
     if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
-    if (P.igloo) {   // 둥근 벽을 여덟 조각으로, 네 방향은 입구로 비운다
-      const B = (x0, z0, x1, z1, y0 = 0, y1 = 2) => [o.x + x0, o.y + y0, o.z + z0, o.x + x1, o.y + y1, o.z + z1], s = 1.75, t = .4, g = .55, e = 1.35;
-      return [B(-e, -s - t / 2, -g, -s + t / 2), B(g, -s - t / 2, e, -s + t / 2), B(-e, s - t / 2, -g, s + t / 2), B(g, s - t / 2, e, s + t / 2), B(-s - t / 2, -e, -s + t / 2, -g), B(-s - t / 2, g, -s + t / 2, e), B(s - t / 2, -e, s + t / 2, -g), B(s - t / 2, g, s + t / 2, e),
-        B(-1.85, -1.85, -1.05, -1.05, 0, 1.6), B(1.05, -1.85, 1.85, -1.05, 0, 1.6), B(-1.85, 1.05, -1.05, 1.85, 0, 1.6), B(1.05, 1.05, 1.85, 1.85, 0, 1.6), B(-1.5, -1.5, 1.5, 1.5, 2, 2.4)];
+    if (P.igloo) {   // 둥근 벽을 스물네 토막으로 두르고 네 방향은 굴(입구)로 비운다
+      const B = (x0, y0, z0, x1, y1, z1) => [o.x + x0, o.y + y0, o.z + z0, o.x + x1, o.y + y1, o.z + z1], out = [], R = 1.72, h = .27, W = .62;
+      for (let k = 0; k < 24; k++) { if (k % 6 === 0 || k % 6 === 1 || k % 6 === 5) continue; const a = k / 24 * Math.PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R; out.push(B(x - h, 0, z - h, x + h, 1.95, z + h)); }
+      for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (const sd of [-1, 1]) { const q = (u0, u1, y0, y1, r0, r1) => nz ? B(u0, y0, Math.min(r0 * nz, r1 * nz), u1, y1, Math.max(r0 * nz, r1 * nz)) : B(Math.min(r0 * nx, r1 * nx), y0, u0, Math.max(r0 * nx, r1 * nx), y1, u1);
+        out.push(sd < 0 ? q(-W - .22, -W, 0, 1.95, 1.25, 2.12) : q(W, W + .22, 0, 1.95, 1.25, 2.12)); if (sd > 0) out.push(q(-W - .2, W + .2, 1.95, 2.2, 1.25, 2.12)); }
+      out.push(B(-1.4, 1.95, -1.4, 1.4, 2.75, 1.4));
+      return out;
     }
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
     if (P.pipe) { const v = o.r & 1, L = 1.5, T = .14, W = .75, H = 1.4, q = (a, b, y0, y1, c, d) => v ? [o.x + c, o.y + y0, o.z + a, o.x + d, o.y + y1, o.z + b] : [o.x + a, o.y + y0, o.z + c, o.x + b, o.y + y1, o.z + d];
       return [q(-W, W, H - T, H, -L, L), q(-W, -W + T, 0, H, -L, L), q(W - T, W, 0, H, -L, L)]; }   // 속은 앉은 키만큼 비었다
     if (P.stump) { const [fx, fz] = FACE[o.r]; return [0, 1, 2].map(i => { const x = o.x + fx * (i - 1), z = o.z + fz * (i - 1); return [x - .5, o.y, z - .5, x + .5, o.y + .5 * (i + 1), z + .5]; }); }
-    if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: !!P.slow }) : b]; }
+    if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: P.slow && (P.slow === true ? .45 : P.slow) }) : b]; }
     return [0, 1, 2, 3].map(i => {             // r 방향으로 갈수록 높아진다
       const a = -1 + i * .5, b = a + .5, t = o.y + (i + 1) * .5;
       const q = [[-1, a, 1, b], [a, -1, b, 1], [-1, -b, 1, -a], [-b, -1, -a, 1]][o.r];
@@ -111,7 +114,7 @@ const World = (() => {
       setMap(name) { if (!MAPS[name]) return; this.map = name; floor = floorOf(name); objs.clear(); rebuild(); },
       hits(box, sink = 0) { return solid.some(b => sink && b.snow ? over(box, [b[0], b[1], b[2], b[3], Math.max(b[1], b[4] - sink), b[5]]) : over(box, b)); },
       taken(box) { return view.some(b => over(box, b)); },
-      slowAt(box) { return slow.length > 0 && slow.some(b => over(box, b)); }
+      slowAt(box) { let m = 1; for (const b of slow) if (over(box, b)) m = Math.min(m, b.slow); return m; }   // 가장 느린 것을 따른다
     };
   }
   const inRoom = (s, b) => b[1] >= -.001 && b[4] <= TALL + .001 && (mapOf(s).round ? [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]].every(([x, z]) => Math.hypot(x, z) <= mapOf(s).round - .3) : b[0] >= -ROOM - .001 && b[3] <= ROOM + .001 && b[2] >= -ROOM - .001 && b[5] <= ROOM + .001);
@@ -212,7 +215,7 @@ const World = (() => {
     }
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
-    const thick = space.slowAt && space.slowAt(bodyBox(p)) ? .45 : 1;   // 낮은나무 속에선 느리다
+    const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
     const top = thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;

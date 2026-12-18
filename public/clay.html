@@ -185,11 +185,11 @@ const World = (() => {
     { name: '얼음 블럭', size: [1, 1, 1], ice: true, look: 'iceblock' },                // 21
     { name: '얼음 판', size: [3, .5, 3], ice: true, look: 'iceplate' },                 // 22
     { name: '얼음 계단', size: [2, 2, 2], stair: true, ice: true, look: 'icestair' },   // 23
-    { name: '눈', size: [2, 1, 2], snow: true, look: 'snow' },                          // 24 밟고 있으면 천천히 꺼진다
+    { name: '눈', size: [2, 1.2, 2], soft: true, slow: .2, look: 'snow' },              // 24 몸은 들어갈 수 있지만 몹시 느려진다. 눈을 가리고 총알도 막는다
     { name: '눈 덮인 나무', size: [2.5, 4.4, 2.5], tree: true, look: 'pine' },          // 25
     { name: '눈사람', size: [1, 1.7, 1], look: 'snowman' },                             // 26
     { name: '얼음 벽', size: [3, 2.5, .5], ice: true, look: 'icewall' },                // 27
-    { name: '이글루', size: [4, 2.4, 4], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
+    { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
   ];
   const ICE = 1.5, SINK = .45;   // 얼음 위 미끄러움 (작을수록 미끄럽다), 눈에 꺼지는 빠르기
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
@@ -213,17 +213,20 @@ const World = (() => {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
     if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
-    if (P.igloo) {   // 둥근 벽을 여덟 조각으로, 네 방향은 입구로 비운다
-      const B = (x0, z0, x1, z1, y0 = 0, y1 = 2) => [o.x + x0, o.y + y0, o.z + z0, o.x + x1, o.y + y1, o.z + z1], s = 1.75, t = .4, g = .55, e = 1.35;
-      return [B(-e, -s - t / 2, -g, -s + t / 2), B(g, -s - t / 2, e, -s + t / 2), B(-e, s - t / 2, -g, s + t / 2), B(g, s - t / 2, e, s + t / 2), B(-s - t / 2, -e, -s + t / 2, -g), B(-s - t / 2, g, -s + t / 2, e), B(s - t / 2, -e, s + t / 2, -g), B(s - t / 2, g, s + t / 2, e),
-        B(-1.85, -1.85, -1.05, -1.05, 0, 1.6), B(1.05, -1.85, 1.85, -1.05, 0, 1.6), B(-1.85, 1.05, -1.05, 1.85, 0, 1.6), B(1.05, 1.05, 1.85, 1.85, 0, 1.6), B(-1.5, -1.5, 1.5, 1.5, 2, 2.4)];
+    if (P.igloo) {   // 둥근 벽을 스물네 토막으로 두르고 네 방향은 굴(입구)로 비운다
+      const B = (x0, y0, z0, x1, y1, z1) => [o.x + x0, o.y + y0, o.z + z0, o.x + x1, o.y + y1, o.z + z1], out = [], R = 1.72, h = .27, W = .62;
+      for (let k = 0; k < 24; k++) { if (k % 6 === 0 || k % 6 === 1 || k % 6 === 5) continue; const a = k / 24 * Math.PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R; out.push(B(x - h, 0, z - h, x + h, 1.95, z + h)); }
+      for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (const sd of [-1, 1]) { const q = (u0, u1, y0, y1, r0, r1) => nz ? B(u0, y0, Math.min(r0 * nz, r1 * nz), u1, y1, Math.max(r0 * nz, r1 * nz)) : B(Math.min(r0 * nx, r1 * nx), y0, u0, Math.max(r0 * nx, r1 * nx), y1, u1);
+        out.push(sd < 0 ? q(-W - .22, -W, 0, 1.95, 1.25, 2.12) : q(W, W + .22, 0, 1.95, 1.25, 2.12)); if (sd > 0) out.push(q(-W - .2, W + .2, 1.95, 2.2, 1.25, 2.12)); }
+      out.push(B(-1.4, 1.95, -1.4, 1.4, 2.75, 1.4));
+      return out;
     }
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
     if (P.pipe) { const v = o.r & 1, L = 1.5, T = .14, W = .75, H = 1.4, q = (a, b, y0, y1, c, d) => v ? [o.x + c, o.y + y0, o.z + a, o.x + d, o.y + y1, o.z + b] : [o.x + a, o.y + y0, o.z + c, o.x + b, o.y + y1, o.z + d];
       return [q(-W, W, H - T, H, -L, L), q(-W, -W + T, 0, H, -L, L), q(W - T, W, 0, H, -L, L)]; }   // 속은 앉은 키만큼 비었다
     if (P.stump) { const [fx, fz] = FACE[o.r]; return [0, 1, 2].map(i => { const x = o.x + fx * (i - 1), z = o.z + fz * (i - 1); return [x - .5, o.y, z - .5, x + .5, o.y + .5 * (i + 1), z + .5]; }); }
-    if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: !!P.slow }) : b]; }
+    if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: P.slow && (P.slow === true ? .45 : P.slow) }) : b]; }
     return [0, 1, 2, 3].map(i => {             // r 방향으로 갈수록 높아진다
       const a = -1 + i * .5, b = a + .5, t = o.y + (i + 1) * .5;
       const q = [[-1, a, 1, b], [a, -1, b, 1], [-1, -b, 1, -a], [-b, -1, -a, 1]][o.r];
@@ -263,7 +266,7 @@ const World = (() => {
       setMap(name) { if (!MAPS[name]) return; this.map = name; floor = floorOf(name); objs.clear(); rebuild(); },
       hits(box, sink = 0) { return solid.some(b => sink && b.snow ? over(box, [b[0], b[1], b[2], b[3], Math.max(b[1], b[4] - sink), b[5]]) : over(box, b)); },
       taken(box) { return view.some(b => over(box, b)); },
-      slowAt(box) { return slow.length > 0 && slow.some(b => over(box, b)); }
+      slowAt(box) { let m = 1; for (const b of slow) if (over(box, b)) m = Math.min(m, b.slow); return m; }   // 가장 느린 것을 따른다
     };
   }
   const inRoom = (s, b) => b[1] >= -.001 && b[4] <= TALL + .001 && (mapOf(s).round ? [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]].every(([x, z]) => Math.hypot(x, z) <= mapOf(s).round - .3) : b[0] >= -ROOM - .001 && b[3] <= ROOM + .001 && b[2] >= -ROOM - .001 && b[5] <= ROOM + .001);
@@ -364,7 +367,7 @@ const World = (() => {
     }
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
-    const thick = space.slowAt && space.slowAt(bodyBox(p)) ? .45 : 1;   // 낮은나무 속에선 느리다
+    const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
     const top = thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
@@ -1243,22 +1246,51 @@ function frost() {
   const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 1) => { const g = new THREE.IcosahedronGeometry(r, d); g.scale(sx, sy, sz); g.translate(x, y, z); return g; };
   const cone = (r, h, y, n = 8) => new THREE.ConeGeometry(r, h, n).toNonIndexed().translate(0, y, 0);
   // 이글루: 반구에서 네 방향 입구 자리를 도려낸다
-  const dome = (() => { const g = new THREE.SphereGeometry(2, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(); g.scale(1, 1.2, 1); const p = g.attributes.position.array, out = [];
-    for (let i = 0; i < p.length; i += 9) { const x = (p[i] + p[i + 3] + p[i + 6]) / 3, y = (p[i + 1] + p[i + 4] + p[i + 7]) / 3, z = (p[i + 2] + p[i + 5] + p[i + 8]) / 3; if (y < 1.75 && ((Math.abs(x) < .62 && Math.abs(z) > .8) || (Math.abs(z) < .62 && Math.abs(x) > .8))) continue; for (let k = 0; k < 9; k++) out.push(p[i + k]); }
-    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return b; })();
-  const arch = []; for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const px = (u, y, w, h, d) => nz ? box(w, h, d, u, y, nz * 1.85) : box(d, h, w, nx * 1.85, y, u); arch.push(px(-.6, .85, .16, 1.7, .5), px(.6, .85, .16, 1.7, .5), px(0, 1.78, 1.36, .18, .5)); }
+  // 이글루: 눈벽돌을 엇갈려 쌓은 돔 + 네 방향 아치 굴. 벽돌 사이 홈은 안쪽의 줄눈 껍질이 보인다
+  const IG = { R: 2.02, H: 2.75, door: .62, top: 1.95 };
+  const prof = (f, s) => [IG.R * Math.pow(Math.cos(f), .55) * s, IG.H * Math.sin(f) * (s > 1 ? 1 + (s - 1) * .6 : s)];   // 아래는 거의 곧게 서고 위는 둥글다
+  const inDoor = (x, y, z, pad = 0) => y < IG.top + pad && ((Math.abs(x) < IG.door + pad && Math.abs(z) > .6) || (Math.abs(z) < IG.door + pad && Math.abs(x) > .6));
+  const quads = [], quad = (p, q, r, s) => quads.push(p, q, r, p, r, s);
+  const flat = list => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); g.computeVertexNormals(); return g; };
+  // (u,v) 칸을 바깥(1.04)~안(.97) 두께의 벽돌로
+  const brick = (P, u0, u1, v0, v1, out) => { const o = s => [P(u0, v0, s), P(u1, v0, s), P(u1, v1, s), P(u0, v1, s)], A = o(1.045), B = o(.975);
+    out.push(A[0], A[1], A[2], A[0], A[2], A[3]); for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; out.push(B[k], B[n], A[n], B[k], A[n], A[k]); } };
+  const P = (f, a, s) => { const [r, y] = prof(f, s); return [Math.sin(a) * r, y, Math.cos(a) * r]; };
+  const bricks = [], mortar = [], ROWS = 11, FMAX = Math.PI / 2 * .9, gap = .018;
+  for (let i = 0; i < ROWS; i++) {
+    const f0 = i / ROWS * FMAX, f1 = (i + 1) / ROWS * FMAX, r = prof((f0 + f1) / 2, 1)[0], n = Math.max(5, Math.round(Math.PI * 2 * r / .5)), sh = (i & 1) * .5;
+    for (let j = 0; j < n; j++) { const a0 = (j + sh) / n * Math.PI * 2, a1 = (j + 1 + sh) / n * Math.PI * 2, c = P((f0 + f1) / 2, (a0 + a1) / 2, 1); if (inDoor(c[0], c[1], c[2], .12)) continue;
+      brick(P, f0 + gap, f1 - gap, a0 + gap / r * 1.6, a1 - gap / r * 1.6, bricks); }
+  }
+  // 꼭대기 마개 (둥근 판 하나)
+  { const f = FMAX + gap, [rc, yc] = prof(f, 1.04); for (let j = 0; j < 12; j++) { const a0 = j / 12 * Math.PI * 2, a1 = (j + 1) / 12 * Math.PI * 2; bricks.push([0, IG.H + .07, 0], [Math.sin(a0) * rc, yc, Math.cos(a0) * rc], [Math.sin(a1) * rc, yc, Math.cos(a1) * rc]); } }
+  // 줄눈 껍질 (벽돌 바로 안쪽, 문 자리는 비운다)
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 48; j++) { const f0 = i / 24 * Math.PI / 2, f1 = (i + 1) / 24 * Math.PI / 2, a0 = j / 48 * Math.PI * 2, a1 = (j + 1) / 48 * Math.PI * 2, c = P((f0 + f1) / 2, (a0 + a1) / 2, 1); if (inDoor(c[0], c[1], c[2])) continue;
+    const v = [P(f0, a0, .99), P(f0, a1, .99), P(f1, a1, .99), P(f1, a0, .99)]; mortar.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
+  // 아치 굴: 옆벽은 곧게, 위는 반원. 벽돌 아홉 개를 둘러 쌓고, 굴 길이로 두 줄
+  const tunnel = [], W = IG.door, HS = IG.top - W, Z0 = 1.25, Z1 = 2.12;
+  const arc = u => { const L1 = HS, L2 = Math.PI * W, T = 2 * L1 + L2, d = u * T; if (d < L1) return [-W, d, -1, 0]; if (d < L1 + L2) { const t = (d - L1) / W, a = Math.PI - t; return [Math.cos(a) * W, HS + Math.sin(a) * W, Math.cos(a), Math.sin(a)]; } return [W, T - d, 1, 0]; };
+  const TP = (u, z, s) => { const [x, y, nx, ny] = arc(u), k = (s - 1) * 4.2; return [x - nx * k * -1 + nx * 0, y + ny * k, z].map((q, i) => i === 0 ? x + nx * (s - .975) / .07 * .2 : i === 1 ? y + ny * (s - .975) / .07 * .2 : z); };
+  for (let row = 0; row < 2; row++) { const z0 = Z0 + (Z1 - Z0) * row / 2, z1 = Z0 + (Z1 - Z0) * (row + 1) / 2, n = 9, sh = row * .5 / n;
+    for (let j = -1; j < n; j++) { const u0 = Math.max(0, j / n + sh), u1 = Math.min(1, (j + 1) / n + sh); if (u1 - u0 < .01) continue; brick((u, z, s) => TP(u, z, s), u0 + .006, u1 - .006, z0 + gap, z1 - gap, tunnel); } }
+  // 굴 안쪽 벽 (벽돌 틈으로 하늘이 보이지 않게)
+  for (let j = 0; j < 24; j++) { const u0 = j / 24, u1 = (j + 1) / 24; tunnel.push(TP(u0, Z0, .99), TP(u1, Z0, .99), TP(u1, Z1, .99), TP(u0, Z0, .99), TP(u1, Z1, .99), TP(u0, Z1, .99)); }
+  const turn = (list, k) => list.map(([x, y, z]) => k === 0 ? [x, y, z] : k === 1 ? [z, y, -x] : k === 2 ? [-x, y, -z] : [-z, y, x]);
+  const tunnels = [0, 1, 2, 3].flatMap(k => turn(tunnel, k));
+  // 바닥에 깔린 눈 (안쪽)
+  const floor = []; for (let j = 0; j < 24; j++) { const a0 = j / 24 * Math.PI * 2, a1 = (j + 1) / 24 * Math.PI * 2, r = IG.R * .97; floor.push([0, .02, 0], [Math.sin(a1) * r, .02, Math.cos(a1) * r], [Math.sin(a0) * r, .02, Math.cos(a0) * r]); }
   return {
     iceblock: many([box(1, 1, 1, 0, .5, 0)]), iceplate: many([box(3, .5, 3, 0, .25, 0)]),
     icestair: many([0, 1, 2, 3].map(i => box(2, .5 * (i + 1), .5, 0, .25 * (i + 1), -.75 + i * .5))),
     icewall: many([box(3, 2.5, .5, 0, 1.25, 0)]),
-    drift: many(Array.from({ length: 6 }, (_, i) => ball(.6 + rnd(i, 1) * .25, (rnd(i, 2) - .5) * 1.1, .42 + rnd(i, 3) * .18, (rnd(i, 4) - .5) * 1.1, 1, .7, 1)).concat([box(1.9, .5, 1.9, 0, .25, 0)])),
+    drift: many(Array.from({ length: 9 }, (_, i) => ball(.62 + rnd(i, 1) * .22, (rnd(i, 2) - .5) * 1.05, .3 + rnd(i, 3) * .3, (rnd(i, 4) - .5) * 1.05, 1, .95, 1)).concat([ball(1.05, 0, .1, 0, 1, .85, 1)])),   // 소복이 쌓인 눈더미
     pinewood: many([new THREE.CylinderGeometry(.18, .26, 1.6, 6).toNonIndexed().translate(0, .8, 0)]),
     pinegreen: many([cone(1.25, 1.7, 1.9), cone(1, 1.5, 2.9), cone(.72, 1.3, 3.8), cone(.42, 1, 4.5)]),
     pinesnow: many([cone(.9, .6, 2.55), cone(.72, .55, 3.45), cone(.5, .5, 4.25), cone(.28, .45, 4.85)]),
     snowballs: many([ball(.44, 0, .42, 0), ball(.32, 0, 1.05, 0), ball(.23, 0, 1.47, 0)]),
     coal: many([ball(.035, -.08, 1.53, .2, 1, 1, 1, 0), ball(.035, .08, 1.53, .2, 1, 1, 1, 0), ball(.04, 0, 1.12, .31, 1, 1, 1, 0), ball(.04, 0, .98, .31, 1, 1, 1, 0), new THREE.CylinderGeometry(.17, .17, .26, 10).toNonIndexed().translate(0, 1.79, 0), new THREE.CylinderGeometry(.26, .26, .03, 12).toNonIndexed().translate(0, 1.67, 0)]),
     carrot: many([new THREE.ConeGeometry(.045, .26, 6).toNonIndexed().rotateX(Math.PI / 2).translate(0, 1.46, .32)]),
-    dome: many([dome]), arch: many(arch)
+    igbrick: flat(bricks), igmortar: flat(mortar), igtunnel: flat(tunnels), igfloor: flat(floor)
   };
 }
 // 도시 조각의 모양 (모두 자기 바닥 가운데가 원점, r = 0 일 때 +z 쪽을 본다)
@@ -1316,10 +1348,10 @@ const wild = (() => {
     dots: join([[.3, .62, .2], [-.35, .58, .25], [0, .68, -.3], [.45, .45, -.35], [-.5, .42, -.3], [.05, .5, .6], [-.1, .71, .05]].map(([x, y, z]) => [new THREE.IcosahedronGeometry(.085, 0), x, y, z, 1, .5, 1]))
   };
   // 모양마다 그릴 부분: [모양, 색]
-  const LOOK = { iceblock: [['iceblock', 0xbfe6f6]], iceplate: [['iceplate', 0xbfe6f6]], icestair: [['icestair', 0xbfe6f6]], icewall: [['icewall', 0xb7e1f4]], snow: [['drift', 0xf6f9fc]], pine: [['pinewood', 0x6a4b33], ['pinegreen', 0x2f6048], ['pinesnow', 0xf5f8fb]], snowman: [['snowballs', 0xf7f9fc], ['coal', 0x26272b], ['carrot', 0xf07a1e]], igloo: [['dome', 0xeef5fb], ['arch', 0xdde9f3]], road: [['slab', 0x4b4e56], ['lane', 0xf2f2ee]], tower: [['tower', 0xd9cdb8], ['windows', 0x4f6f8f], ['roof', 0x8b8f96]], rubble: [['rubble', 0xa9a8a2], ['rebar', 0x8a4b2a]], barrel: [['drum', 0xd2402f], ['hoops', 0x7a231b]], pipe: [['pipe', 0x99a1aa], ['rims', 0x6d747d]], lamp: [['pole', 0x3d424b], ['glow', 0xfff2b0]], rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]] };
+  const LOOK = { iceblock: [['iceblock', 0xbfe6f6]], iceplate: [['iceplate', 0xbfe6f6]], icestair: [['icestair', 0xbfe6f6]], icewall: [['icewall', 0xb7e1f4]], snow: [['drift', 0xf6f9fc]], pine: [['pinewood', 0x6a4b33], ['pinegreen', 0x2f6048], ['pinesnow', 0xf5f8fb]], snowman: [['snowballs', 0xf7f9fc], ['coal', 0x26272b], ['carrot', 0xf07a1e]], igloo: [['igbrick', 0xffffff], ['igmortar', 0xa9bccd], ['igtunnel', 0xe9f1f8], ['igfloor', 0xdfe9f1]], road: [['slab', 0x4b4e56], ['lane', 0xf2f2ee]], tower: [['tower', 0xd9cdb8], ['windows', 0x4f6f8f], ['roof', 0x8b8f96]], rubble: [['rubble', 0xa9a8a2], ['rebar', 0x8a4b2a]], barrel: [['drum', 0xd2402f], ['hoops', 0x7a231b]], pipe: [['pipe', 0x99a1aa], ['rims', 0x6d747d]], lamp: [['pole', 0x3d424b], ['glow', 0xfff2b0]], rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]] };
   const N = 600, mesh = {};
-  for (const k in G) { bake(G[k]); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], k === 'lane' || k === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : k === 'pipe' || k === 'dome' ? { color: 0xffffff, side: THREE.DoubleSide } : { color: 0xffffff }), N);
-    if (k.startsWith('ice')) m.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0x9fc4d8, transparent: true, opacity: .86 }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }   // 얼음은 반짝이고 살짝 비친다
+  for (const k in G) { bake(G[k]); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], k === 'lane' || k === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : k === 'pipe' || k.startsWith('ig') ? { color: 0xffffff, side: THREE.DoubleSide } : { color: 0xffffff }), N);
+    if (k.startsWith('ice')) m.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0x9fc4d8, transparent: true, opacity: .86 }); m.castShadow = m.receiveShadow = !k.startsWith('ig'); if (k.startsWith('ig')) m.castShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }   // 얼음은 반짝이고 살짝 비친다
   for (const l in LOOK) for (const p of LOOK[l]) p[1] = new THREE.Color(p[1]);
   const n = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   return {
