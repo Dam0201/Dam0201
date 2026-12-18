@@ -439,7 +439,7 @@ function attach(wss, over) {
   // 섬에서 떨어지면 다치고, 떨어진 곳 근처로 돌아온다. 방금 민 사람이 있으면 그 사람 공이다
   function fell(r, p, now) {
     release(p, now); const L = Math.max(1, Math.min(World.edge(r.space) - 2, r.phase === 'fight' ? r.zone - 1 : 99)), [x, z] = World.clampIn(r.space, p.x, p.z, L), by = p.by && now - p.by.t < 6000 && r.players.has(p.by.by.id) ? p.by.by : null;
-    p.ice = 0; p.nap = false; hurt(r, p, R.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') put(p, x, Math.max(0, World.floorAt(r.space, x, z, 99)) + .05, z, Math.atan2(-x, -z)); else p.y = -9;
+    p.ice = 0; p.nap = false; hurt(r, p, R.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') { const s = World.safeSpot(r.space, x, z, L); put(p, s.x, s.y + .05, s.z, Math.atan2(-s.x, -s.z)); } else p.y = -9;   // 가속패드 함정에 다시 떨어지지 않게
   }
   // 불길, 화상, 포탈
   function hazards(r, now) {

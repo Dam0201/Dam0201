@@ -279,6 +279,20 @@ const World = (() => {
     let f = -30; for (const b of space.solid) if (x > b[0] - .1 && x < b[3] + .1 && z > b[2] - .1 && z < b[5] + .1 && b[4] <= y + .01 && b[4] > f) f = b[4];
     return f;
   }
+  // 떨어진 사람이 돌아올 자리: (x,z) 에서 가까우면서, 발밑과 바로 옆에 패드·도로가 없고 몸이 끼지 않는 곳
+  function safeSpot(space, x, z, L) {
+    const ok = (px, pz) => {
+      const y = Math.max(0, floorAt(space, px, pz, 99)), m = .45, me = [px - HALF - m, y - .05, pz - HALF - m, px + HALF + m, y + .05, pz + HALF + m];
+      if (space.hits(bodyBox({ x: px, y: y + .001, z: pz }))) return null;
+      if (space.solid.some(b => (b.pad || b.boost || b.belt) && over(me, b, 0))) return null;
+      return y;
+    };
+    for (let d = 0; d <= 12; d += .75) for (let i = 0, n = d ? Math.ceil(d * 6) : 1; i < n; i++) {
+      const a = i / n * Math.PI * 2, [px, pz] = clampIn(space, x + Math.sin(a) * d, z + Math.cos(a) * d, L), y = ok(px, pz);
+      if (y !== null) return { x: px, y, z: pz };
+    }
+    return { x, y: Math.max(0, floorAt(space, x, z, 99)), z };
+  }
   // 붙잡은 사람을 둘 자리 (벽 속으로 들어가지 않게)
   function front(space, p) {
     for (const d of [.62, .45, .3, .15]) {
@@ -287,6 +301,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
