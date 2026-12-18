@@ -72,6 +72,7 @@ const WEAPONS = {
   giftR: { n: 0, name: '빨간 선물상자', dmg: 45, gap: 1, item: true, gift: true, boom: { radius: 3.5, smash: 2.2, push: 9 } },
   giftG: { n: 0, name: '초록 선물상자', dmg: 0, gap: 1, item: true, gift: true },
   giftB: { n: 0, name: '파란 선물상자', dmg: 0, gap: 1, item: true, gift: true },
+  giftP: { n: 0, name: '보라 선물상자', dmg: 0, gap: 1, item: true, gift: true },
   giftY: { n: 0, name: '금색 선물상자', dmg: 0, gap: 1, item: true, gift: true },
   shroom: { n: 0, name: '버섯', item: true, gap: 1 },   // 숲에서만 떨어진다
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
