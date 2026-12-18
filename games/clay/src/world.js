@@ -88,7 +88,6 @@ const World = (() => {
     const boxes = boxesOf(o);
     if (!boxes.every(b => inRoom(space, b))) return '여기엔 못 지어요';
     if (!kinds(space).includes(o.k)) return '이 맵에선 못 지어요';
-    if (boxes.some(b => space.taken(b))) return '겹쳐요';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
     return '';

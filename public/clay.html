@@ -237,7 +237,6 @@ const World = (() => {
     const boxes = boxesOf(o);
     if (!boxes.every(b => inRoom(space, b))) return '여기엔 못 지어요';
     if (!kinds(space).includes(o.k)) return '이 맵에선 못 지어요';
-    if (boxes.some(b => space.taken(b))) return '겹쳐요';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
     return '';
@@ -1144,7 +1143,15 @@ const wild = (() => {
   const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
   const G = {
     rock: join([[lump(1, 1, 3, .45), 0, .6, 0, .78, .64, .78]]),
-    bush: blobs([[0, .62, 0, .62], [-.5, .45, .35, .46], [.5, .5, -.3, .48], [.3, .82, .4, .4], [-.4, .78, -.4, .42], [.55, .4, .45, .36], [-.55, .4, -.5, .36]], 5),
+    // 수풀: 바닥에서 길쭉한 풀잎이 빽빽하게 솟는다 (밑은 진하고 끝은 밝다)
+    bush: (() => { const p = [], c = [], r = (i, k) => { const h = Math.sin(i * 91.7 + k * 13.1) * 43758.5; return h - Math.floor(h); };
+      for (let i = 0; i < 110; i++) {
+        const a = r(i, 1) * Math.PI * 2, d = Math.sqrt(r(i, 2)) * .9, x = Math.sin(a) * d, z = Math.cos(a) * d, h = .85 + r(i, 3) * .55 * (1 - d * .35), w = .07 + r(i, 4) * .06, t = r(i, 5) * Math.PI;
+        const lean = .25 + r(i, 6) * .35, tx = x + Math.sin(a) * lean * (.4 + d * .6), tz = z + Math.cos(a) * lean * (.4 + d * .6), ex = Math.cos(t) * w, ez = Math.sin(t) * w, mx = (x + tx) / 2 + Math.sin(a) * .06, mz = (z + tz) / 2 + Math.cos(a) * .06;
+        const pts = [[x - ex, 0, z - ez], [x + ex, 0, z + ez], [mx + ex * .7, h * .55, mz + ez * .7], [mx - ex * .7, h * .55, mz - ez * .7], [tx, h, tz]], sh = [.55, .55, .85, .85, 1.15];
+        for (const q of [[0, 1, 2], [0, 2, 3], [3, 2, 4]]) for (const k of q) { p.push(...pts[k]); c.push(sh[k], sh[k], sh[k]); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; })(),
     trunk: join([[cyl(.3, .42, 3.4, 7), 0, 1.7, 0], [cyl(.06, .12, .9, 5), .45, 2.3, 0, 1, 1, 1, -.9]]),
     leaves: blobs([[0, 3.45, 0, 1.12], [-.62, 3.1, .5, .78], [.66, 3.2, -.42, .82], [.22, 3.95, .32, .74], [-.42, 3.82, -.46, .7], [.58, 3, .55, .6]], 9),
     bark: join([[cyl(.45, .45, 2.9, 9), 0, .45, 0, 1, 1, 1, Math.PI / 2], [cyl(.09, .14, .5, 5), .4, .9, .12, 1, 1, 1, .5]]),
@@ -1157,9 +1164,9 @@ const wild = (() => {
     dots: join([[.3, .62, .2], [-.35, .58, .25], [0, .68, -.3], [.45, .45, -.35], [-.5, .42, -.3], [.05, .5, .6], [-.1, .71, .05]].map(([x, y, z]) => [new THREE.IcosahedronGeometry(.085, 0), x, y, z, 1, .5, 1]))
   };
   // 모양마다 그릴 부분: [모양, 색]
-  const LOOK = { rock: [['rock', 0x9a9b95]], bush: [['bush', 0x4f9c45]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]] };
+  const LOOK = { rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]] };
   const N = 600, mesh = {};
-  for (const k in G) { bake(G[k]); const m = new THREE.InstancedMesh(G[k], new THREE.MeshLambertMaterial({ color: 0xffffff }), N); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }
+  for (const k in G) { bake(G[k]); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : { color: 0xffffff }), N); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }
   for (const l in LOOK) for (const p of LOOK[l]) p[1] = new THREE.Color(p[1]);
   const n = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   return {
@@ -1170,6 +1177,8 @@ const wild = (() => {
       q4.setFromAxisAngle(up, o.r * Math.PI / 2 + (o.k === 7 ? h * 6.28 : 0)); m4.compose(v3.set(o.x + j, o.y, o.z + j), q4, s3.set(q, q, q));
       for (const [g, c] of look) { const m = mesh[g]; if (n[g] >= N) continue; m.setMatrixAt(n[g], m4); m.setColorAt(n[g], col.copy(c).multiplyScalar(light * (.92 + h * .16))); n[g]++; }
     },
+    // 내가 수풀 속에 있으면 수풀이 비쳐 보인다
+    see(inside) { const m = mesh.bush.material, o = inside ? .38 : 1; if (m.opacity !== o) { m.opacity = o; m.depthWrite = !inside; } },
     end() { for (const k in mesh) { const m = mesh[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
   };
 })();
@@ -1185,7 +1194,7 @@ const blocks = (() => {
   const arrows = new THREE.InstancedMesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 480), face = new THREE.Matrix4(); arrows.count = 0; arrows.frustumCulled = false; scene.add(arrows);
   const m4 = new THREE.Matrix4(), col = new THREE.Color(); let dirty = false;
   return {
-    space, tint,
+    space, tint, wild,
     add([id, k, x, y, z, r, by, hp], pop) { if (!space.objs.has(id)) { space.add({ id, k, x, y, z, r, by, hp, born: pop ? performance.now() : 0 }); dirty = true; } },
     remove(id) { const o = space.objs.get(id); space.remove(id); dirty = true; return o; },
     hurt(id, hp) { const o = space.objs.get(id); if (o) { o.hp = hp; o.hurt = performance.now(); dirty = true; } return o; },
@@ -2215,8 +2224,10 @@ const hands = (() => {
 })();
 
 // ---------- 그리기 ----------
+const who0 = () => { const o = !me.alive && game.spy && net.manOf(game.watch); return o && o.alive ? o : me; };
 let odd = false, eyeNow = World.EYE, tilt = 0;
 function draw(dt) {
+  { const b = game.body, w = who0(); let inside = false; for (const o of space.objs.values()) if (o.k === 8 && Math.abs(w.x - o.x) < 1.05 && Math.abs(w.z - o.z) < 1.05 && w.y < o.y + 1.3 && w.y > o.y - 1.7) { inside = true; break; } blocks.wild.see(inside); }
   plan(); blocks.draw(); items.draw(dt); shots.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt);
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
