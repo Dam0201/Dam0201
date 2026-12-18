@@ -39,6 +39,16 @@ const World = (() => {
     { name: '얼음 벽', size: [3, 2.5, .5], ice: true, look: 'icewall' },                // 27
     { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
   ];
+  // 방장이 Tab 메뉴에서 바꾸는 방 설정 (값, 보이는 글)
+  const ROOMSET = [
+    { k: 'min', name: '봇으로 채우기', tip: '사람이 모자라면 이 인원이 될 때까지 봇이 들어와요', opts: [[2, '2명까지'], [4, '4명까지'], [6, '6명까지'], [8, '8명까지']] },
+    { k: 'max', name: '최대 인원', opts: [[4, '4명'], [6, '6명'], [8, '8명']] },
+    { k: 'build', name: '건설 시간', opts: [[30000, '30초'], [45000, '45초'], [60000, '1분'], [90000, '1분 30초'], [120000, '2분']] },
+    { k: 'pieces', name: '한 사람이 세울 수 있는 개수', opts: [[30, '30개'], [60, '60개'], [100, '100개']] },
+    { k: 'dropEvery', name: '떨어지는 무기 양', opts: [[5000, '적게'], [3000, '보통'], [1500, '많이']] },
+    { k: 'zoneAt', name: '안전 구역이 좁아지는 때', opts: [[45000, '빨리 (45초)'], [75000, '보통 (75초)'], [120000, '늦게 (2분)']] },
+    { k: 'fall', name: '섬에서 떨어졌을 때 데미지', opts: [[0, '없음'], [25, '25'], [50, '50']] }
+  ];
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
   const ICE = 1.5, SINK = .45;   // 얼음 위 미끄러움 (작을수록 미끄럽다), 눈에 꺼지는 빠르기
@@ -340,6 +350,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

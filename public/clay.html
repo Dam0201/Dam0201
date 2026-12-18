@@ -44,6 +44,16 @@ button.pill:hover{background:#fff}
 #help{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:13px;color:#555}
 #held{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#2f3036;color:#fff;border-radius:12px;padding:10px 20px;font-size:18px;font-weight:700;pointer-events:none;white-space:nowrap}
 #lobby{position:absolute;left:14px;top:60px;width:min(300px,calc(100vw - 28px));background:rgba(255,255,255,.9);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.5}
+#menu{position:fixed;inset:0;background:rgba(20,24,32,.45);display:flex;align-items:center;justify-content:center;z-index:30}#menu[hidden]{display:none}
+#menuBox{background:#fff;border-radius:16px;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px;font-size:14px;color:#222;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+#menuBox h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}#menuBox h2 small{font-size:12px;color:#888;font-weight:400}
+#menuBox h3{margin:4px 0 -4px;font-size:13px;color:#666}
+.mRoom{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mRoom b{font-size:16px;letter-spacing:1px}
+.mPeople{display:flex;flex-direction:column;gap:4px}.mPeople div{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;background:#f3f4f7}.mPeople span{flex:1}.mPeople em{font-style:normal;font-size:11px;color:#fff;background:#3f9e6b;border-radius:6px;padding:1px 6px}.mPeople em.bot{background:#8b90a0}
+.mRow{display:flex;flex-direction:column;gap:5px}.mRow label{font-weight:700;font-size:13px}.mRow .seg{display:flex;flex-wrap:wrap;gap:5px}
+.seg button,.mBtn{border:2px solid #d4d6dc;border-radius:9px;background:#fff;font-weight:700;font-size:13px;padding:6px 10px;cursor:pointer;color:#333}.seg button.on{border-color:#3f9e6b;background:#e9f6ee;color:#1f6b43}.seg button:disabled{cursor:default;opacity:.55}.seg button.on:disabled{opacity:1}
+.mBtn.go{background:#2c2f36;border-color:#2c2f36;color:#fff}.mBtn.red{color:#c0392b}.mBtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#mNote{font-size:12px;color:#888}
 #who{font-weight:700;overflow-wrap:anywhere}#mapTip{font-size:12px;color:#666;margin-bottom:-5px}#maps{display:flex;gap:6px}#maps button{flex:1;border:2px solid #d4d6dc;border-radius:10px;background:#fff;font-weight:700;font-size:14px;padding:8px;cursor:pointer}#maps button.on{border-color:#3f9e62;background:#e6f4ea;color:#23683d}#maps button:disabled{cursor:default}#maps button:disabled:not(.on){opacity:.45}#go{border:0;border-radius:10px;background:#2f3036;color:#fff;font-weight:700;font-size:16px;padding:11px}
 #stick{display:none;position:fixed;left:24px;bottom:112px;width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,.1);touch-action:none}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.35)}
@@ -67,14 +77,15 @@ button.pill:hover{background:#fff}
 <div id="feed"></div>
 <div id="stat" hidden></div>
 <div id="big" hidden><div id="bigT"></div><div id="bigS"></div></div>
-<div id="lobby" hidden><div id="who"></div><div id="mapTip"></div><div id="maps"><button data-m="forest">숲</button><button data-m="city">도시</button><button data-m="snow">설산</button><button data-m="white">하얀 섬</button></div><button id="go">게임 시작 (Enter)</button><div id="tip"></div></div>
+<div id="lobby" hidden><div id="who"></div><div id="mapTip"></div><button id="menuOpen2" class="mBtn">방 설정 열기 (Tab)</button><button id="go">게임 시작 (Enter)</button><div id="tip"></div></div>
 <div id="life"><div id="hp"></div><div id="bar"><div id="fill"></div></div></div><div id="ammo" hidden><div id="ammoW"></div><div id="ammoL"><span id="ammoN"></span><span id="ammoK"></span></div><div id="ammoB"><div id="ammoF"></div></div></div>
 <div id="foot"><button id="take" hidden></button><div id="note"></div><div id="slots"></div></div>
 <div id="help"></div>
 </div>
 <div id="tools"><button id="sens" class="pill"></button><button id="gfx" class="pill">화질</button><button id="mute" class="pill">소리 끄기 (M)</button><button id="full" class="pill">전체화면 (F)</button></div>
 <div id="stick"><div id="knob"></div></div><div id="jump">점프</div><div id="duck">앉기</div><div id="hit">공격</div><div id="grab">잡기</div>
-<div id="info" hidden><span id="where" class="pill"></span><button id="copy" class="pill">초대 링크 복사</button><button id="exit" class="pill">나가기</button></div>
+<div id="info" hidden><span id="where" class="pill"></span><button id="copy" class="pill">초대 링크 복사</button><button id="menuOpen" class="pill">방 설정 (Tab)</button><button id="exit" class="pill">나가기</button></div>
+<div id="menu" hidden><div id="menuBox"></div></div>
 <div id="held" hidden></div>
 <div id="start"><div class="card">
 <h1>점토인간 서바이벌</h1>
@@ -190,6 +201,16 @@ const World = (() => {
     { name: '눈사람', size: [1, 1.7, 1], look: 'snowman' },                             // 26
     { name: '얼음 벽', size: [3, 2.5, .5], ice: true, look: 'icewall' },                // 27
     { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
+  ];
+  // 방장이 Tab 메뉴에서 바꾸는 방 설정 (값, 보이는 글)
+  const ROOMSET = [
+    { k: 'min', name: '봇으로 채우기', tip: '사람이 모자라면 이 인원이 될 때까지 봇이 들어와요', opts: [[2, '2명까지'], [4, '4명까지'], [6, '6명까지'], [8, '8명까지']] },
+    { k: 'max', name: '최대 인원', opts: [[4, '4명'], [6, '6명'], [8, '8명']] },
+    { k: 'build', name: '건설 시간', opts: [[30000, '30초'], [45000, '45초'], [60000, '1분'], [90000, '1분 30초'], [120000, '2분']] },
+    { k: 'pieces', name: '한 사람이 세울 수 있는 개수', opts: [[30, '30개'], [60, '60개'], [100, '100개']] },
+    { k: 'dropEvery', name: '떨어지는 무기 양', opts: [[5000, '적게'], [3000, '보통'], [1500, '많이']] },
+    { k: 'zoneAt', name: '안전 구역이 좁아지는 때', opts: [[45000, '빨리 (45초)'], [75000, '보통 (75초)'], [120000, '늦게 (2분)']] },
+    { k: 'fall', name: '섬에서 떨어졌을 때 데미지', opts: [[0, '없음'], [25, '25'], [50, '50']] }
   ];
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
@@ -492,7 +513,7 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -531,10 +552,11 @@ function attach(wss, over) {
 
   function makeRoom(code) {
     const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
+    r.set = { min: R.min, max: R.max, build: R.build, pieces: R.pieces, dropEvery: R.dropEvery, zoneAt: R.zoneAt, fall: R.fall };   // 방마다 방장이 바꿀 수 있다
     rooms.set(code, r); return r;
   }
   const phaseMsg = r => ({ t: 'ph', phase: r.phase, left: r.until ? Math.max(0, r.until - Date.now()) : 0, winner: r.winner });
-  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: R.min, max: R.max, map: r.space.map }); };
+  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map }); };
 
   // ---------- 사람 ----------
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
@@ -557,14 +579,14 @@ function attach(wss, over) {
       // 서버가 잠깐 끊겼다 돌아온 경우엔 쓰던 코드로 방을 다시 연다
       if (!r && m.again === true && /^[A-Z0-9]{4}$/.test(code)) r = makeRoom(code);
       if (!r) return send(p, { t: 'no', why: '없는 방이에요. 코드를 확인해 주세요.' });
-      if (r.players.size >= R.max) {
+      if (r.players.size >= r.set.max) {
         const b = people(r).find(q => q.bot && r.phase === 'build');
-        if (!b) return send(p, { t: 'no', why: `방이 꽉 찼어요. (최대 ${R.max}명)` });
+        if (!b) return send(p, { t: 'no', why: `방이 꽉 찼어요. (최대 ${r.set.max}명)` });
         leave(b);
       }
     }
     enter(r, p, name);
-    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, rules: { pieces: R.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
+    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
     for (const f of r.fields) send(p, fcard(f, Date.now())); for (const g of r.gates) send(p, gcard(g));
     send(p, phaseMsg(r)); reset(p); seat(r, p);
     all(r, { t: 'join', p: card(p) }, p); who(r);
@@ -583,18 +605,18 @@ function attach(wss, over) {
   function setPhase(r, phase, ms) { r.phase = phase; r.until = ms ? Date.now() + ms : 0; all(r, phaseMsg(r)); }
   function start(r) {
     if (r.phase !== 'lobby') return;
-    while (r.players.size < R.min) { const b = { ws: null }; enter(r, b, '봇 ' + (people(r).filter(q => q.bot).length + 1), true); b.body = World.makeBody(0, 0, 0); b.ai = { t: 0 }; all(r, { t: 'join', p: card(b) }); }
+    while (r.players.size < Math.max(2, r.set.min)) { const b = { ws: null }; enter(r, b, '봇 ' + (people(r).filter(q => q.bot).length + 1), true); b.body = World.makeBody(0, 0, 0); b.ai = { t: 0 }; all(r, { t: 'join', p: card(b) }); }
     const seats = World.seatsOf(r.space).map((_, i) => i).sort(() => Math.random() - .5);
     r.winner = null; r.zone = World.edge(r.space);
     for (const p of people(r)) { release(p, 0); p.alive = true; p.seat = seats.pop(); reset(p); seat(r, p); }
-    setPhase(r, 'build', R.build);
+    setPhase(r, 'build', r.set.build); all(r, { t: 'rules', pieces: r.set.pieces });
   }
   function advance(r, now) {
     if (r.phase === 'build') {
       for (const p of people(r)) { release(p, 0); p.alive = true; p.hp = R.hp; p.gave = new Map(); p.took = new Map(); p.kills = 0; seat(r, p); }   // 각자 자리로
       setPhase(r, 'ready', R.ready);
     } else if (r.phase === 'ready') {
-      r.started = now; r.nextDrop = now + R.dropEvery; r.zoneHit = now;
+      r.started = now; r.nextDrop = now + r.set.dropEvery; r.zoneHit = now;
       setPhase(r, 'fight', 0); for (let i = 0; i < r.players.size + 6; i++) dropRandom(r);
     } else if (r.phase === 'end') {
       for (const p of people(r)) if (p.bot) { r.players.delete(p.id); all(r, { t: 'out', id: p.id }); }
@@ -658,7 +680,7 @@ function attach(wss, over) {
   // ---------- 건설물 ----------
   function build(r, p, m) {
     if (r.phase !== 'build' || p.heldBy || !Number.isInteger(m.k) || !World.kinds(r.space).includes(m.k) || ![0, 1, 2, 3].includes(m.r) || ![m.x, m.y, m.z].every(Number.isFinite)) return;
-    if (p.built >= R.pieces) return;
+    if (p.built >= r.set.pieces) return;
     const o = World.snap(m);
     if (Math.hypot(o.x - p.x, o.y - p.y - 1, o.z - p.z) > 9 || World.whyNot(r.space, o, people(r))) return;
     o.id = r.uid++; o.by = p.id; o.hp = o.max = R.blockHp * (World.PIECES[o.k].tough || 1); p.built++;
@@ -948,6 +970,8 @@ function attach(wss, over) {
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
+      else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
+      else if (m.t === 'kick') { const h = humans(r)[0], q = r.players.get(m.id); if (h === p && q && q !== p && !q.bot) { send(q, { t: 'no', why: '방장이 방에서 내보냈어요' }); leave(q); } }
       else if (m.t === 'start') { const h = humans(r)[0]; if (h === p) start(r); }
     });
     ws.on('close', () => leave(p)); ws.on('error', () => {});
@@ -957,7 +981,7 @@ function attach(wss, over) {
   // 섬에서 떨어지면 다치고, 떨어진 곳 근처로 돌아온다. 방금 민 사람이 있으면 그 사람 공이다
   function fell(r, p, now) {
     release(p, now); const L = Math.max(1, Math.min(World.edge(r.space) - 2, r.phase === 'fight' ? r.zone - 1 : 99)), [x, z] = World.clampIn(r.space, p.x, p.z, L), by = p.by && now - p.by.t < 6000 && r.players.has(p.by.by.id) ? p.by.by : null;
-    p.ice = 0; p.nap = false; hurt(r, p, R.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') { const s = World.safeSpot(r.space, x, z, L); put(p, s.x, s.y + .05, s.z, Math.atan2(-s.x, -s.z)); } else p.y = -9;   // 가속패드 함정에 다시 떨어지지 않게
+    p.ice = 0; p.nap = false; if (r.set.fall > 0) hurt(r, p, r.set.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') { const s = World.safeSpot(r.space, x, z, L); put(p, s.x, s.y + .05, s.z, Math.atan2(-s.x, -s.z)); } else p.y = -9;   // 가속패드 함정에 다시 떨어지지 않게
   }
   // 불길, 화상, 포탈
   function hazards(r, now) {
@@ -1002,9 +1026,9 @@ function attach(wss, over) {
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
-      if (now > r.nextDrop) { r.nextDrop = now + R.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
+      if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p)) take(r, i, p);
-      r.zone = World.edge(r.space) * Math.max(0, Math.min(1, 1 - (now - r.started - R.zoneAt) / R.zoneTime));
+      r.zone = World.edge(r.space) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime));
       if (r.zone < World.edge(r.space) && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (World.outside(r.space, p.x, p.z, r.zone)) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
     }
     for (const p of people(r)) {
@@ -1937,6 +1961,7 @@ const net = (() => {
     },
     no(m) { want = false; ws.close(); back(m.why); },
     join(m) { add(m.p); ui.room(); }, out(m) { drop(m.id); ui.room(); },
+    rules(m) { game.pieces = m.pieces; },
     who(m) { host = m.host; limits = m; if (m.map) setMap(m.map); ui.room(); },
     tp(m) { tpN = m.n; game.teleport(m); },
     ph(m) { game.phase(m); }, inv(m) { game.inventory(m); },
@@ -2028,7 +2053,7 @@ const net = (() => {
   }
   return {
     send, holder, victim, front, manOf, nameOf, others: () => list.values(),
-    get id() { return id; }, get code() { return code; }, get grabs() { return grabs; }, get local() { return local; }, get host() { return host === id; }, get count() { return list.size + 1; }, get limits() { return limits; }, get view() { return view; }, get rtt() { return rtt; }, get delay() { return delay; },
+    get id() { return id; }, get code() { return code; }, get grabs() { return grabs; }, get local() { return local; }, get host() { return host === id; }, get hostId() { return host; }, get count() { return list.size + 1; }, get limits() { return limits; }, get view() { return view; }, get rtt() { return rtt; }, get delay() { return delay; },
     // 게임 서버에서 연 페이지인지 확인. 아니면 혼자 연습만 보여 준다
     probe() {
       const none = () => { $('multi').style.display = 'none'; $('msg').style.color = '#666'; ui.say('이 주소에서는 혼자 연습만 할 수 있어요.'); };
@@ -2217,7 +2242,7 @@ const game = {
     if (m.phase === 'fight') { ui.big('전투 시작!', '무기는 하나만 들 수 있어요. 섬에서 떨어지면 다쳐요'); sound.play('go'); this.cd = {}; this.slot = 1; }
     if (m.phase !== 'fight') { ui.paint(0); shots.clear(); zones.clear(); this.iced = 0; this.charge = 0; this.blindT = 0; me.burning = false; }
     if (m.phase === 'end') { const w = m.winner; ui.big(!w ? '무승부' : w[0] === net.id ? '승리!' : `${w[1]} 승리`, w && w[0] === net.id ? '마지막까지 살아남았어요' : '잠시 뒤 대기실로 돌아가요', 7500); sound.play('win'); }
-    if (m.phase === 'lobby') { this.zone = World.edge(space); ui.big(''); }
+    menu.render(); if (m.phase === 'lobby') { this.zone = World.edge(space); ui.big(''); }
     ui.room();
   },
   inventory(m) {
@@ -2232,7 +2257,7 @@ const game = {
   hurt(hp, by) { this.hp = hp; shake = 1; const o = net.manOf(by); ui.hurt(o && by !== net.id ? angle(yaw - Math.atan2(o.x - me.x, o.z - me.z)) : null); sound.play('hit'); },
   mark(head) { ui.mark(head); sound.play(head ? 'head' : 'mark'); },
   died(by) { this.hp = 0; ui.paint(0); this.watch = by && by !== net.id ? by : 0; ui.big('탈락', '클릭: 다른 사람 보기 · 우클릭: 1인칭 전환'); },
-  leave() { ui.stat(null); ui.paint(0); playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
+  leave() { menu.toggle(false); ui.stat(null); ui.paint(0); playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
 };
 const eyeOf = b => [b.x, b.y + World.eye(b), b.z];
 setMap(space.map);
@@ -2327,6 +2352,9 @@ function choose(n) {
 }
 addEventListener('keydown', e => {
   if (!playing || e.target.tagName === 'INPUT') return;
+  // Tab: 방 설정 메뉴. 열려 있는 동안엔 게임 조작을 받지 않는다
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) menu.toggle(); return; }
+  if (menu.open) { if (e.code === 'Escape') menu.toggle(false); return; }
   keys[e.code] = true;
   // 컨트롤로 앉아 있는 중에 브라우저 단축키가 열리지 않게 한다
   if (e.ctrlKey || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -2556,13 +2584,45 @@ function draw(dt) {
   ui.draw(dt);
 }
 
+// ---------- 방 설정 메뉴 (Tab) ----------
+const menu = (() => {
+  let open = false;
+  const el = (tag, cls, txt, on) => { const d = document.createElement(tag); if (cls) d.className = cls; if (txt !== undefined) d.textContent = txt; if (on) d.addEventListener('click', () => { d.blur(); on(); }); return d; };
+  function render() {
+    if (!open) return; const box = $('menuBox'); box.textContent = '';
+    const host = net.host, lobby = game.name === 'lobby', can = host && lobby, set = net.limits.set || {}, others = [...net.others()], people = 1 + others.filter(o => !o.bot).length;
+    const h = el('h2', '', '방 설정'); h.append(el('small', '', 'Tab · Esc 로 닫기')); box.append(h);
+    const room = el('div', 'mRoom'); if (net.local) room.append(el('span', '', '혼자 연습 (봇과 대결)')); else { room.append(el('span', '', '방 코드')); room.append(el('b', '', net.code)); room.append(el('button', 'mBtn', '초대 링크 복사', () => $('copy').click())); } box.append(room);
+    box.append(el('h3', '', `사람 ${net.count}명`)); const list = el('div', 'mPeople');
+    for (const o of [{ id: net.id, name: net.nameOf(net.id) + ' (나)', bot: false }, ...others]) {
+      const d = el('div'); d.append(el('span', '', o.name)); if (o.id === net.hostId) d.append(el('em', '', '방장')); if (o.bot) d.append(el('em', 'bot', '봇'));
+      if (host && !o.bot && o.id !== net.id && !net.local) d.append(el('button', 'mBtn red', '내보내기', () => net.send({ t: 'kick', id: o.id })));
+      list.append(d);
+    }
+    box.append(list);
+    box.append(el('h3', '', '규칙'));
+    const row = (name, tip, opts, cur, pick, off = () => false) => { const r = el('div', 'mRow'); r.append(el('label', '', name)); if (tip) { const t = el('div', '', tip); t.style.cssText = 'font-size:12px;color:#888;margin-top:-4px'; r.append(t); } const s = el('div', 'seg');
+      for (const [v, t] of opts) { const b = el('button', v === cur ? 'on' : '', t, () => { if (can && !off(v)) pick(v); }); b.disabled = !can || off(v); s.append(b); } r.append(s); box.append(r); };
+    row('맵', '', ['forest', 'city', 'snow', 'white'].map(k => [k, World.MAPS[k].name]), space.map, m => net.send({ t: 'map', m }));
+    for (const o of World.ROOMSET) row(o.name, o.tip, o.opts, set[o.k], v => net.send({ t: 'set', k: o.k, v }), v => o.k === 'max' && v < people);
+    const note = el('div', '', !host ? '방장만 바꿀 수 있어요' : !lobby ? '규칙은 대기실에서만 바꿀 수 있어요. 이번 판이 끝나면 바꿀 수 있어요' : '바꾸면 모두에게 바로 적용돼요'); note.id = 'mNote'; box.append(note);
+    const bs = el('div', 'mBtns'); if (can) bs.append(el('button', 'mBtn go', '게임 시작', () => { toggle(false); net.send({ t: 'start' }); lock(); }));
+    bs.append(el('button', 'mBtn red', '방 나가기', () => net.leave())); bs.append(el('button', 'mBtn', '닫기', () => toggle(false))); box.append(bs);
+  }
+  function toggle(v = !open) {
+    if (v === open) return; open = v; $('menu').hidden = !open;
+    if (open) { for (const k in keys) keys[k] = false; if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); render(); }
+  }
+  $('menu').addEventListener('mousedown', e => { if (e.target.id === 'menu') toggle(false); });
+  return { get open() { return open; }, toggle, render };
+})();
 // ---------- 안내 표시 ----------
 const ui = (() => {
   const cache = {}, text = (id, t) => { if (cache[id] !== t) { cache[id] = t; $(id).textContent = t; } }, show = (id, v) => { if (cache['#' + id] !== !!v) { cache['#' + id] = !!v; $(id).hidden = !v; } };
   const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   let bigT = 0, hurtT = 0, markT = 0, bar = '', pips = null;
   for (let i = 0; i < 9; i++) { const b = document.createElement('button'); b.addEventListener('click', () => { choose(i + 1); b.blur(); }); $('slots').append(b); }
-  for (const b of $('maps').children) b.addEventListener('click', () => { b.blur(); if (net.host) net.send({ t: 'map', m: b.dataset.m }); });
+  for (const b of [$('menuOpen'), $('menuOpen2')]) b.addEventListener('click', () => { b.blur(); menu.toggle(true); });
   $('go').addEventListener('click', () => { $('go').blur(); net.send({ t: 'start' }); lock(); });
   $('take').addEventListener('click', () => net.send({ t: 'take' }));
   $('exit').addEventListener('click', () => net.leave());
@@ -2591,11 +2651,12 @@ const ui = (() => {
     mark(head) { markT = .18; $('mark').className = head ? 'head' : ''; },
     feed(t, mine) { const d = document.createElement('div'); d.textContent = t; if (mine) d.className = 'mine'; $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000); },
     room() {
+      menu.render();
       const on = !!net.id && playing; show('info', on); show('copy', on && !net.local); text('where', net.local ? '혼자 연습' : `방 ${net.code} · ${net.count}명`);
       show('lobby', on && game.name === 'lobby');
       if (game.name === 'lobby') {
         text('who', [net.nameOf(net.id) + ' (나)', ...[...net.others()].map(o => o.name)].join(', '));
-        const { min, max } = net.limits; show('go', net.host); const mp = space.map; for (const b of $('maps').children) { b.className = b.dataset.m === mp ? 'on' : ''; b.disabled = !net.host; } text('mapTip', net.host ? '맵 고르기' : '맵: ' + World.MAPS[mp].name);
+        const { min, max } = net.limits, st = net.limits.set || {}; show('go', net.host); text('mapTip', `맵 ${World.MAPS[space.map].name} · 건설 ${st.build ? (World.ROOMSET[2].opts.find(q => q[0] === st.build) || [0, ''])[1] : ''}${net.host ? ' · Tab 으로 바꾸기' : ''}`);
         text('tip', !net.host ? '방장이 시작하면 바로 시작돼요' : net.count < min ? `${min}명보다 적으면 빈자리는 봇이 채워요 (최대 ${max}명)` : `${net.count}명 모였어요`);
       }
     },
