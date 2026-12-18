@@ -61,7 +61,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 24, 25, 26, 28], seats: RING, round: 24, wall: true, ice: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 24, 25, 26, 28], seats: RING, round: 24, wall: true, ice: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
   const mapOf = s => MAPS[s.map] || MAPS.white, kinds = s => mapOf(s).pieces, seatsOf = s => mapOf(s).seats, edge = s => mapOf(s).round || ROOM;
   // 안전 구역 밖인가 (둥근 섬은 둥글게 좁아진다)
   const outside = (s, x, z, zone) => mapOf(s).round ? Math.hypot(x, z) > zone : Math.max(Math.abs(x), Math.abs(z)) > zone;
@@ -104,7 +104,11 @@ const World = (() => {
   // 떠 있는 섬. 밖으로 나가면 떨어진다. 둥근 섬은 가는 띠를 이어 붙여 만든다
   function floorOf(name) {
     const R = (MAPS[name] || MAPS.white).round, f = b => { b.id = 0; b.slick = true; return b; };   // 섬 가장자리는 아래가 안쪽으로 깎여 있어 손이 걸리지 않는다
-    if (!R) return [f([-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM])];
+    if (!R) {
+      if (!(MAPS[name] || {}).wall) return [f([-ROOM, -DEEP, -ROOM, ROOM, 0, ROOM])];
+      // 도시: 둘레를 빌딩이 벽처럼 막는다 (떨어질 데가 없다)
+      const E = ROOM + 4; return [f([-E, -DEEP, -E, E, 0, E]), f([ROOM, 0, -E, E, 40, E]), f([-E, 0, -E, -ROOM, 40, E]), f([-ROOM, 0, ROOM, ROOM, 40, E]), f([-ROOM, 0, -E, ROOM, 40, -ROOM])];
+    }
     const M = MAPS[name], F = M.wall ? R + 4 : R, out = [], W = .5; for (let x = -F; x < F - 1e-6; x += W) { const m = Math.abs(x + W / 2), h = Math.sqrt(Math.max(0, F * F - m * m)); if (h > .05) out.push(f([x, -DEEP, -h, x + W, 0, h])); }
     if (M.ice) for (const b of out) b.ice = true;
     // 둘레를 빽빽한 나무가 막고 있다 (가지가 빽빽해 타고 오를 데가 없다)
