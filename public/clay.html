@@ -1961,10 +1961,51 @@ const xmas = (() => {
     const s = santaMan(); s.g.scale.setScalar(.8); s.g.position.set(0, .15, -.1); s.arms.forEach(a => a.rotation.x = -1.1); s.legs.forEach(l => l.rotation.x = -1.4); g.add(s.g); mesh(g, S, m(0x7a3fb0), .3, 1.1, -.55, .35, .4, .3);
     for (let i = 0; i < 4; i++) { const d = deer(i === 0); d.position.set(i === 0 ? 0 : (i % 2 ? -.4 : .4), .3, 2.2 + Math.ceil(i / 2) * 1.3 + (i === 0 ? 1.4 : 0)); d.userData.i = i; g.add(d); } return g;
   }
+  // 징글벨 후렴: [음, 박자]  (C장조, 72 = 도)
+  const A = [[76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, .5], [76, 4]];
+  const B1 = [[77, 1], [77, 1], [77, 1.5], [77, .5], [77, 1], [76, 1], [76, 1], [76, .5], [76, .5], [76, 1], [74, 1], [74, 1], [76, 1], [74, 2], [79, 2]];
+  const B2 = [[77, 1], [77, 1], [77, 1.5], [77, .5], [77, 1], [76, 1], [76, 1], [76, .5], [76, .5], [79, 1], [79, 1], [77, 1], [74, 1], [72, 4]];
+  const SONG = [], hz = m => 440 * 2 ** ((m - 69) / 12); { let b = 0; for (const [m, d] of [...A, ...B1, ...A, ...B2]) { SONG.push([b, m, d]); b += d; } }
+  const CH = 'CCCCFCDGCCCCFCGC', ROOT = { C: 36, F: 41, D: 38, G: 43 }, TRI = { C: [60, 64, 67], F: [65, 69, 72], D: [62, 66, 69], G: [67, 71, 74] };
+  const notesIn = (b, n = 64) => SONG.filter(q => q[0] >= b % n && q[0] < b % n + 1).map(([s, m, d]) => [s - b % n, m, d]);
+  // 산타가 지나갈 때: 종소리 캐롤 (빠른 4박, 썰매 방울)
+  function carol(b, L) {
+    if (b >= 32) return; const ch = CH[Math.floor(b / 4)];
+    sound.music((tone, hiss, held) => {
+      for (const [o, m, d] of notesIn(b, 32)) { tone(hz(m), hz(m), Math.min(.9, d * L + .25), .2, 'triangle', o * L); tone(hz(m) * 2, hz(m) * 2, .3, .06, 'sine', o * L); tone(hz(m) * 3, hz(m) * 3, .12, .025, 'sine', o * L); }
+      if (b % 2 === 0) tone(hz(ROOT[ch] + 12), hz(ROOT[ch] + 12), .35, .22, 'triangle'); else for (const m of TRI[ch]) tone(hz(m), hz(m), .22, .05, 'triangle', .5 * L);
+      for (const o of [0, .5]) hiss('highpass', 7500, 9000, 1, .09, .07, o * L);   // 썰매 방울
+    }, .55);
+  }
+  // 금색 파티: 같은 징글벨을 일렉 댄스로 (인트로·빌드업 → 드롭, 쿵쿵 킥, 짝 클랩, 통통 튀는 베이스, 두꺼운 신스 멜로디, 레이저·사이렌 효과음)
+  function edm(b, L) {
+    const lb = b % 64, bar = Math.floor(lb / 4), ch = CH[bar], intro = b < 16, root = hz(ROOT[ch]);
+    sound.music((tone, hiss, held) => {
+      const lead = (vol, cut) => { for (const [o, m, d] of notesIn(b)) for (const det of [-9, 9]) held(hz(m), Math.max(.1, d * L * .92), vol, 'sawtooth', o * L, det, cut); };
+      if (intro) {   // 처음 4마디: 킥 없이 멜로디만 작게 → 점점 차오르다가
+        lead(.045, 1200 + b * 160); hiss('highpass', 8000, 9000, 1, .03, .08, .5 * L);
+        if (b >= 8) hiss('bandpass', 400 + (b - 8) * 900, 600 + (b - 7) * 900, 2, L, .05 + (b - 8) * .02);
+        if (b >= 12) for (let k = 0; k < (b >= 14 ? 4 : 2); k++) hiss('bandpass', 1800, 1400, 1.2, .08, .2 + (b - 12) * .06, k * L / (b >= 14 ? 4 : 2));   // 스네어 몰아치기
+        if (b === 15) tone(400, 3000, L, .1, 'sawtooth');
+        return;
+      }
+      if (lb === 0 || b === 16) { tone(70, 28, 1.4, .8, 'sine'); hiss('highpass', 6000, 3000, .5, 1.6, .25); tone(2400, 120, .5, .1, 'sawtooth'); }   // 드롭: 쾅 + 심벌
+      tone(150, 42, .24, .95, 'sine'); hiss('lowpass', 2400, 400, 1, .03, .25);   // 킥
+      if (lb % 2) { hiss('bandpass', 1500, 1100, 1.1, .15, .6); hiss('highpass', 3000, 2000, 1, .1, .2, .015); }   // 클랩
+      for (const o of [.25, .75]) hiss('highpass', 9000, 9500, 1, .025, .1, o * L); hiss('highpass', 7000, 8000, 1, .14, .22, .5 * L);   // 하이햇
+      for (const o of [.5]) { held(root, L * .42, .32, 'sawtooth', o * L, 0, 900); held(root * 2, L * .42, .14, 'square', o * L, 5, 1200); }   // 통통 베이스
+      if (lb % 4 === 0 || lb % 4 === 2) for (const m of TRI[ch]) held(hz(m + 12), L * .18, .035, 'square', .75 * L, 0, 2600);   // 신스 찍기
+      lead(.085, 3600);
+      if (lb % 16 === 15) tone(3200, 150, .4, .12, 'sawtooth', .5 * L);   // 레이저 '퓨우웅'
+      if (lb % 8 === 6) for (const o of [.5, .75]) tone(1900, 500, .12, .07, 'square', o * L);   // 퓽퓽
+      if (bar === 11) tone(lb % 2 ? 1500 : 800, lb % 2 ? 800 : 1500, L, .05, 'triangle');   // 사이렌
+      if (lb >= 60) { hiss('bandpass', 500 + (lb - 60) * 1600, 900 + (lb - 59) * 1600, 2, L, .1 + (lb - 60) * .04); for (let k = 0; k < 4; k++) hiss('bandpass', 1800, 1400, 1.2, .07, .25, k * L / 4); }   // 다음 바퀴 전에 다시 차오른다
+    }, .6);
+  }
   let fly = null, party = null;
   const beams = [0xff3df0, 0x3dd8ff, 0xfff03d, 0x6dff6a, 0xff8a3d, 0x8a6bff], beamGeo = new THREE.ConeGeometry(3, 26, 24, 1, true); beamGeo.translate(0, -13, 0);
   return {
-    fly(m) { if (fly) scene.remove(fly.g); const g = sleigh(); g.scale.setScalar(1.4); scene.add(g); fly = { g, a: m.a, b: m.b, t: 0, ms: m.ms / 1000, bell: 0 }; },
+    fly(m) { if (fly) scene.remove(fly.g); const g = sleigh(); g.scale.setScalar(1.4); scene.add(g); fly = { g, a: m.a, b: m.b, t: 0, ms: m.ms / 1000, step: -1, song: 0 }; },
     party(ms) {
       if (party) { scene.remove(party.g); party = null; } if (!ms) return;
       const g = new THREE.Group(), y = Math.max(0, World.floorAt(blocks.space, 0, 0, 30)); g.position.set(0, y, 0); scene.add(g);
@@ -1979,12 +2020,16 @@ const xmas = (() => {
       if (fly) {   // 썰매가 하늘을 가로지른다
         fly.t += dt; const u = fly.t / fly.ms; if (u > 1) { scene.remove(fly.g); fly = null; }
         else { const x = fly.a[0] + (fly.b[0] - fly.a[0]) * u, z = fly.a[1] + (fly.b[1] - fly.a[1]) * u; fly.g.position.set(x, 16 + Math.sin(u * Math.PI) * 3 + Math.sin(fly.t * 3) * .3, z); fly.g.rotation.y = Math.atan2(fly.b[0] - fly.a[0], fly.b[1] - fly.a[1]);
-          fly.g.children.forEach(c => { if (c.userData.i !== undefined) c.position.y = .3 + Math.abs(Math.sin(fly.t * 8 + c.userData.i)) * .25; }); if (Math.random() < dt * 30) fx.burst(x, fly.g.position.y, z, Math.random() < .5 ? '#fff6c0' : '#ffffff', 1, .1, 1); if ((fly.bell -= dt) < 0) { fly.bell = 1.1; sound.play('jingle'); } }
+          fly.g.children.forEach(c => { if (c.userData.i !== undefined) c.position.y = .3 + Math.abs(Math.sin(fly.t * 8 + c.userData.i)) * .25; }); if (Math.random() < dt * 30) fx.burst(x, fly.g.position.y, z, Math.random() < .5 ? '#fff6c0' : '#ffffff', 1, .1, 1); }
+      }
+      if (fly || this.song) {   // 캐롤은 썰매가 사라져도 한 소절 끝까지
+        if (fly) this.song = this.song && this.song.f === fly ? this.song : { f: fly, t: 0, step: -1 }; const s = this.song; s.t += dt; const b = Math.floor(s.t * 150 / 60);
+        if (b !== s.step) { s.step = b; if (b < 32 && !party) carol(b, 60 / 150); } if (b >= 32 || party) this.song = null;
       }
       if (!party) return;
       const p = party; p.t += dt; if (p.t > p.life) { scene.remove(p.g); party = null; return; }
       const beat = p.t * 128 / 60, ph = beat % 1, b = Math.floor(beat), bar = Math.floor(beat / 8) % 2, fade = Math.min(1, p.t / .6, (p.life - p.t) / .8);
-      if (b !== p.step) { p.step = b; sound.play('kick'); sound.play('bass'); if (b % 2) sound.play('clap'); sound.play(b % 4 < 2 ? 'synA' : 'synB'); setTimeout(() => sound.play('hat'), 234); }
+      if (b !== p.step) { p.step = b; edm(b, 60 / 128); }
       // 말춤: 고삐 잡듯 두 손을 앞으로 모으고 깡충깡충, 한 소절마다 한 손을 머리 위로 빙빙
       p.d.forEach((d, i) => {
         const hop = Math.abs(Math.sin(Math.PI * beat)), side = Math.sin(Math.PI * beat / 4) * .6;
@@ -2139,6 +2184,8 @@ const sound = (() => {
   function tone(f0, f1, dur, vol, type = 'sine', at = 0) { const t = ac.currentTime + at, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(shape(vol, dur, at, .002)); o.start(t); o.stop(t + dur); }
   // 잡음을 걸러 만든 소리. rise 가 길면 '휙' 하고 커졌다 작아진다
   function hiss(type, f0, f1, q, dur, vol, at = 0, rise = .001) { const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f).connect(shape(vol, dur, at, rise)); s.start(t, Math.random() * .4); s.stop(t + dur); }
+  // 음악용: 소리가 박자 내내 이어지는 음 (det = 살짝 어긋나게 해서 두껍게)
+  function held(f, dur, vol, type = 'sawtooth', at = 0, det = 0, cut = 3200) { const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = det; fl.type = 'lowpass'; fl.frequency.value = cut; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + Math.max(.02, dur - .06)); g.gain.linearRampToValueAtTime(.0001, t + dur); o.connect(fl).connect(g).connect(bus); o.start(t); o.stop(t + dur + .02); }
   const gun = (crack, body, thump, len, p) => { hiss('highpass', 2500, 1500, .5, .03, crack); hiss('lowpass', 5200 * p, 500, .8, len * .45, body); tone(210 * p, 42, len * .5, thump); tone(95 * p, 34, len * .7, thump * .7); hiss('lowpass', 900, 140, .4, len, body * .4, .02); };
   const click = (at, f = 2600, v = .3) => { hiss('bandpass', f, f * .7, 5, .035, v * 2, at); tone(f * .32, f * .2, .03, v * .35, 'square', at); };
   // 이름: [울림, 만드는 법]. r = 매번 살짝 다른 높이
@@ -2183,6 +2230,8 @@ const sound = (() => {
       g.connect(w).connect(hall); list[n][1](.93 + Math.random() * .14);
       setTimeout(() => { g.disconnect(); w.disconnect(); }, 1600);
     },
+    // 한 박자 분량의 음을 미리 걸어 둔다 (캐롤·파티 음악)
+    music(fn, vol = .6) { if (!ac || ac.state !== 'running') return; const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = vol; w.gain.value = .12; g.connect(out); g.connect(w).connect(hall); fn(tone, hiss, held); setTimeout(() => { g.disconnect(); w.disconnect(); }, 5000); },
     peak() { if (!ac) return null; const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); return { state: ac.state, peak: Math.max(...b.map(Math.abs)) }; }
   };
 })();
