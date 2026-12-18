@@ -978,6 +978,7 @@ function attach(wss, over) {
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
+      else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.pair = null; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
@@ -1037,7 +1038,7 @@ function attach(wss, over) {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
       if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
-      for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p)) take(r, i, p);
+      for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
       r.zone = World.edge(r.space) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime));
       if (r.zone < World.edge(r.space) && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (World.outside(r.space, p.x, p.z, r.zone)) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
     }
@@ -2396,7 +2397,7 @@ const BIND = [
   ['fwd', '앞으로', 'KeyW', 'ArrowUp'], ['back', '뒤로', 'KeyS', 'ArrowDown'], ['left', '왼쪽', 'KeyA', 'ArrowLeft'], ['right', '오른쪽', 'KeyD', 'ArrowRight'],
   ['jump', '점프 · 벽에 대고 점프하면 매달리기', 'Space', ''], ['run', '달리기', 'ShiftLeft', 'ShiftRight'], ['duck', '앉기 · 달리면서 누르면 슬라이딩', 'ControlLeft', 'KeyC'],
   ['fire', '공격 · 짓기', 'Mouse0', ''], ['alt', '조준(총) · 잡기 · 찌르기', 'Mouse2', ''],
-  ['take', '바닥 무기 바꿔 들기', 'KeyE', ''], ['rot', '블럭 돌리기', 'KeyR', ''], ['smash', '블럭 부수기 (건설 시간)', 'KeyQ', ''], ['view', '1인칭 / 3인칭', 'KeyV', ''],
+  ['take', '바닥 무기 바꿔 들기', 'KeyE', ''], ['rot', '블럭 돌리기', 'KeyR', ''], ['smash', '블럭 부수기 (건설) · 무기 버리기 (전투)', 'KeyQ', ''], ['view', '1인칭 / 3인칭', 'KeyV', ''],
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ['s' + n, n + '번 칸 고르기', 'Digit' + n, '']),
   ['menu', '메뉴 열기·닫기', 'Tab', ''], ['start', '게임 시작 (방장)', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
 ];
@@ -2419,7 +2420,7 @@ function down(code) {
     if (a === 'fire') press(); else if (a === 'alt') alt();
     else if (a[0] === 's' && a.length === 2) choose(+a[1]);
     else if (a === 'full') toggleFull(); else if (a === 'view') zoom = zoom ? 0 : 3; else if (a === 'rot') game.rot++;
-    else if (a === 'smash') { if (game.name === 'build') smash(); } else if (a === 'take') net.send({ t: 'take' }); else if (a === 'mute') $('mute').click();
+    else if (a === 'smash') { if (game.name === 'build') smash(); else if (game.name === 'fight' && game.w) net.send({ t: 'drop' }); } else if (a === 'take') net.send({ t: 'take' }); else if (a === 'mute') $('mute').click();
     else if (a === 'start') { if (game.name === 'lobby' && net.host) net.send({ t: 'start' }); }
     else if (a === 'sensDown') sens.set(sens.v - 10); else if (a === 'sensUp') sens.set(sens.v + 10);
   }
