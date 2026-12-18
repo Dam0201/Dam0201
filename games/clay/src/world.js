@@ -4,7 +4,7 @@ const World = (() => {
   const HP = 150, SHOVE = 4,   // 이보다 세게 밀리면 잠깐 발을 못 움직인다 (공격은 언제나 된다)
      ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
   // 앉으면 눈과 총도 내려간다
-  const isLow = p => (p.h || H) < H - .01, eye = p => isLow(p) ? .92 : EYE, gunAt = p => isLow(p) ? .68 : GUN;
+  const SZ = p => p.big || 1, isLow = p => (p.h || H) < H - .01, eye = p => (isLow(p) ? .92 : EYE) * SZ(p), gunAt = p => (isLow(p) ? .68 : GUN) * SZ(p);   // big = 버섯으로 커지거나 작아진 배율
   const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
   const GRAV = 17, JUMP = 5.7, PAD = 14, BOOST = 14, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
   // 크기는 [가로, 높이, 깊이]
@@ -99,7 +99,7 @@ const World = (() => {
     return { k: o.k, r: o.r, x: s(o.x, w), y: PIECES[o.k] && PIECES[o.k].car ? Math.max(0, Math.round(o.y * 100) / 100) : Math.max(0, Math.round(o.y / GRID) * GRID), z: s(o.z, d) };   // 자동차는 도로 높이에 그대로
   }
   const over = (a, b, e = .001) => a[0] < b[3] - e && a[3] > b[0] + e && a[1] < b[4] - e && a[4] > b[1] + e && a[2] < b[5] - e && a[5] > b[2] + e;
-  const bodyBox = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + (p.h || H), p.z + HALF];
+  const bodyBox = p => { const s = SZ(p), w = HALF * s; return [p.x - w, p.y, p.z - w, p.x + w, p.y + (p.h || H) * s, p.z + w]; };
 
   // 떠 있는 섬. 밖으로 나가면 떨어진다. 둥근 섬은 가는 띠를 이어 붙여 만든다
   function floorOf(name) {
@@ -230,20 +230,20 @@ const World = (() => {
       if (i.run && !i.slow && v > WALK * 1.1 && p.rest <= 0) { p.sl = SLIDE.time; p.sx = p.vx / v; p.sz = p.vz / v; }
     }
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
-    if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
+    if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
     const top = thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
-    if (press && p.ground) { p.vy = Math.max(JUMP, p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
+    if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1), p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
     const dx = (p.vx + p.kx + (bo && p.bd[0] * bo) + (belt ? belt[0] * BELT : 0)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo) + (belt ? belt[1] * BELT : 0)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
     const ax = slide(space, p, 0, dx), az = slide(space, p, 2, dz);
     if (p.ground && (Math.abs(ax - dx) > 1e-5 || Math.abs(az - dz) > 1e-5)) {
       // 낮은 턱은 걸어서 올라간다
-      const t = { ...from }; slide(space, t, 1, STEP); const bx = slide(space, t, 0, dx), bz = slide(space, t, 2, dz); slide(space, t, 1, -STEP);
+      const t = { ...from, big: p.big }, up = STEP * Math.max(1, SZ(p)); slide(space, t, 1, up); const bx = slide(space, t, 0, dx), bz = slide(space, t, 2, dz); slide(space, t, 1, -up);
       if (Math.hypot(bx, bz) > Math.hypot(ax, az) + 1e-4) { p.x = t.x; p.y = t.y; p.z = t.z; }
     }
     if (p.sl > 0 && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .3) { p.sl = 0; p.rest = SLIDE.rest; }   // 벽에 부딪히면 멈춘다
@@ -318,8 +318,8 @@ const World = (() => {
   function rayBody(o, d, p) {
     const c = [p.x - o[0], p.y + eye(p) - o[1], p.z - o[2]], m = c[0] * d[0] + c[1] * d[1] + c[2] * d[2];
     const q = c[0] * c[0] + c[1] * c[1] + c[2] * c[2] - m * m; let head = null;
-    if (m > 0 && q < .235 * .235) head = m - Math.sqrt(.235 * .235 - q);
-    const b = rayBox(o, d, [p.x - .25, p.y, p.z - .25, p.x + .25, p.y + eye(p) - .22, p.z + .25]);
+    const s = SZ(p), hr = .235 * s, bw = .25 * s; if (m > 0 && q < hr * hr) head = m - Math.sqrt(hr * hr - q);
+    const b = rayBox(o, d, [p.x - bw, p.y, p.z - bw, p.x + bw, p.y + eye(p) - .22 * s, p.z + bw]);
     if (head !== null && (!b || head <= b.t)) return { t: head, head: true };
     return b && { t: b.t, head: false };
   }

@@ -14,6 +14,7 @@ const RULES = {
 };
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
+const FAST = 1.9;   // 버섯 '빨라짐' 배율
 const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -145,16 +146,20 @@ function attach(wss, over) {
     const i = { id: r.uid++, w, x, y, z, ammo, to: World.floorAt(r.space, x, z, y) };
     r.items.set(i.id, i); all(r, { t: 'item', i: icard(i) });
   }
-  function dropRandom(r) { const w = pick(DROPS), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
+  function dropRandom(r) { const w = r.space.map === 'forest' && Math.random() < .45 ? 'shroom' : pick(DROPS), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
   function resettle(r) { for (const i of r.items.values()) { const to = World.floorAt(r.space, i.x, i.z, i.y); if (to !== i.to) { i.to = to; all(r, { t: 'item', i: icard(i) }); } } }
   // 저절로 줍는 것: 회복약(다쳤을 때), 같은 무기, 빈손일 때 아무거나
-  const wants = (i, p) => i.w === 'potion' ? p.hp < R.hp : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
+  const wants = (i, p) => i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < R.hp : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
   function take(r, i, p) {
-    if (i.w === 'potion') { p.hp = Math.min(R.hp, p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
+    if (i.w === 'shroom') buff(r, p, pick(BUFFS));
+    else if (i.w === 'potion') { p.hp = Math.min(R.hp, p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
     else if (p.w === i.w) p.ammo += i.ammo;
     else { const old = p.w, a = p.ammo; p.w = i.w; p.ammo = i.ammo; p.pair = null; p.slot = 1; p.suit = pick(DECK); if (old) drop(r, old, p.x, p.y + 1, p.z, a); }
     r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); inv(p);
   }
+  // 버섯: 잠시 거대화(2배) · 소형화(반) · 빨라짐 중 하나
+  const BUFFS = ['big', 'small', 'fast'], BUFF_MS = 12000;
+  function buff(r, p, k) { p.buff = k ? { k, until: Date.now() + BUFF_MS } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big; all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? BUFF_MS : 0 }); }
   const near = (i, p, d) => i.y <= i.to && Math.hypot(i.x - p.x, i.z - p.z) < d && Math.abs(i.y - p.y) < 1.2;
 
   // ---------- 건설물 ----------
@@ -389,8 +394,8 @@ function attach(wss, over) {
   }
   function past(o, at) {
     const h = o.hist; if (!h.length || at >= h[h.length - 1][0]) return o;
-    for (let i = h.length - 1; i > 0; i--) if (h[i - 1][0] <= at) { const a = h[i - 1], b = h[i], k = (at - a[0]) / (b[0] - a[0] || 1); return { x: a[1] + (b[1] - a[1]) * k, y: a[2] + (b[2] - a[2]) * k, z: a[3] + (b[3] - a[3]) * k, h: b[4] }; }
-    return { x: h[0][1], y: h[0][2], z: h[0][3], h: h[0][4] };
+    for (let i = h.length - 1; i > 0; i--) if (h[i - 1][0] <= at) { const a = h[i - 1], b = h[i], k = (at - a[0]) / (b[0] - a[0] || 1); return { x: a[1] + (b[1] - a[1]) * k, y: a[2] + (b[2] - a[2]) * k, z: a[3] + (b[3] - a[3]) * k, h: b[4], big: o.big }; }
+    return { x: h[0][1], y: h[0][2], z: h[0][3], h: h[0][4], big: o.big };
   }
 
   // ---------- 봇 (인원이 모자랄 때만) ----------
@@ -418,7 +423,7 @@ function attach(wss, over) {
     const diff = Math.atan2(Math.sin(face - p.yaw), Math.cos(face - p.yaw)); p.yaw += Math.max(-.25, Math.min(.25, diff));
     const g1 = W[held(p)], rel = go - p.yaw, ox = b.x, oz = b.z, oy = b.y, climbing = !!b.climb, hop = (a.still || 0) > 4;
     for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
-    for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: g1.move, grip: g1.climb }, TICK / 2000);
+    for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: (g1.move || 1) * (p.buff && p.buff.k === 'fast' ? FAST : 1), grip: g1.climb }, TICK / 2000);
     a.still = Math.hypot(b.x - ox, b.y - oy, b.z - oz) < .03 ? (a.still || 0) + 1 : 0; if (a.still > 14) { a.t = 0; a.still = 0; }
     p.x = b.x; p.y = b.y; p.z = b.z; p.f = (b.ground ? 2 : 0) | (b.climb ? 4 : 0);
     if (foe && a.foe !== foe.o) { a.foe = foe.o; a.f = now + 700; } if (!foe) a.foe = null;   // 발견하고 잠깐 뒤에 쏜다
@@ -449,7 +454,7 @@ function attach(wss, over) {
       else if (m.t === 'b') build(r, p, m);
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.pair = null; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
-      else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
+      else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== 'shroom' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
       else if (m.t === 'kick') { const h = humans(r)[0], q = r.players.get(m.id); if (h === p && q && q !== p && !q.bot) { send(q, { t: 'no', why: '방장이 방에서 내보냈어요' }); leave(q); } }
@@ -502,10 +507,12 @@ function attach(wss, over) {
   }
   function tick(r, now) {
     if (r.until && now >= r.until) advance(r, now);
+    if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
     for (const p of people(r)) if (p.bot) think(r, p, now);
     for (const i of r.items.values()) if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000);
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
+      for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
       flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
       if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
@@ -530,6 +537,6 @@ function attach(wss, over) {
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
   wss.on('close', () => { clearInterval(loop); clearInterval(ping); });
-  return { rooms, dropTest: drop, hurt };
+  return { rooms, dropTest: drop, hurt, dropRandom };
 }
 module.exports = { attach };

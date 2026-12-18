@@ -54,6 +54,7 @@ const WEAPONS = {
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
   barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
+  shroom: { n: 0, name: '버섯', item: true, gap: 1 },   // 숲에서만 떨어진다
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
 if (typeof module !== 'undefined') module.exports = WEAPONS;
