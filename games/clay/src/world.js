@@ -314,6 +314,10 @@ const World = (() => {
     let f = -30; for (const b of space.solid) if (x > b[0] - .1 && x < b[3] + .1 && z > b[2] - .1 && z < b[5] + .1 && b[4] <= y + .01 && b[4] > f) f = b[4];
     return f;
   }
+  // 몸이 들어가 있는 수풀 (롤처럼 수풀 안에 있으면 밖에서는 안 보인다). 없으면 0
+  function bushOf(space, p) { const y = p.y + .6; for (const b of space.view) if (b.soft && b.see && p.x > b[0] && p.x < b[3] && p.z > b[2] && p.z < b[5] && y > b[1] && y < b[4]) return b.id || -1; return 0; }
+  // a 가 b 를 볼 수 있나 (수풀만 따진다): b 가 수풀에 있으면 같은 수풀 안이거나 바로 붙어 있어야 보인다
+  const bushHides = (space, a, b) => { const q = bushOf(space, b); return !!q && bushOf(space, a) !== q && Math.hypot(a.x - b.x, a.z - b.z) > 1.2; };
   // 떨어진 사람이 돌아올 자리: (x,z) 에서 가까우면서, 발밑과 바로 옆에 패드·도로가 없고 몸이 끼지 않는 곳
   function safeSpot(space, x, z, L) {
     const ok = (px, pz) => {
@@ -336,6 +340,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

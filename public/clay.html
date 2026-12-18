@@ -466,6 +466,10 @@ const World = (() => {
     let f = -30; for (const b of space.solid) if (x > b[0] - .1 && x < b[3] + .1 && z > b[2] - .1 && z < b[5] + .1 && b[4] <= y + .01 && b[4] > f) f = b[4];
     return f;
   }
+  // 몸이 들어가 있는 수풀 (롤처럼 수풀 안에 있으면 밖에서는 안 보인다). 없으면 0
+  function bushOf(space, p) { const y = p.y + .6; for (const b of space.view) if (b.soft && b.see && p.x > b[0] && p.x < b[3] && p.z > b[2] && p.z < b[5] && y > b[1] && y < b[4]) return b.id || -1; return 0; }
+  // a 가 b 를 볼 수 있나 (수풀만 따진다): b 가 수풀에 있으면 같은 수풀 안이거나 바로 붙어 있어야 보인다
+  const bushHides = (space, a, b) => { const q = bushOf(space, b); return !!q && bushOf(space, a) !== q && Math.hypot(a.x - b.x, a.z - b.z) > 1.2; };
   // 떨어진 사람이 돌아올 자리: (x,z) 에서 가까우면서, 발밑과 바로 옆에 패드·도로가 없고 몸이 끼지 않는 곳
   function safeSpot(space, x, z, L) {
     const ok = (px, pz) => {
@@ -488,7 +492,7 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -810,7 +814,7 @@ function attach(wss, over) {
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), su = p.suit || 0, g = alt ? W[w].alt : w === 'card' ? { ...W.card, ...W.card.suits[su] } : W[w], key = w + (alt ? '+' : '');
     if ((p.nx[key] || 0) - now > 100) return; p.nx[key] = Math.max(p.nx[key] || 0, now) + g.gap * .97;   // 조금 몰려 와도 평균 속도만 지키면 된다
-    const c = g.charge ? Math.max(0, Math.min(1, +m.c || 0)) : 1;
+    const c = g.charge ? Math.max(0, Math.min(1, +m.c || 0)) : 1; p.shotAt = now;   // 공격하면 수풀 속에서도 잠깐 드러난다
     if (g.melee) {
       all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt;
       setTimeout(() => {
@@ -903,7 +907,7 @@ function attach(wss, over) {
       for (const o of alive(r)) if (o !== p) {
         const v = [o.x - p.x, o.y - p.y - (World.isLow(o) ? 1.05 : .5), o.z - p.z], d = Math.hypot(...v);
         const u = [v[0], v[1] + World.EYE - World.gunAt(p), v[2]], l = Math.hypot(...u);
-        if (d < bd && !World.ray(r.space, gun, u.map(q => q / l), l - .3, 'see').n && now > (a.blind || 0) && !r.fields.some(f => f.kind === 'smoke' && hazy(f, p, o))) { bd = d; foe = { o, v, d }; }
+        if (d < bd && !World.ray(r.space, gun, u.map(q => q / l), l - .3, 'see').n && !(World.bushHides(r.space, p, o) && !(now < (o.shotAt || 0) + 900)) && now > (a.blind || 0) && !r.fields.some(f => f.kind === 'smoke' && hazy(f, p, o))) { bd = d; foe = { o, v, d }; }
       }
       const it = [...r.items.values()].filter(i => i.y <= i.to && Math.max(Math.abs(i.x), Math.abs(i.z)) < r.zone && wants(i, p) && (!p.w || Math.hypot(i.x - p.x, i.z - p.z) < 8)).sort((i, j) => Math.hypot(i.x - p.x, i.z - p.z) - Math.hypot(j.x - p.x, j.z - p.z))[0];
       if (it) { tx = it.x; tz = it.z; run = true; } else if (foe && (g0.melee || g0.cone)) { tx = foe.o.x; tz = foe.o.z; run = true; }
@@ -1907,7 +1911,7 @@ const net = (() => {
   // 이름표: 머리나 몸이 실제로 보일 때만. 벽이나 연기 뒤에 있으면 서서히 사라진다
   function plate(o, dt) {
     const m = o.man, s = m.tag, c = camera.position;
-    if (!m.alive) { s.visible = false; o.see = 0; return; }
+    if (!m.alive || o.hid) { s.visible = false; o.see = 0; return; }
     if ((o.look = (o.look || 0) - 1) < 0) {
       o.look = 4; const from = [c.x, c.y, c.z];
       o.seen = [World.eye(m) + .1, .8].some(y => { const v = [m.x - c.x, m.y + y - c.y, m.z - c.z], l = Math.hypot(...v) || .01; return !World.ray(space, from, v.map(q => q / l), l, 'see').n && !zones.hides(from, [m.x, m.y + y, m.z]); });
@@ -2013,7 +2017,7 @@ const net = (() => {
   function connect(first) {
     const s = ws = local ? makeLocal() : new WebSocket(addr);
     s.onopen = () => s.send(JSON.stringify(first));
-    s.onmessage = e => { if (s !== ws) return; const m = JSON.parse(e.data); if (on[m.t]) on[m.t](m); };
+    s.onmessage = e => { if (s !== ws) return; const m = JSON.parse(e.data); if (m.t === 'shot' || m.t === 'punch' || m.t === 'flame' || m.t === 'toss' || m.t === 'beam') { const q = list.get(m.t === 'toss' ? m.by : m.id); if (q) q.reveal = performance.now() + 900; } if (on[m.t]) on[m.t](m); };
     s.onclose = () => {
       if (s !== ws || !want) return;
       const c = code; clear();
@@ -2050,7 +2054,7 @@ const net = (() => {
     draw(dt) {
       const all = [...list.values()], until = performance.now() + 2.5, cp = camera.position, e = camera.matrixWorld.elements; frameN++;
       if (off !== null) { const at = performance.now() - off - delay; for (const o of all) spot(o, at); stick(); }
-      for (const o of all) { place(o.man, dt); o.gone = o.man.alive ? 0 : (o.gone || 0) + dt; o.man.group.visible = o.gone < 2.5; plate(o, dt); }
+      for (const o of all) { place(o.man, dt); o.gone = o.man.alive ? 0 : (o.gone || 0) + dt; o.hid = o.man.alive && World.bushHides(space, game.body, o.man) && !(o.reveal > performance.now()); o.man.group.visible = o.gone < 2.5 && !o.hid; plate(o, dt); }   // 수풀 속 사람은 안 보인다 (공격하면 잠깐 드러난다)
       // 가까운 사람은 곱고 자주, 멀거나 화면 밖인 사람은 성기고 가끔 빚는다. 한 프레임에 쓰는 시간도 정해 둔다
       for (let i = 0; i < all.length; i++) {
         const o = all[turnIdx++ % all.length], m = o.man; if (!m.group.visible) continue;

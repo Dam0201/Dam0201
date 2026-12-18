@@ -315,7 +315,7 @@ function attach(wss, over) {
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), su = p.suit || 0, g = alt ? W[w].alt : w === 'card' ? { ...W.card, ...W.card.suits[su] } : W[w], key = w + (alt ? '+' : '');
     if ((p.nx[key] || 0) - now > 100) return; p.nx[key] = Math.max(p.nx[key] || 0, now) + g.gap * .97;   // 조금 몰려 와도 평균 속도만 지키면 된다
-    const c = g.charge ? Math.max(0, Math.min(1, +m.c || 0)) : 1;
+    const c = g.charge ? Math.max(0, Math.min(1, +m.c || 0)) : 1; p.shotAt = now;   // 공격하면 수풀 속에서도 잠깐 드러난다
     if (g.melee) {
       all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt;
       setTimeout(() => {
@@ -408,7 +408,7 @@ function attach(wss, over) {
       for (const o of alive(r)) if (o !== p) {
         const v = [o.x - p.x, o.y - p.y - (World.isLow(o) ? 1.05 : .5), o.z - p.z], d = Math.hypot(...v);
         const u = [v[0], v[1] + World.EYE - World.gunAt(p), v[2]], l = Math.hypot(...u);
-        if (d < bd && !World.ray(r.space, gun, u.map(q => q / l), l - .3, 'see').n && now > (a.blind || 0) && !r.fields.some(f => f.kind === 'smoke' && hazy(f, p, o))) { bd = d; foe = { o, v, d }; }
+        if (d < bd && !World.ray(r.space, gun, u.map(q => q / l), l - .3, 'see').n && !(World.bushHides(r.space, p, o) && !(now < (o.shotAt || 0) + 900)) && now > (a.blind || 0) && !r.fields.some(f => f.kind === 'smoke' && hazy(f, p, o))) { bd = d; foe = { o, v, d }; }
       }
       const it = [...r.items.values()].filter(i => i.y <= i.to && Math.max(Math.abs(i.x), Math.abs(i.z)) < r.zone && wants(i, p) && (!p.w || Math.hypot(i.x - p.x, i.z - p.z) < 8)).sort((i, j) => Math.hypot(i.x - p.x, i.z - p.z) - Math.hypot(j.x - p.x, j.z - p.z))[0];
       if (it) { tx = it.x; tz = it.z; run = true; } else if (foe && (g0.melee || g0.cone)) { tx = foe.o.x; tz = foe.o.z; run = true; }
