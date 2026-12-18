@@ -20,8 +20,17 @@ const World = (() => {
     { name: '쓰러진 통나무', size: [3, .9, 1], look: 'log' },
     { name: '그루터기', size: [1, 1.5, 3], stump: true, look: 'stump' },               // 높이가 다른 그루터기 셋 (계단)
     { name: '낮은나무', size: [3, 1.6, 1], soft: true, slow: true, look: 'hedge' },   // 지나갈 수 있지만 느려진다. 총알은 막는다
-    { name: '통통버섯', size: [1.5, .6, 1.5], pad: true, look: 'shroom' }
+    { name: '통통버섯', size: [1.5, .6, 1.5], pad: true, look: 'shroom' },
+    // 도시
+    { name: '도로', size: [3, .12, 3], belt: true, look: 'road' },                    // 14 화살표 쪽으로 천천히 실어 나른다
+    { name: '자동차', size: [1.6, 1.3, 1.6], car: true, look: 'car' },                 // 15 도로 위에만. 도로를 따라 달린다
+    { name: '빌딩', size: [3, 6, 3], look: 'tower' },                                  // 16
+    { name: '잔해', size: [2, .9, 2], look: 'rubble' },                                // 17
+    { name: '드럼통', size: [1, 1.2, 1], tough: .3, barrel: true, look: 'barrel' },    // 18 부서지면 터진다
+    { name: '파이프', size: [1.5, 1.4, 3], pipe: true, look: 'pipe' },                 // 19 앉아서 안으로 지나간다
+    { name: '가로등', size: [1, 4.6, 1], lamp: true, look: 'lamp' }                     // 20 가는 기둥, 타고 오를 수 있다
   ];
+  const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
   const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
   // 각자의 자리 (가장자리를 따라 8곳)
@@ -30,7 +39,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
+  const MAPS = { city: { name: '도시', pieces: [14, 15, 16, 17, 6, 18, 19, 20], seats: SEATS }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
   const mapOf = s => MAPS[s.map] || MAPS.white, kinds = s => mapOf(s).pieces, seatsOf = s => mapOf(s).seats, edge = s => mapOf(s).round || ROOM;
   // 안전 구역 밖인가 (둥근 섬은 둥글게 좁아진다)
   const outside = (s, x, z, zone) => mapOf(s).round ? Math.hypot(x, z) > zone : Math.max(Math.abs(x), Math.abs(z)) > zone;
@@ -41,6 +50,10 @@ const World = (() => {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
     if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
+    if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
+    if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
+    if (P.pipe) { const v = o.r & 1, L = 1.5, T = .14, W = .75, H = 1.4, q = (a, b, y0, y1, c, d) => v ? [o.x + c, o.y + y0, o.z + a, o.x + d, o.y + y1, o.z + b] : [o.x + a, o.y + y0, o.z + c, o.x + b, o.y + y1, o.z + d];
+      return [q(-W, W, H - T, H, -L, L), q(-W, -W + T, 0, H, -L, L), q(W - T, W, 0, H, -L, L)]; }   // 속은 앉은 키만큼 비었다
     if (P.stump) { const [fx, fz] = FACE[o.r]; return [0, 1, 2].map(i => { const x = o.x + fx * (i - 1), z = o.z + fz * (i - 1); return [x - .5, o.y, z - .5, x + .5, o.y + .5 * (i + 1), z + .5]; }); }
     if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: !!P.slow }) : b]; }
     return [0, 1, 2, 3].map(i => {             // r 방향으로 갈수록 높아진다
@@ -52,7 +65,7 @@ const World = (() => {
   // 모서리가 격자에 맞도록
   function snap(o) {
     const [w, , d] = dims(o.k, o.r), s = (v, n) => Math.round((v - n / 2) / GRID) * GRID + n / 2;
-    return { k: o.k, r: o.r, x: s(o.x, w), y: Math.max(0, Math.round(o.y / GRID) * GRID), z: s(o.z, d) };
+    return { k: o.k, r: o.r, x: s(o.x, w), y: PIECES[o.k] && PIECES[o.k].car ? Math.max(0, Math.round(o.y * 100) / 100) : Math.max(0, Math.round(o.y / GRID) * GRID), z: s(o.z, d) };   // 자동차는 도로 높이에 그대로
   }
   const over = (a, b, e = .001) => a[0] < b[3] - e && a[3] > b[0] + e && a[1] < b[4] - e && a[4] > b[1] + e && a[2] < b[5] - e && a[5] > b[2] + e;
   const bodyBox = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + (p.h || H), p.z + HALF];
@@ -68,7 +81,7 @@ const World = (() => {
   function makeSpace(map = 'forest') {
     const objs = new Map(); let floor = floorOf(map), solid, shot, view, slow;
     const put = b => { if (!b.soft) solid.push(b); if (!b.soft || !b.see) shot.push(b); view.push(b); if (b.slow) slow.push(b); };
-    const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; } };
+    const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; b.belt = PIECES[o.k].belt && FACE[o.r]; } };
     const rebuild = () => { solid = [...floor]; shot = [...floor]; view = [...floor]; slow = []; for (const o of objs.values()) o.boxes.forEach(put); };
     rebuild();
     return {
@@ -88,11 +101,24 @@ const World = (() => {
     const boxes = boxesOf(o);
     if (!boxes.every(b => inRoom(space, b))) return '여기엔 못 지어요';
     if (!kinds(space).includes(o.k)) return '이 맵에선 못 지어요';
+    if (PIECES[o.k].car && !roadAt(space, o.x, o.z, o.y)) return '자동차는 도로 위에만';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
     return '';
   }
 
+  // (x,z) 바로 밑, 높이 y 에 깔린 도로
+  function roadAt(space, x, z, y) { for (const b of space.solid) if (b.belt && Math.abs(b[4] - y) < .03 && x > b[0] - .01 && x < b[3] + .01 && z > b[2] - .01 && z < b[5] + .01) return b; return null; }
+  // 자동차 한 대를 dt 만큼 달린다. 도로가 끝나면 false
+  function drive(space, c, dt) {
+    const b = roadAt(space, c.x, c.z, c.y); if (!b) return false;
+    c.dx = b.belt[0]; c.dz = b.belt[1]; c.x += c.dx * CAR.speed * dt; c.z += c.dz * CAR.speed * dt;
+    // 옆으로 꺾이면 도로 가운데로 붙는다
+    if (c.dx) c.z += ((b[2] + b[5]) / 2 - c.z) * Math.min(1, dt * 6); else c.x += ((b[0] + b[3]) / 2 - c.x) * Math.min(1, dt * 6);
+    return !!roadAt(space, c.x, c.z, c.y);
+  }
+  // 자동차가 차지하는 칸 (달리는 쪽으로 길다)
+  const carBox = c => { const a = c.dx ? CAR.len / 2 : .8, b = c.dz ? CAR.len / 2 : .8; return [c.x - a, c.y, c.z - b, c.x + a, c.y + 1.3, c.z + b]; };
   // 한 축으로 움직일 수 있는 만큼만 움직인다
   function slide(space, p, a, d) {
     if (!d) return 0;
@@ -120,6 +146,7 @@ const World = (() => {
     for (let h = .1; h <= up + 1e-6; h += .1) if (!space.hits(bodyBox({ x, y: p.y + h, z }))) return h;
     return 0;
   }
+  const beltUnder = (space, p) => { const me = bodyBox(p); for (const b of space.solid) if (b.belt && Math.abs(me[1] - b[4]) < .03 && me[0] < b[3] && me[3] > b[0] && me[2] < b[5] && me[5] > b[2]) return b.belt; return null; };
   const hop = h => Math.sqrt(2 * GRAV * (h + .12));
   const makeBody = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true, h: H, sl: 0, rest: 0, sx: 0, sz: 0, duckHeld: false, wantSlide: false, climb: null, noClimb: 0, jumpHeld: false, climbing: 0 });
   // i: { f 앞, s 오른쪽 (-1~1), yaw, jump, run, slow, duck 앉기, mul 빠르기 배율, grip 벽 타는 빠르기 배율 }
@@ -163,7 +190,8 @@ const World = (() => {
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
     if (press && p.ground) { p.vy = JUMP; p.ground = false; }
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
-    const dx = (p.vx + p.kx + (bo && p.bd[0] * bo)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
+    const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
+    const dx = (p.vx + p.kx + (bo && p.bd[0] * bo) + (belt ? belt[0] * BELT : 0)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo) + (belt ? belt[1] * BELT : 0)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
     const ax = slide(space, p, 0, dx), az = slide(space, p, 2, dz);
     if (p.ground && (Math.abs(ax - dx) > 1e-5 || Math.abs(az - dz) > 1e-5)) {
       // 낮은 턱은 걸어서 올라간다
@@ -259,6 +287,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

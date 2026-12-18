@@ -165,12 +165,38 @@ function attach(wss, over) {
     o.id = r.uid++; o.by = p.id; o.hp = R.blockHp * (World.PIECES[o.k].tough || 1); p.built++;
     r.space.add(o); all(r, { t: 'b', b: bcard(o) });
   }
-  function smash(r, id, dmg) {
+  // quiet = 건설 시간에 망치로 치운 것 (드럼통도 안 터진다)
+  function smash(r, id, dmg, quiet) {
     const o = r.space.objs.get(id); if (!o) return;
     o.hp -= dmg;
     if (o.hp > 0) return all(r, { t: 'bh', id, hp: Math.ceil(o.hp) });
     r.space.remove(id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1);
     all(r, { t: 'bx', id }); resettle(r);
+    if (World.PIECES[o.k].barrel && !quiet) blowBarrel(r, o, b);
+  }
+  // 드럼통이 터진다. 세운 사람이 터뜨린 셈이고, 가까운 드럼통도 이어서 터진다
+  function blowBarrel(r, o, by) {
+    const at = [o.x, o.y + .6, o.z]; all(r, { t: 'end', id: 0, w: 'barrel', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 });
+    explode(r, by && by.room === r ? by : null, 'barrel', W.barrel, at, 1);
+    for (const q of [...r.space.objs.values()]) if (World.PIECES[q.k].barrel && Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z) < 3) smash(r, q.id, 1e9);
+  }
+  // 자동차: 도로를 따라 달리다 끝나면 사라지고, 잠시 뒤 세운 자리에서 다시 나온다. 닿으면 날아가고 다친다
+  function drive(r, now) {
+    const dt = TICK / 1000, out = [];
+    for (const o of r.space.objs.values()) {
+      if (!World.PIECES[o.k].car) continue;
+      const c = o.c || (o.c = { x: o.x, y: o.y, z: o.z, dx: 0, dz: 1, on: true, back: 0, hit: new Map() }), box = o.boxes[0];
+      if (!c.on) { if (now > c.back) Object.assign(c, { x: o.x, y: o.y, z: o.z, on: true }); }
+      else if (!World.drive(r.space, c, dt)) { c.on = false; c.back = now + World.CAR.wait; }
+      const b = c.on ? World.carBox(c) : [o.x, -99, o.z, o.x, -98, o.z]; for (let i = 0; i < 6; i++) box[i] = b[i];   // 총알·광선도 지금 자리에서 맞는다
+      if (c.on) for (const p of [...alive(r), ...r.pets]) {
+        const m = World.bodyBox(p); if (!(m[0] < b[3] && m[3] > b[0] && m[1] < b[4] && m[4] > b[1] && m[2] < b[5] && m[5] > b[2]) || now < (c.hit.get(p.id) || 0)) continue;
+        c.hit.set(p.id, now + 900); const side = (p.x - c.x) * c.dz - (p.z - c.z) * c.dx;
+        knock(r, p, Math.atan2(c.dx, c.dz) + (side > 0 ? -.5 : .5), World.CAR.push, World.CAR.up); hurt(r, p, World.CAR.dmg, r.players.get(o.by) || null, 'car');
+      }
+      out.push([o.id, n(c.x), n(c.z), c.dx, c.dz, c.on ? 1 : 0]);
+    }
+    return out;
   }
 
   // ---------- 잡기 · 공격 ----------
@@ -401,7 +427,7 @@ function attach(wss, over) {
       } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c }); else if (!p.alive) return;
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
-      else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9); } }
+      else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
       else if (m.t === 'start') { const h = humans(r)[0]; if (h === p) start(r); }
@@ -472,10 +498,10 @@ function attach(wss, over) {
     }
     for (const p of people(r)) if (p.y < -9 && !p.heldBy) fell(r, p, now);
     for (const p of people(r)) if (p.holding) { const f = World.front(r.space, p); p.holding.x = f.x; p.holding.y = f.y; p.holding.z = f.z; }
-    const list = people(r);
+    const list = people(r), cars = r.phase === 'lobby' ? [] : drive(r, now);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
     for (const p of list) { if (p.bot || p.heldBy || !p.at) p.at = now; p.hist.push([p.at, p.x, p.y, p.z, p.h]); if (p.hist.length > 12) p.hist.shift(); }
-    all(r, { t: 's', n: now, z: n(r.zone), p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
+    all(r, { t: 's', n: now, z: n(r.zone), c: cars.length ? cars : undefined, p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
   }
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);

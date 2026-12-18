@@ -67,7 +67,7 @@ button.pill:hover{background:#fff}
 <div id="feed"></div>
 <div id="stat" hidden></div>
 <div id="big" hidden><div id="bigT"></div><div id="bigS"></div></div>
-<div id="lobby" hidden><div id="who"></div><div id="mapTip"></div><div id="maps"><button data-m="forest">숲</button><button data-m="white">하얀 섬</button></div><button id="go">게임 시작 (Enter)</button><div id="tip"></div></div>
+<div id="lobby" hidden><div id="who"></div><div id="mapTip"></div><div id="maps"><button data-m="forest">숲</button><button data-m="city">도시</button><button data-m="white">하얀 섬</button></div><button id="go">게임 시작 (Enter)</button><div id="tip"></div></div>
 <div id="life"><div id="hp"></div><div id="bar"><div id="fill"></div></div></div><div id="ammo" hidden><div id="ammoW"></div><div id="ammoL"><span id="ammoN"></span><span id="ammoK"></span></div><div id="ammoB"><div id="ammoF"></div></div></div>
 <div id="foot"><button id="take" hidden></button><div id="note"></div><div id="slots"></div></div>
 <div id="help"></div>
@@ -144,6 +144,9 @@ const WEAPONS = {
   card: { n: 5, name: '트럼프 카드', dmg: 20, gap: 420, ammo: 13, hand: true, spread: .006, tip: '던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방',
     suits: [{ mark: '♠ 강타', dmg: 55, n: 5 }, { mark: '♥ 회복', dmg: 25, mend: 35, n: 5 }, { mark: '♦ 폭발', dmg: 55, boom: { radius: 3.2, smash: 2, push: 8 }, n: 5 }, { mark: '♣ 얼음', dmg: 15, freeze: 1400, n: 5 }, { mark: '★ 조커', dmg: 150, n: 1 }] },
   paint: { n: 4, name: '페인트탄', dmg: 9, gap: 240, ammo: 18, spread: .014, auto: true, paint: 5000, tip: '맞은 사람의 화면에 페인트가 튀어요. 여러 번 맞힐수록 안 보여요' },
+  // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
+  barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
+  car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
 if (typeof module !== 'undefined') module.exports = WEAPONS;
@@ -169,8 +172,17 @@ const World = (() => {
     { name: '쓰러진 통나무', size: [3, .9, 1], look: 'log' },
     { name: '그루터기', size: [1, 1.5, 3], stump: true, look: 'stump' },               // 높이가 다른 그루터기 셋 (계단)
     { name: '낮은나무', size: [3, 1.6, 1], soft: true, slow: true, look: 'hedge' },   // 지나갈 수 있지만 느려진다. 총알은 막는다
-    { name: '통통버섯', size: [1.5, .6, 1.5], pad: true, look: 'shroom' }
+    { name: '통통버섯', size: [1.5, .6, 1.5], pad: true, look: 'shroom' },
+    // 도시
+    { name: '도로', size: [3, .12, 3], belt: true, look: 'road' },                    // 14 화살표 쪽으로 천천히 실어 나른다
+    { name: '자동차', size: [1.6, 1.3, 1.6], car: true, look: 'car' },                 // 15 도로 위에만. 도로를 따라 달린다
+    { name: '빌딩', size: [3, 6, 3], look: 'tower' },                                  // 16
+    { name: '잔해', size: [2, .9, 2], look: 'rubble' },                                // 17
+    { name: '드럼통', size: [1, 1.2, 1], tough: .3, barrel: true, look: 'barrel' },    // 18 부서지면 터진다
+    { name: '파이프', size: [1.5, 1.4, 3], pipe: true, look: 'pipe' },                 // 19 앉아서 안으로 지나간다
+    { name: '가로등', size: [1, 4.6, 1], lamp: true, look: 'lamp' }                     // 20 가는 기둥, 타고 오를 수 있다
   ];
+  const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
   const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
   // 각자의 자리 (가장자리를 따라 8곳)
@@ -179,7 +191,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
+  const MAPS = { city: { name: '도시', pieces: [14, 15, 16, 17, 6, 18, 19, 20], seats: SEATS }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '하얀 섬', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
   const mapOf = s => MAPS[s.map] || MAPS.white, kinds = s => mapOf(s).pieces, seatsOf = s => mapOf(s).seats, edge = s => mapOf(s).round || ROOM;
   // 안전 구역 밖인가 (둥근 섬은 둥글게 좁아진다)
   const outside = (s, x, z, zone) => mapOf(s).round ? Math.hypot(x, z) > zone : Math.max(Math.abs(x), Math.abs(z)) > zone;
@@ -190,6 +202,10 @@ const World = (() => {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
     if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
+    if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
+    if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
+    if (P.pipe) { const v = o.r & 1, L = 1.5, T = .14, W = .75, H = 1.4, q = (a, b, y0, y1, c, d) => v ? [o.x + c, o.y + y0, o.z + a, o.x + d, o.y + y1, o.z + b] : [o.x + a, o.y + y0, o.z + c, o.x + b, o.y + y1, o.z + d];
+      return [q(-W, W, H - T, H, -L, L), q(-W, -W + T, 0, H, -L, L), q(W - T, W, 0, H, -L, L)]; }   // 속은 앉은 키만큼 비었다
     if (P.stump) { const [fx, fz] = FACE[o.r]; return [0, 1, 2].map(i => { const x = o.x + fx * (i - 1), z = o.z + fz * (i - 1); return [x - .5, o.y, z - .5, x + .5, o.y + .5 * (i + 1), z + .5]; }); }
     if (!P.stair) { const b = [o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2]; return [P.soft ? f(b, { soft: true, see: !!P.see, slow: !!P.slow }) : b]; }
     return [0, 1, 2, 3].map(i => {             // r 방향으로 갈수록 높아진다
@@ -201,7 +217,7 @@ const World = (() => {
   // 모서리가 격자에 맞도록
   function snap(o) {
     const [w, , d] = dims(o.k, o.r), s = (v, n) => Math.round((v - n / 2) / GRID) * GRID + n / 2;
-    return { k: o.k, r: o.r, x: s(o.x, w), y: Math.max(0, Math.round(o.y / GRID) * GRID), z: s(o.z, d) };
+    return { k: o.k, r: o.r, x: s(o.x, w), y: PIECES[o.k] && PIECES[o.k].car ? Math.max(0, Math.round(o.y * 100) / 100) : Math.max(0, Math.round(o.y / GRID) * GRID), z: s(o.z, d) };   // 자동차는 도로 높이에 그대로
   }
   const over = (a, b, e = .001) => a[0] < b[3] - e && a[3] > b[0] + e && a[1] < b[4] - e && a[4] > b[1] + e && a[2] < b[5] - e && a[5] > b[2] + e;
   const bodyBox = p => [p.x - HALF, p.y, p.z - HALF, p.x + HALF, p.y + (p.h || H), p.z + HALF];
@@ -217,7 +233,7 @@ const World = (() => {
   function makeSpace(map = 'forest') {
     const objs = new Map(); let floor = floorOf(map), solid, shot, view, slow;
     const put = b => { if (!b.soft) solid.push(b); if (!b.soft || !b.see) shot.push(b); view.push(b); if (b.slow) slow.push(b); };
-    const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; } };
+    const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; b.belt = PIECES[o.k].belt && FACE[o.r]; } };
     const rebuild = () => { solid = [...floor]; shot = [...floor]; view = [...floor]; slow = []; for (const o of objs.values()) o.boxes.forEach(put); };
     rebuild();
     return {
@@ -237,11 +253,24 @@ const World = (() => {
     const boxes = boxesOf(o);
     if (!boxes.every(b => inRoom(space, b))) return '여기엔 못 지어요';
     if (!kinds(space).includes(o.k)) return '이 맵에선 못 지어요';
+    if (PIECES[o.k].car && !roadAt(space, o.x, o.z, o.y)) return '자동차는 도로 위에만';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
     return '';
   }
 
+  // (x,z) 바로 밑, 높이 y 에 깔린 도로
+  function roadAt(space, x, z, y) { for (const b of space.solid) if (b.belt && Math.abs(b[4] - y) < .03 && x > b[0] - .01 && x < b[3] + .01 && z > b[2] - .01 && z < b[5] + .01) return b; return null; }
+  // 자동차 한 대를 dt 만큼 달린다. 도로가 끝나면 false
+  function drive(space, c, dt) {
+    const b = roadAt(space, c.x, c.z, c.y); if (!b) return false;
+    c.dx = b.belt[0]; c.dz = b.belt[1]; c.x += c.dx * CAR.speed * dt; c.z += c.dz * CAR.speed * dt;
+    // 옆으로 꺾이면 도로 가운데로 붙는다
+    if (c.dx) c.z += ((b[2] + b[5]) / 2 - c.z) * Math.min(1, dt * 6); else c.x += ((b[0] + b[3]) / 2 - c.x) * Math.min(1, dt * 6);
+    return !!roadAt(space, c.x, c.z, c.y);
+  }
+  // 자동차가 차지하는 칸 (달리는 쪽으로 길다)
+  const carBox = c => { const a = c.dx ? CAR.len / 2 : .8, b = c.dz ? CAR.len / 2 : .8; return [c.x - a, c.y, c.z - b, c.x + a, c.y + 1.3, c.z + b]; };
   // 한 축으로 움직일 수 있는 만큼만 움직인다
   function slide(space, p, a, d) {
     if (!d) return 0;
@@ -269,6 +298,7 @@ const World = (() => {
     for (let h = .1; h <= up + 1e-6; h += .1) if (!space.hits(bodyBox({ x, y: p.y + h, z }))) return h;
     return 0;
   }
+  const beltUnder = (space, p) => { const me = bodyBox(p); for (const b of space.solid) if (b.belt && Math.abs(me[1] - b[4]) < .03 && me[0] < b[3] && me[3] > b[0] && me[2] < b[5] && me[5] > b[2]) return b.belt; return null; };
   const hop = h => Math.sqrt(2 * GRAV * (h + .12));
   const makeBody = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true, h: H, sl: 0, rest: 0, sx: 0, sz: 0, duckHeld: false, wantSlide: false, climb: null, noClimb: 0, jumpHeld: false, climbing: 0 });
   // i: { f 앞, s 오른쪽 (-1~1), yaw, jump, run, slow, duck 앉기, mul 빠르기 배율, grip 벽 타는 빠르기 배율 }
@@ -312,7 +342,8 @@ const World = (() => {
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
     if (press && p.ground) { p.vy = JUMP; p.ground = false; }
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
-    const dx = (p.vx + p.kx + (bo && p.bd[0] * bo)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
+    const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
+    const dx = (p.vx + p.kx + (bo && p.bd[0] * bo) + (belt ? belt[0] * BELT : 0)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo) + (belt ? belt[1] * BELT : 0)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
     const ax = slide(space, p, 0, dx), az = slide(space, p, 2, dz);
     if (p.ground && (Math.abs(ax - dx) > 1e-5 || Math.abs(az - dz) > 1e-5)) {
       // 낮은 턱은 걸어서 올라간다
@@ -408,7 +439,7 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -580,12 +611,38 @@ function attach(wss, over) {
     o.id = r.uid++; o.by = p.id; o.hp = R.blockHp * (World.PIECES[o.k].tough || 1); p.built++;
     r.space.add(o); all(r, { t: 'b', b: bcard(o) });
   }
-  function smash(r, id, dmg) {
+  // quiet = 건설 시간에 망치로 치운 것 (드럼통도 안 터진다)
+  function smash(r, id, dmg, quiet) {
     const o = r.space.objs.get(id); if (!o) return;
     o.hp -= dmg;
     if (o.hp > 0) return all(r, { t: 'bh', id, hp: Math.ceil(o.hp) });
     r.space.remove(id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1);
     all(r, { t: 'bx', id }); resettle(r);
+    if (World.PIECES[o.k].barrel && !quiet) blowBarrel(r, o, b);
+  }
+  // 드럼통이 터진다. 세운 사람이 터뜨린 셈이고, 가까운 드럼통도 이어서 터진다
+  function blowBarrel(r, o, by) {
+    const at = [o.x, o.y + .6, o.z]; all(r, { t: 'end', id: 0, w: 'barrel', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 });
+    explode(r, by && by.room === r ? by : null, 'barrel', W.barrel, at, 1);
+    for (const q of [...r.space.objs.values()]) if (World.PIECES[q.k].barrel && Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z) < 3) smash(r, q.id, 1e9);
+  }
+  // 자동차: 도로를 따라 달리다 끝나면 사라지고, 잠시 뒤 세운 자리에서 다시 나온다. 닿으면 날아가고 다친다
+  function drive(r, now) {
+    const dt = TICK / 1000, out = [];
+    for (const o of r.space.objs.values()) {
+      if (!World.PIECES[o.k].car) continue;
+      const c = o.c || (o.c = { x: o.x, y: o.y, z: o.z, dx: 0, dz: 1, on: true, back: 0, hit: new Map() }), box = o.boxes[0];
+      if (!c.on) { if (now > c.back) Object.assign(c, { x: o.x, y: o.y, z: o.z, on: true }); }
+      else if (!World.drive(r.space, c, dt)) { c.on = false; c.back = now + World.CAR.wait; }
+      const b = c.on ? World.carBox(c) : [o.x, -99, o.z, o.x, -98, o.z]; for (let i = 0; i < 6; i++) box[i] = b[i];   // 총알·광선도 지금 자리에서 맞는다
+      if (c.on) for (const p of [...alive(r), ...r.pets]) {
+        const m = World.bodyBox(p); if (!(m[0] < b[3] && m[3] > b[0] && m[1] < b[4] && m[4] > b[1] && m[2] < b[5] && m[5] > b[2]) || now < (c.hit.get(p.id) || 0)) continue;
+        c.hit.set(p.id, now + 900); const side = (p.x - c.x) * c.dz - (p.z - c.z) * c.dx;
+        knock(r, p, Math.atan2(c.dx, c.dz) + (side > 0 ? -.5 : .5), World.CAR.push, World.CAR.up); hurt(r, p, World.CAR.dmg, r.players.get(o.by) || null, 'car');
+      }
+      out.push([o.id, n(c.x), n(c.z), c.dx, c.dz, c.on ? 1 : 0]);
+    }
+    return out;
   }
 
   // ---------- 잡기 · 공격 ----------
@@ -816,7 +873,7 @@ function attach(wss, over) {
       } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c }); else if (!p.alive) return;
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
-      else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9); } }
+      else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
       else if (m.t === 'start') { const h = humans(r)[0]; if (h === p) start(r); }
@@ -887,10 +944,10 @@ function attach(wss, over) {
     }
     for (const p of people(r)) if (p.y < -9 && !p.heldBy) fell(r, p, now);
     for (const p of people(r)) if (p.holding) { const f = World.front(r.space, p); p.holding.x = f.x; p.holding.y = f.y; p.holding.z = f.z; }
-    const list = people(r);
+    const list = people(r), cars = r.phase === 'lobby' ? [] : drive(r, now);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
     for (const p of list) { if (p.bot || p.heldBy || !p.at) p.at = now; p.hist.push([p.at, p.x, p.y, p.z, p.h]); if (p.hist.length > 12) p.hist.shift(); }
-    all(r, { t: 's', n: now, z: n(r.zone), p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
+    all(r, { t: 's', n: now, z: n(r.zone), c: cars.length ? cars : undefined, p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
   }
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
@@ -1134,6 +1191,30 @@ const aims = w => { const g = WEAPONS[w]; return !!g && (g.pose ? g.pose === 'ai
 // +z 를 가리키는 꺾쇠 세 개
 const arrowGeo = (() => { const v = []; for (const z of [-.5, -.06, .38]) for (const s of [-1, 1]) { const a = [0, z + .26], b = [s * .5, z - .12], c = [s * .5, z - .32], d = [0, z + .06]; for (const q of [a, b, c, a, c, d]) v.push(q[0], 0, q[1]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); return g; })();
 // ---------- 숲의 건설물: 각진 바위, 수풀, 나무, 통나무, 그루터기, 버섯 ----------
+// 도시 조각의 모양 (모두 자기 바닥 가운데가 원점, r = 0 일 때 +z 쪽을 본다)
+function city() {
+  const box = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); return g; };
+  const cyl = (a, b, h, n, x = 0, y = 0, z = 0, rx = 0) => { const g = new THREE.CylinderGeometry(a, b, h, n).toNonIndexed(); if (rx) g.rotateX(rx); g.translate(x, y, z); return g; };
+  const many = list => { const pos = []; for (const g of list) pos.push(...g.attributes.position.array); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+  const rnd = (i, k) => { const h = Math.sin(i * 51.3 + k * 17.9) * 43758.5; return h - Math.floor(h); };
+  // 도로: 바닥판과 흰 선·화살표
+  const arrow = z => [[-.5, z - .1, 0, z + .35], [.5, z - .1, 0, z + .35]].map(([x0, z0, x1, z1]) => { const l = Math.hypot(x1 - x0, z1 - z0), g = box(.13, .012, l); g.rotateY(Math.atan2(x1 - x0, z1 - z0)); g.translate((x0 + x1) / 2, .126, (z0 + z1) / 2); return g; });
+  const lane = many([box(.09, .012, 3, -1.36, .126, 0), box(.09, .012, 3, 1.36, .126, 0), ...arrow(-.9), ...arrow(.45)]);
+  // 빌딩: 창문은 벽에서 살짝 튀어나온 판
+  const win = []; for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let c = 0; c < 3; c++) for (let r = 0; r < 5; r++) { const u = (c - 1) * .9, y = .9 + r * 1.05; win.push(nz ? box(.55, .6, .04, u, y, nz * 1.51) : box(.04, .6, .55, nx * 1.51, y, u)); }
+  const rubble = many(Array.from({ length: 7 }, (_, i) => { const g = new THREE.DodecahedronGeometry(.32 + rnd(i, 1) * .3, 0).toNonIndexed(); g.scale(1, .55 + rnd(i, 2) * .4, 1); g.rotateY(rnd(i, 3) * 6); g.translate((rnd(i, 4) - .5) * 1.3, .18 + rnd(i, 5) * .35, (rnd(i, 6) - .5) * 1.3); return g; }));
+  const rebar = many([0, 1, 2, 3].map(i => { const g = cyl(.025, .025, .9, 4); g.rotateZ((rnd(i, 7) - .5) * 1.6); g.rotateX((rnd(i, 8) - .5) * 1.2); g.translate((rnd(i, 9) - .5) * 1.1, .6, (rnd(i, 10) - .5) * 1.1); return g; }));
+  const torus = (y, r, t) => { const g = new THREE.TorusGeometry(r, t, 5, 16).toNonIndexed(); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return g; };
+  const rim = z => { const g = new THREE.TorusGeometry(.72, .07, 5, 18).toNonIndexed(); g.translate(0, .7, z); return g; };
+  return {
+    slab: many([box(3, .12, 3, 0, .06, 0)]), lane,
+    tower: many([box(3, 6, 3, 0, 3, 0)]), windows: many(win), roof: many([box(3.16, .22, 3.16, 0, 5.95, 0), box(.7, .5, .7, .6, 6.25, -.5)]),
+    rubble, rebar,
+    drum: many([cyl(.45, .45, 1.2, 12, 0, .6, 0)]), hoops: many([torus(.3, .46, .04), torus(.9, .46, .04), cyl(.4, .4, .02, 12, 0, 1.205, 0)]),
+    pipe: many([cyl(.72, .72, 3, 16, 0, .7, 0, Math.PI / 2)]), rims: many([rim(1.5), rim(-1.5)]),
+    pole: many([cyl(.08, .12, 4.6, 7, 0, 2.3, 0), box(.1, .1, .95, 0, 4.5, .45), box(.34, .16, .5, 0, 4.42, .9)]), glow: many([box(.26, .03, .4, 0, 4.33, .9)])
+  };
+}
 const wild = (() => {
   const bake = g => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); return g; };   // 면마다 각지게
   const lump = (r, d, seed, amt = .22) => { const g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = Math.sin(x * 12.99 + y * 78.23 + z * 37.72 + seed) * 43758.5; const k = 1 + (h - Math.floor(h) - .5) * amt; p.setXYZ(i, x * k, y * k, z * k); } return g; };
@@ -1161,25 +1242,53 @@ const wild = (() => {
     hedge: join([[-1.05, .62, 0, .52], [-.35, .7, .05, .58], [.35, .66, -.05, .56], [1.05, .6, 0, .52], [-.7, 1.08, 0, .42], [.05, 1.15, .02, .45], [.75, 1.05, 0, .42]].map(([x, y, z, r], i) => [lump(r, 1, 20 + i, .3), x, y, z, 1, 1, .85]).concat([[cyl(.07, .1, .5, 5), -.6, .25, 0], [cyl(.07, .1, .5, 5), .6, .25, 0]])),
     stem: join([[cyl(.2, .27, .42, 9), 0, .21, 0]]),
     cap: join([[new THREE.SphereGeometry(.76, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, .3, 0, 1, .55, 1]]),
+    ...city(),
     dots: join([[.3, .62, .2], [-.35, .58, .25], [0, .68, -.3], [.45, .45, -.35], [-.5, .42, -.3], [.05, .5, .6], [-.1, .71, .05]].map(([x, y, z]) => [new THREE.IcosahedronGeometry(.085, 0), x, y, z, 1, .5, 1]))
   };
   // 모양마다 그릴 부분: [모양, 색]
-  const LOOK = { rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]] };
+  const LOOK = { road: [['slab', 0x4b4e56], ['lane', 0xf2f2ee]], tower: [['tower', 0xd9cdb8], ['windows', 0x4f6f8f], ['roof', 0x8b8f96]], rubble: [['rubble', 0xa9a8a2], ['rebar', 0x8a4b2a]], barrel: [['drum', 0xd2402f], ['hoops', 0x7a231b]], pipe: [['pipe', 0x99a1aa], ['rims', 0x6d747d]], lamp: [['pole', 0x3d424b], ['glow', 0xfff2b0]], rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]] };
   const N = 600, mesh = {};
-  for (const k in G) { bake(G[k]); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : { color: 0xffffff }), N); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }
+  for (const k in G) { bake(G[k]); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], k === 'lane' || k === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : k === 'pipe' ? { color: 0xffffff, side: THREE.DoubleSide } : { color: 0xffffff }), N); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }
   for (const l in LOOK) for (const p of LOOK[l]) p[1] = new THREE.Color(p[1]);
   const n = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   return {
     begin() { for (const k in mesh) n[k] = 0; },
     // o 하나를 그린다. q = 튀어나오는 크기, j = 떨림, light = 밝기(닳을수록 어둡다)
     put(o, q, j, light) {
-      const look = LOOK[World.PIECES[o.k].look], h = (o.id * 7919 % 97) / 97;
+      const look = LOOK[World.PIECES[o.k].look], h = (o.id * 7919 % 97) / 97; if (!look) return;
       q4.setFromAxisAngle(up, o.r * Math.PI / 2 + (o.k === 7 ? h * 6.28 : 0)); m4.compose(v3.set(o.x + j, o.y, o.z + j), q4, s3.set(q, q, q));
       for (const [g, c] of look) { const m = mesh[g]; if (n[g] >= N) continue; m.setMatrixAt(n[g], m4); m.setColorAt(n[g], col.copy(c).multiplyScalar(light * (.92 + h * .16))); n[g]++; }
     },
     // 내가 수풀 속에 있으면 수풀이 비쳐 보인다
     see(inside) { const m = mesh.bush.material, o = inside ? .38 : 1; if (m.opacity !== o) { m.opacity = o; m.depthWrite = !inside; } },
     end() { for (const k in mesh) { const m = mesh[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+  };
+})();
+// 달리는 자동차: 서버가 알려 준 자리에서 조금 앞을 내다보고 부드럽게 그린다
+const cars = (() => {
+  const state = new Map(), N = 120, parts = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); return g; };
+  const many = list => { const pos = []; for (const g of list) pos.push(...g.attributes.position.array); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+  const wheel = (x, z) => { const g = new THREE.CylinderGeometry(.3, .3, .22, 10).toNonIndexed(); g.rotateZ(Math.PI / 2); g.translate(x, .3, z); return g; };
+  const G = { body: many([box(1.5, .55, 2.9, 0, .55, 0)]), cabin: many([box(1.3, .5, 1.5, 0, 1.07, -.25)]), tire: many([wheel(-.72, .95), wheel(.72, .95), wheel(-.72, -.95), wheel(.72, -.95)]), lamp: many([box(.3, .14, .04, -.48, .62, 1.46), box(.3, .14, .04, .48, .62, 1.46)]) };
+  const C = { body: null, cabin: 0x3c4a5c, tire: 0x25262b, lamp: 0xfff1a8 }, paint = ['#e2483b', '#2f7fd6', '#f1c232', '#37b06a', '#f2f2f2', '#9a5be0'].map(h => new THREE.Color(h));
+  for (const k in G) { const m = new THREE.InstancedMesh(G[k], k === 'lamp' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: 0xffffff }), N); m.setColorAt(0, col.set(1, 1, 1)); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); parts[k] = m; }
+  return {
+    set(list) { const now = performance.now(), seen = new Set(); for (const [id, x, z, dx, dz, on] of list) { seen.add(id); let s = state.get(id); if (!s || (!s.on && on)) { s = { x, z, yaw: Math.atan2(dx, dz) }; state.set(id, s); } Object.assign(s, { sx: x, sz: z, dx, dz, on: !!on, t: now }); } for (const id of [...state.keys()]) if (!seen.has(id)) state.delete(id); },
+    clear() { state.clear(); },
+    draw(dt) {
+      const now = performance.now(); let n = 0;
+      for (const [id, s] of state) {
+        const o = blocks.space.objs.get(id); if (!o) { state.delete(id); continue; }
+        const b = o.boxes[0]; if (!s.on) { b[1] = -99; b[4] = -98; continue; }
+        const e = Math.min(.15, (now - s.t) / 1000), px = s.sx + s.dx * World.CAR.speed * e, pz = s.sz + s.dz * World.CAR.speed * e, k = Math.min(1, dt * 14);
+        s.x += (px - s.x) * k; s.z += (pz - s.z) * k; s.yaw += angle(Math.atan2(s.dx, s.dz) - s.yaw) * Math.min(1, dt * 10);
+        const nb = World.carBox({ x: s.x, y: o.y, z: s.z, dx: s.dx, dz: s.dz }); for (let i = 0; i < 6; i++) b[i] = nb[i];   // 조준 광선도 지금 자리로
+        if (n >= N) continue; q4.setFromAxisAngle(up, s.yaw); m4.compose(v3.set(s.x, o.y, s.z), q4, s3.set(1, 1, 1));
+        for (const k2 in parts) { parts[k2].setMatrixAt(n, m4); parts[k2].setColorAt(n, C[k2] === null ? paint[id % paint.length] : col.set(C[k2])); } n++;
+      }
+      for (const k in parts) { const m = parts[k]; m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    }
   };
 })();
 const blocks = (() => {
@@ -1755,7 +1864,7 @@ const net = (() => {
       if (m.id === id) game.died(m.by);
     },
     s(m) {
-      const gap = performance.now() - m.n; game.zone = m.z; let left = 0;
+      const gap = performance.now() - m.n; game.zone = m.z; let left = 0; cars.set(m.c || []);
       // 도착한 때가 들쭉날쭉해도 서버 시각에 맞춰 고르게 움직인다
       off = off === null || gap < off ? gap : off + (gap - off) * .01; jitter = Math.max(gap - off, jitter * .985);
       for (const [i, x, y, z, yw, pt, f, w, al, at] of m.p) {
@@ -1882,13 +1991,24 @@ const scenery = (() => {
     for (const m of [grass, flowers, stones]) { m.frustumCulled = false; g.add(m); }
     scene.add(g); return g;
   }
-  let woods = null, now = '';
+  // 도시: 회색 벽돌무늬 돌바닥을 깐 네모난 섬
+  function town() {
+    const g = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+    x.fillStyle = '#6c6e73'; x.fillRect(0, 0, 512, 512);
+    for (let r = 0; r < 16; r++) for (let i = -1; i < 9; i++) { const v = 142 + (hash(i * 3 + 1, r * 7 + 3) - .5) * 30 | 0, bx = i * 64 + (r & 1) * 32; x.fillStyle = `rgb(${v},${v + 2},${v + 5})`; x.fillRect(bx + 2, r * 32 + 2, 60, 28); x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(bx + 2, r * 32 + 2, 60, 4); }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(12, 12); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const side = new THREE.MeshLambertMaterial({ color: 0x75777c }), top = new THREE.MeshLambertMaterial({ map: tex });
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, 3, ROOM * 2), [side, side, top, side, side, side]); ground.position.y = -1.5; ground.receiveShadow = true; g.add(ground);
+    const curb = new THREE.MeshLambertMaterial({ color: 0xb8babd }); for (const [px, pz, w, d] of [[0, ROOM, 1, 0], [0, -ROOM, 1, 0], [ROOM, 0, 0, 1], [-ROOM, 0, 0, 1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w ? ROOM * 2 + .3 : .3, .08, d ? ROOM * 2 + .3 : .3), curb); m.position.set(px * .997, .0, pz * .997); m.receiveShadow = true; g.add(m); }
+    scene.add(g); return g;
+  }
+  let woods = null, city = null, now = '';
   const fog = new THREE.Fog(0xd3e6d6, 45, 130);
   return {
     get now() { return now; },
     set(name) {
-      now = name; const round = name === 'forest'; white.visible = !round; if (round && !woods) woods = forest(); if (woods) woods.visible = round;
-      scene.background.set(round ? 0xd3e6d6 : 0xc9dcec); scene.fog = round ? fog : null;
+      now = name; const round = name === 'forest', urban = name === 'city'; white.visible = name === 'white'; if (round && !woods) woods = forest(); if (woods) woods.visible = round; if (urban && !city) city = town(); if (city) city.visible = urban;
+      scene.background.set(round ? 0xd3e6d6 : urban ? 0xc6d3df : 0xc9dcec); scene.fog = round ? fog : null;
       while (rings.children.length) rings.remove(rings.children[0]);
       for (const [x, z] of World.MAPS[name].seats) { const r = new THREE.Mesh(ringGeo, ringMat); r.rotation.x = -Math.PI / 2; r.position.set(x, round ? .03 : .008, z); rings.add(r); }
       renderer.shadowMap.needsUpdate = true;
@@ -1903,7 +2023,7 @@ const me = makeMan(true), space = blocks.space, TOUCH = matchMedia('(pointer: co
 // 1인칭일 때 내 몸은 안 보이고 그림자만 남긴다
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 let playing = false, yaw = 0, zoom = 0, zoomNow = 0, scope = 0, recoil = 0, shake = 0;
-const HAMMER = World.MAPS.white.pieces.length;   // 맵마다 조각 수가 같다
+const hammer = () => World.kinds(space).length;   // 조각 다음 칸이 부수기
 const game = {
   name: '', until: 0, body: World.makeBody(0, 0, 0), pitch: 0, slot: 2, piece: 0, rot: 0, hp: World.HP, w: '', ammo: 0, suit: 0, cd: {}, since: 0, charge: 0, iced: 0, side: 1, tip: '', tipT: 0, blindT: 0, blindMs: 1,
   built: 0, pieces: 60, zone: World.edge(space), left: 0, winner: null, stun: 0, last: 0, watch: 0, spy: false, spot: null, why: '', beep: 0,
@@ -1960,7 +2080,7 @@ function blocked() {
 // ---------- 건설 ----------
 function plan() {
   game.spot = null; game.why = '';
-  if (game.name !== 'build' || !playing || game.piece === HAMMER || net.holder(net.id)) return ghost.show(null);
+  if (game.name !== 'build' || !playing || game.piece === hammer() || net.holder(net.id)) return ghost.show(null);
   const a = aim(), k = World.kinds(space)[game.piece], r = (((Math.round(yaw / (Math.PI / 2)) + game.rot) % 4) + 4) % 4, [w, h, d] = World.dims(k, r), t = World.ray(space, a.e, a.d, 6.5);
   let x, y, z;
   if (t.n) {
@@ -1980,7 +2100,7 @@ function act(first) {
   const now = performance.now(); if (first) game.since = now;
   if (game.name === 'build') {
     if (now - game.last < (first ? 60 : 220)) return;
-    if (game.piece === HAMMER) { game.last = now; if (!smash() && first) strike('fist', WEAPONS.fist); }
+    if (game.piece === hammer()) { game.last = now; if (!smash() && first) strike('fist', WEAPONS.fist); }
     else if (game.spot && !game.why) { game.last = now; net.send({ t: 'b', ...game.spot }); game.why = '…'; }
     return;
   }
@@ -2026,7 +2146,7 @@ const keys = {}, view = $('view'), stick = { x: 0, y: 0 };
 let drag = false, fireHeld = false, altHeld = false, touchJump = false, touchDuck = false;
 const look = (dx, dy) => { const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)); yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k)); };
 function choose(n) {
-  if (game.name === 'build') { if (n >= 1 && n <= HAMMER + 1) { if (game.piece === n - 1 && TOUCH) game.rot++; if (game.piece !== n - 1) sound.play('tap'); game.piece = n - 1; } }
+  if (game.name === 'build') { if (n >= 1 && n <= hammer() + 1) { if (game.piece === n - 1 && TOUCH) game.rot++; if (game.piece !== n - 1) sound.play('tap'); game.piece = n - 1; } }
   else if (n !== game.slot && n <= 2) { game.slot = n; game.charge = 0; if (game.name === 'fight') sound.play(n === 1 && game.w ? 'cock' : 'tap'); }
 }
 addEventListener('keydown', e => {
@@ -2126,7 +2246,7 @@ addEventListener('wheel', e => {
   // 터치패드처럼 잘게 오는 휠은 모아서 한 칸으로 친다
   if (e.timeStamp - wheelAt > 250 || px * wheel < 0) wheel = 0; wheelAt = e.timeStamp; wheel += px; if (Math.abs(wheel) < 40) return;
   const d = Math.sign(wheel); wheel = 0; if (!me.alive) return;
-  if (game.name === 'build') choose((game.piece + d + HAMMER + 1) % (HAMMER + 1) + 1);
+  if (game.name === 'build') choose((game.piece + d + hammer() + 1) % (hammer() + 1) + 1);
   else choose(3 - game.slot);
 }, { passive: false });
 if (TOUCH) document.body.classList.add('touch');
@@ -2228,7 +2348,7 @@ const who0 = () => { const o = !me.alive && game.spy && net.manOf(game.watch); r
 let odd = false, eyeNow = World.EYE, tilt = 0;
 function draw(dt) {
   { const b = game.body, w = who0(); let inside = false; for (const o of space.objs.values()) if (o.k === 8 && Math.abs(w.x - o.x) < 1.05 && Math.abs(w.z - o.z) < 1.05 && w.y < o.y + 1.3 && w.y > o.y - 1.7) { inside = true; break; } blocks.wild.see(inside); }
-  plan(); blocks.draw(); items.draw(dt); shots.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt);
+  plan(); blocks.draw(); cars.draw(dt); items.draw(dt); shots.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt);
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
   const real = [me.x, me.y, me.z], far = Math.hypot(me.x - prev.x, me.y - prev.y, me.z - prev.z) > 1, k = far ? 1 : Math.min(1, acc / DT);
@@ -2265,7 +2385,7 @@ const ui = (() => {
   const cache = {}, text = (id, t) => { if (cache[id] !== t) { cache[id] = t; $(id).textContent = t; } }, show = (id, v) => { if (cache['#' + id] !== !!v) { cache['#' + id] = !!v; $(id).hidden = !v; } };
   const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   let bigT = 0, hurtT = 0, markT = 0, bar = '', pips = null;
-  for (let i = 0; i < 8; i++) { const b = document.createElement('button'); b.addEventListener('click', () => { choose(i + 1); b.blur(); }); $('slots').append(b); }
+  for (let i = 0; i < 9; i++) { const b = document.createElement('button'); b.addEventListener('click', () => { choose(i + 1); b.blur(); }); $('slots').append(b); }
   for (const b of $('maps').children) b.addEventListener('click', () => { b.blur(); if (net.host) net.send({ t: 'map', m: b.dataset.m }); });
   $('go').addEventListener('click', () => { $('go').blur(); net.send({ t: 'start' }); lock(); });
   $('take').addEventListener('click', () => net.send({ t: 'take' }));
@@ -2332,7 +2452,7 @@ const ui = (() => {
       let near = null; if (play && n === 'fight' && game.w) for (const i of items.map.values()) if (i.w !== 'potion' && i.w !== game.w && Math.hypot(i.x - me.x, i.z - me.z) < 1.5 && Math.abs(i.y - me.y) < 1.2) near = i;
       show('take', near); if (near) text('take', `E ${WEAPONS[near.w].name}(으)로 바꾸기`);
       const watch = !me.alive && net.nameOf(game.watch);
-      text('note', watch ? `${watch} 구경 중 · 클릭: 다음 사람 · 우클릭: ${game.spy ? '3인칭' : '1인칭'}` : !play ? '' : me.climbing ? 'W/S 오르내리기 · 손을 떼면 매달리기 · 스페이스 뛰어내리기' : n === 'build' ? (game.piece === HAMMER ? '부술 것을 겨누고 클릭' : game.why && game.why !== '…' ? game.why : `남은 조각 ${game.pieces - game.built}`) : game.iced > 0 ? (game.nap ? '쿨쿨… 맞으면 깨요' : '꽁꽁 얼었어요!') : now < game.tipT ? game.tip : '');
+      text('note', watch ? `${watch} 구경 중 · 클릭: 다음 사람 · 우클릭: ${game.spy ? '3인칭' : '1인칭'}` : !play ? '' : me.climbing ? 'W/S 오르내리기 · 손을 떼면 매달리기 · 스페이스 뛰어내리기' : n === 'build' ? (game.piece === hammer() ? '부술 것을 겨누고 클릭' : game.why && game.why !== '…' ? game.why : `남은 조각 ${game.pieces - game.built}`) : game.iced > 0 ? (game.nap ? '쿨쿨… 맞으면 깨요' : '꽁꽁 얼었어요!') : now < game.tipT ? game.tip : '');
       $('note').classList.toggle('bad', play && n === 'build' && !!game.why && game.why !== '…' && !me.climbing);
       text('help', n === 'build' ? '좌클릭 짓기 · 휠 고르기 · R 돌리기 · Q 부수기 · 우클릭 잡기 · V 시점' : n === 'fight' ? '좌클릭 공격 · 우클릭 조준(총) / 잡기(근접·던지기) · 휠 무기↔맨손 · E 바꿔 들기 · C·Ctrl 앉기' : 'WASD 이동 · Shift 달리기 · C·Ctrl 앉기 · 달리다 C·Ctrl 슬라이딩 · 스페이스 점프 · 벽에 대고 점프 후 W 등반 · V 1인칭/3인칭');
     }
