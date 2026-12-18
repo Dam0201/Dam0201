@@ -37,7 +37,16 @@ const World = (() => {
     { name: '눈 덮인 나무', size: [2.5, 4.4, 2.5], tree: true, look: 'pine' },          // 25
     { name: '눈사람', size: [1, 1.7, 1], look: 'snowman' },                             // 26
     { name: '얼음 벽', size: [3, 2.5, .5], ice: true, look: 'icewall' },                // 27
-    { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' }                   // 28 네 방향으로 입구가 뚫린 눈집
+    { name: '이글루', size: [4.3, 2.8, 4.3], igloo: true, look: 'igloo' },                  // 28 네 방향으로 입구가 뚫린 눈집
+    // 캔디 월드 (케이크는 맞거나 몸이 닿은 칸만 조금씩 떨어져 나간다)
+    { name: '케이크 블럭', size: [1, 1, 1], cake: true, look: 'cake' },                 // 29
+    { name: '케이크 벽', size: [3, 2.5, .5], cake: true, look: 'cake' },                // 30
+    { name: '케이크 판', size: [3, .5, 3], cake: true, look: 'cake' },                  // 31
+    { name: '솜사탕 나무', size: [2.5, 4.4, 2.5], tree: true, look: 'cotton' },         // 32
+    { name: '초코 호수', size: [3, .1, 3], lake: true, look: 'lake' },                   // 33 바닥을 파내고 초코가 고인다 (바닥에만)
+    { name: '막대 사탕', size: [1, 3.2, 1], cane: true, look: 'cane' },                  // 34 크리스마스 지팡이 사탕. 막대는 타고 오른다
+    { name: '과자집', size: [4, 3.4, 4], house: true, look: 'house' },                  // 35 앞에 문, 양옆에 창문
+    { name: '젤리', size: [1.5, 1.2, 1.5], jelly: true, look: 'jelly' }                 // 36 닿으면 반대쪽으로 튕겨 나간다
   ];
   // 방장이 Tab 메뉴에서 바꾸는 방 설정 (값, 보이는 글)
   const ROOMSET = [
@@ -50,7 +59,7 @@ const World = (() => {
     { k: 'fall', name: '섬에서 떨어졌을 때 데미지', opts: [[0, '없음'], [25, '25'], [50, '50']] }
   ];
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
-  ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
+  ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow', 'cake', 'cake', 'cake', 'sugar', 'choco', 'candy', 'cookie', 'jelly'].forEach((m, i) => { PIECES[i].mat = m; });
   const ICE = 1.5, SINK = .45;   // 얼음 위 미끄러움 (작을수록 미끄럽다), 눈에 꺼지는 빠르기
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
@@ -61,14 +70,67 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 24, 25, 26, 28], seats: RING, round: 24, wall: true, ice: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 24, 25, 26, 28], seats: RING, round: 24, wall: true, ice: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 9, 10, 11, 12, 13], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
+  // 초코 바다: 이 높이 밑으로 빠지면 천천히 가라앉고, 머리까지 잠기면 떨어진 것과 같다
+  const SEA = { sink: .42, slow: .4 }, seaOf = s => mapOf(s).sea;
+  const drowned = (s, p) => seaOf(s) !== undefined && p.y + (p.h || H) * SZ(p) < seaOf(s) - .05;
   const mapOf = s => MAPS[s.map] || MAPS.white, kinds = s => mapOf(s).pieces, seatsOf = s => mapOf(s).seats, edge = s => mapOf(s).round || ROOM;
   // 안전 구역 밖인가 (둥근 섬은 둥글게 좁아진다)
   const outside = (s, x, z, zone) => mapOf(s).round ? Math.hypot(x, z) > zone : Math.max(Math.abs(x), Math.abs(z)) > zone;
   const clampIn = (s, x, z, L) => { if (mapOf(s).round) { const d = Math.hypot(x, z); return d > L ? [x * L / d, z * L / d] : [x, z]; } return [Math.max(-L, Math.min(L, x)), Math.max(-L, Math.min(L, z))]; };
   const randomIn = (s, L) => { if (mapOf(s).round) { const r = L * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2; return [Math.sin(a) * r, Math.cos(a) * r]; } return [(Math.random() * 2 - 1) * L, (Math.random() * 2 - 1) * L]; };
   const dims = (k, r) => { const [w, h, d] = PIECES[k].size; return r & 1 ? [d, h, w] : [w, h, d]; };
-  function boxesOf(o) { const bs = rawBoxes(o), P = PIECES[o.k]; if (P.ice || P.snow) for (const b of bs) { b.slick = true; if (P.ice) b.ice = true; if (P.snow) b.snow = true; } return bs; }
+  function boxesOf(o) { const P = PIECES[o.k], bs = P.cake ? cakeBoxes(o) : rawBoxes(o); if (P.ice || P.snow || P.cake || P.jelly) for (const b of bs) { b.slick = true; if (P.ice) b.ice = true; if (P.snow) b.snow = true; if (P.jelly) b.jelly = true; } return bs; }
+  // 조각 안에서 본 상자를 r 만큼 돌려 세계 자리로 (r = 0 이면 +z 가 앞)
+  const turn = (o, x0, y0, z0, x1, y1, z1) => { const [a, b, c, d] = [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]][o.r & 3], p = [a * x0 + b * z0, c * x0 + d * z0], q = [a * x1 + b * z1, c * x1 + d * z1]; return [o.x + Math.min(p[0], q[0]), o.y + y0, o.z + Math.min(p[1], q[1]), o.x + Math.max(p[0], q[0]), o.y + y1, o.z + Math.max(p[1], q[1])]; };
+  // ---------- 케이크: .25m 칸으로 나뉜다. o.cut = 떨어져 나간 칸 번호 ----------
+  const CELL = .25;
+  function cakeGrid(o) { const [w, h, d] = dims(o.k, o.r); return { nx: Math.round(w / CELL), ny: Math.round(h / CELL), nz: Math.round(d / CELL), x0: o.x - w / 2, y0: o.y, z0: o.z - d / 2 }; }
+  const cakeAll = o => { const g = cakeGrid(o); return g.nx * g.ny * g.nz; }, cakeLeft = o => cakeAll(o) - (o.cut ? o.cut.size : 0);
+  // 칸 i 의 가운데
+  function cakeAt(o, i) { const g = cakeGrid(o), x = i % g.nx, z = Math.floor(i / g.nx) % g.nz, y = Math.floor(i / g.nx / g.nz); return [g.x0 + (x + .5) * CELL, g.y0 + (y + .5) * CELL, g.z0 + (z + .5) * CELL]; }
+  // 남은 칸들을 될 수 있는 대로 큰 상자로 합친다 (멀쩡하면 상자 하나)
+  function cakeBoxes(o) {
+    const g = cakeGrid(o), { nx, ny, nz } = g, cut = o.cut, used = new Uint8Array(nx * ny * nz), I = (x, y, z) => (y * nz + z) * nx + x, ok = i => !used[i] && !(cut && cut.has(i)), out = [];
+    for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+      if (!ok(I(x, y, z))) continue;
+      let x1 = x + 1; while (x1 < nx && ok(I(x1, y, z))) x1++;
+      let z1 = z + 1; grow: while (z1 < nz) { for (let a = x; a < x1; a++) if (!ok(I(a, y, z1))) break grow; z1++; }
+      let y1 = y + 1; up: while (y1 < ny) { for (let c = z; c < z1; c++) for (let a = x; a < x1; a++) if (!ok(I(a, y1, c))) break up; y1++; }
+      for (let b = y; b < y1; b++) for (let c = z; c < z1; c++) for (let a = x; a < x1; a++) used[I(a, b, c)] = 1;
+      out.push([g.x0 + x * CELL, g.y0 + y * CELL, g.z0 + z * CELL, g.x0 + x1 * CELL, g.y0 + y1 * CELL, g.z0 + z1 * CELL]);
+    }
+    return out;
+  }
+  // 칸 번호 범위 (상자 [x0..x1] 이 걸치는 칸)
+  const span = (a, b, o0, n) => [Math.max(0, Math.floor((a - o0) / CELL + 1e-6)), Math.min(n, Math.ceil((b - o0) / CELL - 1e-6))];
+  // 상자 b 에 닿는 남은 칸들
+  function cakeIn(o, b) {
+    const g = cakeGrid(o), [xa, xb] = span(b[0], b[3], g.x0, g.nx), [ya, yb] = span(b[1], b[4], g.y0, g.ny), [za, zb] = span(b[2], b[5], g.z0, g.nz), out = [];
+    for (let y = ya; y < yb; y++) for (let z = za; z < zb; z++) for (let x = xa; x < xb; x++) { const i = (y * g.nz + z) * g.nx + x; if (!o.cut || !o.cut.has(i)) out.push(i); }
+    return out;
+  }
+  // (x,y,z) 둘레 R 안의 남은 칸들. 하나도 없으면 가장 가까운 한 칸
+  function cakeBall(o, [px, py, pz], R) {
+    const g = cakeGrid(o), e = Math.max(R, .4), [xa, xb] = span(px - e, px + e, g.x0, g.nx), [ya, yb] = span(py - e, py + e, g.y0, g.ny), [za, zb] = span(pz - e, pz + e, g.z0, g.nz), out = []; let best = -1, bd = .42;
+    for (let y = ya; y < yb; y++) for (let z = za; z < zb; z++) for (let x = xa; x < xb; x++) {
+      const i = (y * g.nz + z) * g.nx + x; if (o.cut && o.cut.has(i)) continue;
+      const d = Math.hypot(g.x0 + (x + .5) * CELL - px, g.y0 + (y + .5) * CELL - py, g.z0 + (z + .5) * CELL - pz); if (d < R) out.push(i); else if (d < bd) { bd = d; best = i; }
+    }
+    if (!out.length && best >= 0) out.push(best); return out;
+  }
+  // 몸이 닿은 케이크 칸들: [[조각, 칸들], ...]. 발밑(올라서 있는 것)은 빼고 옆과 머리 위만
+  function touchCake(space, p) {
+    const s = SZ(p), w = HALF * s + .07, b = [p.x - w, p.y + .1, p.z - w, p.x + w, p.y + (p.h || H) * s + .06, p.z + w], out = [];
+    for (const o of space.objs.values()) if (PIECES[o.k].cake && o.boxes.some(q => over(b, q))) { const c = cakeIn(o, b); if (c.length) out.push([o, c]); }
+    return out;
+  }
+  // 칸들을 떼어 낸다. 새로 떨어진 칸만 돌려준다
+  function cutCake(space, o, cells) {
+    const all = cakeAll(o); o.cut = o.cut || new Set(); const got = [];
+    for (const i of cells) if (Number.isInteger(i) && i >= 0 && i < all && !o.cut.has(i)) { o.cut.add(i); got.push(i); }
+    if (got.length) space.reshape(o); return got;
+  }
   function rawBoxes(o) {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
@@ -79,6 +141,14 @@ const World = (() => {
       for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (const sd of [-1, 1]) { const q = (u0, u1, y0, y1, r0, r1) => nz ? B(u0, y0, Math.min(r0 * nz, r1 * nz), u1, y1, Math.max(r0 * nz, r1 * nz)) : B(Math.min(r0 * nx, r1 * nx), y0, u0, Math.max(r0 * nx, r1 * nx), y1, u1);
         out.push(sd < 0 ? q(-W - .22, -W, 0, 1.95, 1.25, 2.12) : q(W, W + .22, 0, 1.95, 1.25, 2.12)); if (sd > 0) out.push(q(-W - .2, W + .2, 1.95, 2.2, 1.25, 2.12)); }
       out.push(B(-1.4, 1.95, -1.4, 1.4, 2.75, 1.4));
+      return out;
+    }
+    if (P.lake) return [f([o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2], { lake: true, soft: true, see: true })];   // 부딪히지 않는다. 바닥만 파낸다
+    if (P.cane) return [turn(o, -.14, 0, -.14, .14, 2.75, .14), turn(o, -.14, 2.75, -.14, .14, 3.16, .78), turn(o, -.14, 2.4, .5, .14, 2.75, .78)];
+    if (P.house) {   // 벽 두께 .3, 앞(+z)에 문, 양옆에 창문, 지붕은 계단처럼 좁아진다
+      const q = (...a) => turn(o, ...a), out = [q(-2, 0, -2, 2, 2.4, -1.7), q(-2, 0, 1.7, -.6, 2.4, 2), q(.6, 0, 1.7, 2, 2.4, 2), q(-.6, 2, 1.7, .6, 2.4, 2)];
+      for (const xa of [-2, 1.7]) { const xb = xa + .3; out.push(q(xa, 0, -1.7, xb, 1, 1.7), q(xa, 1.7, -1.7, xb, 2.4, 1.7), q(xa, 1, -1.7, xb, 1.7, -.45), q(xa, 1, .45, xb, 1.7, 1.7)); }
+      out.push(q(-2.2, 2.4, -2.2, 2.2, 2.75, 2.2), q(-2.2, 2.75, -1.4, 2.2, 3.1, 1.4), q(-2.2, 3.1, -.6, 2.2, 3.4, .6));
       return out;
     }
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
@@ -115,16 +185,32 @@ const World = (() => {
     if (M.wall) for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, x = Math.sin(a) * (R + 1.8), z = Math.cos(a) * (R + 1.8); out.push(f([x - 1.3, 0, z - 1.3, x + 1.3, 40, z + 1.3])); }
     return out;
   }
+  // 바닥에서 사각형 [x0,z0,x1,z1] 을 도려낸다 (초코 호수)
+  function carveFloor(list, [x0, z0, x1, z1]) {
+    const out = [];
+    for (const b of list) {
+      if (b[3] <= x0 || b[0] >= x1 || b[5] <= z0 || b[2] >= z1) { out.push(b); continue; }
+      const f = q => { q.id = 0; q.slick = true; return q; }, a = Math.max(b[0], x0), c = Math.min(b[3], x1);
+      if (b[0] < x0) out.push(f([b[0], b[1], b[2], x0, b[4], b[5]])); if (b[3] > x1) out.push(f([x1, b[1], b[2], b[3], b[4], b[5]]));
+      if (b[2] < z0) out.push(f([a, b[1], b[2], c, b[4], z0])); if (b[5] > z1) out.push(f([a, b[1], z1, c, b[4], b[5]]));
+    }
+    return out;
+  }
   // solid = 몸이 부딪히는 것, shot = 총알을 막는 것, view = 눈을 가리는 것
   function makeSpace(map = 'forest') {
-    const objs = new Map(); let floor = floorOf(map), solid, shot, view, slow, snow;
-    const put = b => { if (b.snow) snow.push(b); if (!b.soft) solid.push(b); if (!b.soft || !b.see) shot.push(b); view.push(b); if (b.slow) slow.push(b); };
+    const objs = new Map(); let floor = floorOf(map), solid, shot, view, slow, snow, jelly, lakes = [];
+    const put = b => { if (b.lake) return; if (b.jelly) jelly.push(b); if (b.snow) snow.push(b); if (!b.soft) solid.push(b); if (!b.soft || !b.see) shot.push(b); view.push(b); if (b.slow) slow.push(b); };
     const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; b.belt = PIECES[o.k].belt && FACE[o.r]; } };
-    const rebuild = () => { solid = [...floor]; shot = [...floor]; view = [...floor]; slow = []; snow = []; for (const o of objs.values()) o.boxes.forEach(put); };
+    const rebuild = () => {
+      lakes = []; for (const o of objs.values()) for (const b of o.boxes) if (b.lake) lakes.push(b);
+      let fl = floor; for (const b of lakes) fl = carveFloor(fl, [b[0], b[2], b[3], b[5]]);
+      solid = [...fl]; shot = [...fl]; view = [...fl]; slow = []; snow = []; jelly = []; for (const o of objs.values()) o.boxes.forEach(put);
+    };
     rebuild();
     return {
-      objs, map, get solid() { return solid; }, get snow() { return snow; }, get shot() { return shot; }, get view() { return view; },
-      add(o) { o.boxes = boxesOf(o); mark(o); objs.set(o.id, o); o.boxes.forEach(put); },
+      objs, map, get solid() { return solid; }, get snow() { return snow; }, get jelly() { return jelly; }, get lakes() { return lakes; }, get shot() { return shot; }, get view() { return view; },
+      add(o) { o.boxes = boxesOf(o); mark(o); objs.set(o.id, o); if (PIECES[o.k].lake) rebuild(); else o.boxes.forEach(put); },
+      reshape(o) { if (!objs.has(o.id)) return; o.boxes = boxesOf(o); mark(o); rebuild(); },   // 케이크가 깎였을 때
       remove(id) { if (objs.delete(id)) rebuild(); },
       clear() { objs.clear(); rebuild(); },
       setMap(name) { if (!MAPS[name]) return; this.map = name; floor = floorOf(name); objs.clear(); rebuild(); },
@@ -140,6 +226,7 @@ const World = (() => {
     if (!boxes.every(b => inRoom(space, b))) return '여기엔 못 지어요';
     if (!kinds(space).includes(o.k)) return '이 맵에선 못 지어요';
     if (PIECES[o.k].car && !roadAt(space, o.x, o.z, o.y)) return '자동차는 도로 위에만';
+    if (PIECES[o.k].lake && o.y > .01) return '초코 호수는 바닥에만';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
     if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
     return '';
@@ -196,13 +283,26 @@ const World = (() => {
     if (on) { const to = Math.max(on[1], on[4] - p.sink); if (to < p.y) { slide(space, p, 1, to - p.y); p.ground = true; } }   // 꺼진 만큼 몸도 내려간다
   }
   const hop = h => Math.sqrt(2 * GRAV * (h + .12));
+  // 젤리: 닿은 면의 반대쪽으로 튕겨 낸다. 위에 서면 높이 튀어 오른다
+  const JELLY = { up: 12.5, side: 14, lift: 5 };
+  function jellyHit(space, p) {
+    const s = SZ(p), w = HALF * s + .05, h = (p.h || H) * s, me = [p.x - w, p.y - .05, p.z - w, p.x + w, p.y + h + .05, p.z + w];
+    for (const b of space.jelly) {
+      if (!over(me, b, 0)) continue;
+      if (p.y >= b[4] - .08) return { n: [0, 1, 0], id: b.id };
+      if (p.y + h <= b[1] + .08) return { n: [0, -1, 0], id: b.id };
+      let nx = p.x - Math.max(b[0], Math.min(b[3], p.x)), nz = p.z - Math.max(b[2], Math.min(b[5], p.z)); if (Math.hypot(nx, nz) < 1e-4) { nx = p.x - (b[0] + b[3]) / 2; nz = p.z - (b[2] + b[5]) / 2; }
+      const l = Math.hypot(nx, nz) || 1; return { n: [nx / l, 0, nz / l], id: b.id };
+    }
+    return null;
+  }
   const makeBody = (x, y, z) => ({ sink: 0, x, y, z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true, h: H, sl: 0, rest: 0, sx: 0, sz: 0, duckHeld: false, wantSlide: false, climb: null, noClimb: 0, jumpHeld: false, climbing: 0 });
   // i: { f 앞, s 오른쪽 (-1~1), yaw, jump, run, slow, duck 앉기, mul 빠르기 배율, grip 벽 타는 빠르기 배율 }
   function step(space, p, i, dt) {
     const press = i.jump && !p.jumpHeld; p.jumpHeld = !!i.jump;
     if (i.duck && !p.duckHeld) p.wantSlide = true; if (!i.duck) p.wantSlide = false; p.duckHeld = !!i.duck; p.rest = Math.max(0, p.rest - dt);
     p.noClimb = Math.max(0, p.noClimb - dt); p.climbing = 0;
-    const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw);
+    const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw), sea = seaOf(space), goo = sea !== undefined && p.y < sea - .02; p.goo = goo; if (goo) p.climb = null;   // 초코에 빠지면 아무것도 못 붙잡는다
     if (p.climb) {
       const [nx, nz] = p.climb;
       p.vx = p.vy = p.vz = 0; p.ground = false;
@@ -232,10 +332,11 @@ const World = (() => {
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
-    const top = thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
+    const top = (goo ? SEA.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
+    if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
     if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1), p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
@@ -249,11 +350,20 @@ const World = (() => {
     if (p.sl > 0 && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .3) { p.sl = 0; p.rest = SLIDE.rest; }   // 벽에 부딪히면 멈춘다
     if (bo && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .2) p.bt = 0;
     if (Math.abs(p.kx) + Math.abs(p.kz) < .1) { p.kx = p.kz = 0; if (dt > 0) { if (p.x === from.x) p.vx = 0; if (p.z === from.z) p.vz = 0; } }
-    p.vy -= GRAV * dt;
+    p.vy -= GRAV * dt * (goo ? .1 : 1);
+    if (goo && p.vy < -SEA.sink) p.vy += (-SEA.sink - p.vy) * (1 - Math.exp(-dt * 16));   // 초코 속에선 천천히 가라앉는다
     const want = p.vy * dt, got = slide(space, p, 1, want);
     p.ground = want < 0 && got > want + 1e-7;
     if (got !== want) p.vy = 0;
     if (space.snow.length || p.sink) sinkIn(space, p, dt);
+    if (space.jelly.length) {
+      p.jt = Math.max(0, (p.jt || 0) - dt); const j = !(p.jt > 0) && jellyHit(space, p);
+      if (j) {
+        p.jt = .2; p.jellied = j.id || -1; p.climb = null; p.noClimb = .3; p.sl = 0; const [nx, ny, nz] = j.n;
+        if (ny > 0) { p.vy = JELLY.up; p.ground = false; } else if (ny < 0) p.vy = Math.min(p.vy, -3);
+        else { p.kx = nx * JELLY.side; p.kz = nz * JELLY.side; p.vx = p.vz = 0; p.vy = Math.max(p.vy, JELLY.lift); p.ground = false; }
+      }
+    }
     // 점프패드를 밟으면 높이 튀어 오르고, 가속패드를 밟으면 화살표 쪽으로 쏜살같이 나간다
     if (p.ground) {
       const me = bodyBox(p), on = space.solid.filter(b => (b.pad || b.boost) && Math.abs(me[1] - b[4]) < .02 && me[0] < b[3] && me[3] > b[0] && me[2] < b[5] && me[5] > b[2]), go = on.find(b => b.boost);
@@ -261,7 +371,7 @@ const World = (() => {
       if (on.some(b => b.pad)) { p.vy = PAD; p.ground = false; p.sl = 0; p.noClimb = .25; p.padded = true; }
     }
     // 공중에서 벽을 보고 앞으로 가면: 넘을 만한 높이면 손 짚고 넘고, 더 높으면 (다 뛰어오른 뒤) 달라붙는다
-    if (!p.ground && i.f > 0 && p.noClimb <= 0) {
+    if (!p.ground && !goo && i.f > 0 && p.noClimb <= 0) {
       for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         if (sy * nx + cy * nz <= .6) continue;
         const h = ledge(space, p, nx, nz); if (h) { p.vy = Math.max(p.vy, hop(h)); p.noClimb = .45; break; }
@@ -335,9 +445,9 @@ const World = (() => {
   // 떨어진 사람이 돌아올 자리: (x,z) 에서 가까우면서, 발밑과 바로 옆에 패드·도로가 없고 몸이 끼지 않는 곳
   function safeSpot(space, x, z, L) {
     const ok = (px, pz) => {
-      const y = Math.max(0, floorAt(space, px, pz, 99)), m = .45, me = [px - HALF - m, y - .05, pz - HALF - m, px + HALF + m, y + .05, pz + HALF + m];
+      const f = floorAt(space, px, pz, 99); if (f < -1) return null; const y = Math.max(0, f), m = .45, me = [px - HALF - m, y - .05, pz - HALF - m, px + HALF + m, y + .05, pz + HALF + m];
       if (space.hits(bodyBox({ x: px, y: y + .001, z: pz }))) return null;
-      if (space.solid.some(b => (b.pad || b.boost || b.belt) && over(me, b, 0))) return null;
+      if (space.solid.some(b => (b.pad || b.boost || b.belt || b.jelly) && over(me, b, 0))) return null;
       return y;
     };
     for (let d = 0; d <= 12; d += .75) for (let i = 0, n = d ? Math.ceil(d * 6) : 1; i < n; i++) {
@@ -354,6 +464,6 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { SEA, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

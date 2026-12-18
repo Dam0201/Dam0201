@@ -27,7 +27,7 @@ function attach(wss, over) {
   const card = p => [p.id, p.name, p.x, p.y, p.z, p.yaw, p.bot ? 1 : 0, p.alive ? 1 : 0];
   const people = r => [...r.players.values()], alive = r => people(r).filter(p => p.alive), humans = r => people(r).filter(p => !p.bot);
   const makeCode = () => { let c; do { c = Array.from({ length: 4 }, () => pick(CHARS)).join(''); } while (rooms.has(c)); return c; };
-  const bcard = o => [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp];
+  const bcard = o => o.cut && o.cut.size ? [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp, [...o.cut]] : [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp];
   const icard = i => [i.id, i.w, i.x, i.y, i.z, i.to];
   const held = p => p.slot === 1 && p.w ? p.w : 'fist', n = v => Math.round(v * 1000) / 1000;
 
@@ -188,9 +188,22 @@ function attach(wss, over) {
     bullet: { metal: .4, stone: .6, ice: 1.5, snow: .5, shroom: .5 },               // 총알은 쇠·돌에 튕기고, 얼음엔 금이 가고, 눈엔 박혀 버린다
     pull: { grass: Infinity, snow: Infinity, ice: 2 }
   };
+  // 캔디 월드 재질: 솜사탕은 불에 녹고 칼에 잘 잘린다, 사탕은 둔기에 깨진다, 과자는 바삭, 젤리는 말랑해서 둔기·총알이 덜 든다
+  Object.assign(VS.fire, { sugar: Infinity, candy: 2, cookie: 1.5, jelly: .5 }); Object.assign(VS.blade, { sugar: 3, cookie: 1.2, jelly: 1.5, candy: .5 });
+  Object.assign(VS.blunt, { candy: 2.5, cookie: 1.6, jelly: .3, sugar: .6 }); Object.assign(VS.bullet, { candy: .8, jelly: .5, sugar: 1.4 });
+  // 케이크: 맞은 자리 둘레만 몽글몽글 떨어져 나간다. 다 떨어지면 없어진다
+  const cakeR = dmg => Math.max(.2, Math.min(.55, .18 + dmg / 150));
+  function carve(r, o, cells) {
+    const got = World.cutCake(r.space, o, cells); if (!got.length) return;
+    if (World.cakeLeft(o) <= 0) { r.space.remove(o.id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1); all(r, { t: 'bx', id: o.id, how: 'cake' }); }
+    else all(r, { t: 'cut', id: o.id, c: got });
+    resettle(r);
+  }
   const vsOf = (w, o) => { const P = World.PIECES[o.k], how = HOW[w] || 'bullet'; if (how === 'fire' && P.barrel) return { how, k: Infinity }; const k = VS[how][P.mat]; return { how, k: k === undefined ? 1 : k }; };
-  function hitBlock(r, id, dmg, w) {
-    const o = r.space.objs.get(id); if (!o) return; const { how, k } = vsOf(w, o), mat = World.PIECES[o.k].mat;
+  function hitBlock(r, id, dmg, w, at, rad) {
+    const o = r.space.objs.get(id); if (!o) return;
+    if (World.PIECES[o.k].cake) { if (dmg > 0) carve(r, o, World.cakeBall(o, at || [o.x, o.y + .5, o.z], rad || cakeR(dmg))); return; }
+    const { how, k } = vsOf(w, o), mat = World.PIECES[o.k].mat;
     if (k < 0) { o.hp = Math.min(o.max || o.hp, o.hp - dmg * k); return all(r, { t: 'bh', id, hp: Math.ceil(o.hp), how: 'mend' }); }
     const end = how === 'fire' || how === 'heat' ? (mat === 'ice' || mat === 'snow' ? 'melt' : 'burn') : mat === 'ice' ? 'shatter' : '';
     smash(r, id, k === Infinity ? 1e9 : dmg * k, false, end);
@@ -299,7 +312,7 @@ function attach(wss, over) {
     if (who) {
       const dmg = g.dmg * (g.charge ? .2 + .8 * b.c : 1) * (head ? R.head : 1), src = { x: x - b.vx, z: z - b.vz };
       if (!guarded(r, who, src, dmg)) { if (g.freeze) freeze(r, who, g.freeze); hurt(r, who, dmg, b.by, b.w, head); }
-    } else if (id) hitBlock(r, id, g.dmg, b.w);
+    } else if (id) { const l = Math.hypot(b.vx, b.vy, b.vz) || 1; hitBlock(r, id, g.dmg, b.w, [x + b.vx / l * .17, y + b.vy / l * .17, z + b.vz / l * .17]); }
     if (g.back && r.phase === 'fight') drop(r, b.w, x, y, z, 1);
   }
   function explode(r, by, w, g, [x, y, z], c = 1) {
@@ -309,7 +322,9 @@ function attach(wss, over) {
       const cover = World.ray(r.space, [x, y, z], v.map(q => q / d), d).n ? .4 : 1;   // 벽 뒤에 숨으면 덜 아프다
       hits.push({ o, yaw: Math.atan2(v[0], v[2]), dmg: power * (1 - .8 * Math.max(0, Math.min(1, (d - 1) / Math.max(.5, radius - 1)))) * cover });
     }
-    const s = B.smash * c, light = m => m === 'ice' || m === 'snow' || m === 'grass', gone = [...r.space.objs.values()].filter(o => { const reach = light(World.PIECES[o.k].mat) ? Math.max(s, radius * .75) : s; return reach > .5 && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < reach); });   // 얼음·눈·풀은 폭발에 약하다
+    const s = B.smash * c, light = m => m === 'ice' || m === 'snow' || m === 'grass', cakeBite = Math.max(.55, s * .6, radius * .25);
+    for (const o of [...r.space.objs.values()]) if (World.PIECES[o.k].cake && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < cakeBite)) carve(r, o, World.cakeBall(o, [x, y, z], cakeBite));
+    const gone = [...r.space.objs.values()].filter(o => { if (World.PIECES[o.k].cake) return false; const reach = light(World.PIECES[o.k].mat) ? Math.max(s, radius * .75) : s; return reach > .5 && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < reach); });   // 얼음·눈·풀은 폭발에 약하다
     for (const o of gone) { r.space.remove(o.id); const q = r.players.get(o.by); if (q) q.built = Math.max(0, q.built - 1); }
     if (gone.length) { all(r, { t: 'bxs', ids: gone.map(o => o.id) }); resettle(r); }
     for (const h of hits.sort((p, q) => (p.o === by) - (q.o === by))) {      // 쏜 사람은 마지막에
@@ -335,7 +350,7 @@ function attach(wss, over) {
             const was = o.hp; hurt(r, o, g.dmg, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
           } }
-        if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4, 'see'); if (h.id) hitBlock(r, h.id, g.wall, key); }
+        if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4, 'see'); if (h.id) { const e = [p.x, p.y + World.eye(p), p.z], d = World.dir(yaw, pt); hitBlock(r, h.id, g.wall, key, e.map((q, k) => q + d[k] * (h.t + .12))); } }
       }, Math.min(PUNCH.delay, g.gap / 2));
       if (g.fuel) spend(r, p);
       return;
@@ -365,7 +380,7 @@ function attach(wss, over) {
         const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.cone || (d > .8 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .9) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
         if (!guarded(r, o, p, g.dmg)) { ignite(o, p, g.burn, w); hurt(r, o, g.dmg, p, w); }
       }
-      if (h.id) hitBlock(r, h.id, 5, w); spend(r, p); return;
+      if (h.id) hitBlock(r, h.id, 5, w, gun.map((q, k) => q + look[k] * (h.t + .12))); spend(r, p); return;
     }
     // 쏜 사람 화면에 보이던 시점의 위치로 되돌려 판정한다
     const at = Number.isFinite(m.v) ? Math.max(now - 400, Math.min(now, m.v)) : now;
@@ -375,7 +390,7 @@ function attach(wss, over) {
     const toward = look => { const far = cast(eye, look).t + .02, to = look.map((v, k) => eye[k] + v * far - gun[k]), l = Math.hypot(...to); return to.map(v => v / l); };   // 조준점이 가리키는 곳으로, 눈이 아니라 몸에서
     if (g.bounce) {
       let hit = null; const b = World.bounce(r.space, gun, toward(look), g.bounce, (o, d, t) => { const q = near(o, d, t); if (q.who) { hit = { ...q, src: { x: o[0], z: o[2] } }; return q.t; } return 0; });
-      all(r, { t: 'beam', id: p.id, e: b.pts.map(q => q.map(n)) }, p); if (hit) { const dmg = g.dmg * (hit.head ? R.head : 1); if (!guarded(r, hit.who, hit.src, dmg)) hurt(r, hit.who, dmg, p, w, hit.head); } else if (b.id) hitBlock(r, b.id, g.dmg, w);
+      all(r, { t: 'beam', id: p.id, e: b.pts.map(q => q.map(n)) }, p); if (hit) { const dmg = g.dmg * (hit.head ? R.head : 1); if (!guarded(r, hit.who, hit.src, dmg)) hurt(r, hit.who, dmg, p, w, hit.head); } else if (b.id) { const e = b.pts[b.pts.length - 1], a = b.pts[b.pts.length - 2], l = Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) || 1; hitBlock(r, b.id, g.dmg, w, e.map((q, k) => q + (q - a[k]) / l * .12)); }
       spend(r, p); return;
     }
     if (g.boom) {                               // 쏘는 순간 닿은 자리에서 터진다
@@ -389,11 +404,11 @@ function attach(wss, over) {
       const a = Math.random() * 7, s = Math.sqrt(Math.random()) * g.spread, d = toward(World.dir(m.yaw + Math.cos(a) * s / Math.max(.3, Math.cos(m.pt)), m.pt + Math.sin(a) * s)), { h, t, who, head } = cast(gun, d);
       ends.push(d.map((v, k) => Math.round((gun[k] + v * t) * 100) / 100));
       if (who) { const e = got.get(who) || { d: 0, head: false }; e.d += World.power(g, t) * pull * (head ? R.head : 1); e.head = e.head || head; got.set(who, e); }
-      else if (h.id) broke.set(h.id, (broke.get(h.id) || 0) + World.power(g, t) * pull);
+      else if (h.id) { const q = broke.get(h.id) || { d: 0, at: [] }, dm = World.power(g, t) * pull; q.d += dm; q.at.push([gun.map((v, k) => v + d[k] * (t + .12)), dm]); broke.set(h.id, q); }
     }
     all(r, { t: 'shot', id: p.id, w, c, s: su, e: ends }); spend(r, p);
     if (g.freeze) all(r, { t: 'end', id: 0, w: 'ice', x: ends[0][0], y: ends[0][1], z: ends[0][2], c });
-    for (const [id, d] of broke) hitBlock(r, id, d, w);
+    for (const [id, q] of broke) { const o = r.space.objs.get(id); if (o && World.PIECES[o.k].cake) for (const [at, dm] of q.at) hitBlock(r, id, dm, w, at); else hitBlock(r, id, q.d, w); }
     for (const [o, e] of got) if (!guarded(r, o, p, e.d)) { if (g.freeze) freeze(r, o, g.freeze); hurt(r, o, e.d, p, w, e.head); if (g.sleep) doze(r, o, g.sleep); if (g.paint && !o.pet) { send(o, { t: 'paint', ms: g.paint }); if (o.ai) o.ai.blind = Math.max(o.ai.blind || 0, now + 900); } if (g.mend && !o.pet) mend(r, p, g.mend, w); }
   }
   function past(o, at) {
@@ -409,7 +424,7 @@ function attach(wss, over) {
     const b = p.body, a = p.ai; if (!p.alive || r.phase === 'ready' || r.phase === 'end') return;
     if (now < p.ice) { b.vx = b.vz = 0; return; }
     if (p.heldBy) { Object.assign(b, { x: p.x, y: p.y, z: p.z, vy: 0, climb: null }); return; }
-    if (now > a.t || Math.hypot(a.x - p.x, a.z - p.z) < .8) { const L = Math.min(World.edge(r.space) - 3, Math.max(1, r.zone - 2)); a.t = now + 3500; [a.x, a.z] = World.randomIn(r.space, L); }
+    if (now > a.t || Math.hypot(a.x - p.x, a.z - p.z) < .8) { const L = Math.min(World.edge(r.space) - 3, Math.max(1, r.zone - 2)); a.t = now + 3500; for (let k = 0; k < 8; k++) { [a.x, a.z] = World.randomIn(r.space, L); if (World.floorAt(r.space, a.x, a.z, 20) > -1) break; } }
     let tx = a.x, tz = a.z, foe = null, run = false; const g0 = W[held(p)], range = g0.cone || (g0.melee ? 0 : g0.hand ? 12 : 24);
     if (r.phase === 'build') {
       if (now > (a.b || 0)) { a.b = now + 1800 + Math.random() * 1500; const k = pick(World.kinds(r.space)), d = 2.5; build(r, p, { k, r: Math.random() * 4 | 0, x: p.x + Math.sin(p.yaw) * d, y: World.floorAt(r.space, p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d, 3), z: p.z + Math.cos(p.yaw) * d }); }
@@ -426,10 +441,13 @@ function attach(wss, over) {
     const go = Math.atan2(tx - p.x, tz - p.z), face = foe ? Math.atan2(foe.v[0], foe.v[2]) : go;
     const diff = Math.atan2(Math.sin(face - p.yaw), Math.cos(face - p.yaw)); p.yaw += Math.max(-.25, Math.min(.25, diff));
     const g1 = W[held(p)], rel = go - p.yaw, ox = b.x, oz = b.z, oy = b.y, climbing = !!b.climb, hop = (a.still || 0) > 4;
+    const pit = b.ground && r.space.lakes.length && World.floorAt(r.space, b.x + Math.sin(go) * .9, b.z + Math.cos(go) * .9, b.y + .3) < -1;   // 앞이 초코 호수면 멈추고 다른 데로
+    if (pit) { a.t = 0; b.vx = b.vz = 0; return; }
     for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
     for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: (g1.move || 1) * (p.buff && p.buff.k === 'fast' ? FAST : 1), grip: g1.climb }, TICK / 2000);
     a.still = Math.hypot(b.x - ox, b.y - oy, b.z - oz) < .03 ? (a.still || 0) + 1 : 0; if (a.still > 14) { a.t = 0; a.still = 0; }
     p.x = b.x; p.y = b.y; p.z = b.z; p.f = (b.ground ? 2 : 0) | (b.climb ? 4 : 0);
+    if (r.phase === 'fight') for (const [o, c] of World.touchCake(r.space, b)) carve(r, o, c);
     if (foe && a.foe !== foe.o) { a.foe = foe.o; a.f = now + 700; } if (!foe) a.foe = null;   // 발견하고 잠깐 뒤에 쏜다
     if (foe && Math.abs(diff) < .3 && now > (a.f || 0)) {
       const g = W[held(p)]; if (g.melee ? foe.d > g.melee : foe.d > range + 1 || (g.boom || g.open) && foe.d < (g.open ? 8 : 4)) return;
@@ -456,6 +474,7 @@ function attach(wss, over) {
       } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c }); else if (!p.alive) return;
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
+      else if (m.t === 'cake') { const o = r.space.objs.get(m.id), s = p.big || 1; if (r.phase === 'fight' && !p.heldBy && o && World.PIECES[o.k].cake && Array.isArray(m.c) && m.c.length <= 120) carve(r, o, m.c.filter(i => { if (!Number.isInteger(i) || i < 0 || i >= World.cakeAll(o)) return false; const c = World.cakeAt(o, i); return Math.hypot(c[0] - p.x, c[2] - p.z) < .75 * s + .5 && c[1] > p.y - .3 && c[1] < p.y + 2.2 * s; })); }
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.pair = null; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== 'shroom' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
@@ -479,7 +498,7 @@ function attach(wss, over) {
       if (now > f.until) { r.fields.splice(r.fields.indexOf(f), 1); continue; }
       if (f.kind === 'hole' && now >= f.next) {
         f.next = now + 300; for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.y + .9 - f.y, o.z - f.z) < 1.8) hurt(r, o, W[f.w].dmg, f.by, f.w); if (r.phase !== 'fight') return;
-        for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[1] - f.y, 0, f.y - q[4]), Math.max(q[2] - f.z, 0, f.z - q[5])) < 3)) hitBlock(r, o.id, 40, 'hole');
+        for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[1] - f.y, 0, f.y - q[4]), Math.max(q[2] - f.z, 0, f.z - q[5])) < 3)) hitBlock(r, o.id, 40, 'hole', [f.x, f.y, f.z], 1.1);
       }
       if (f.kind !== 'fire' || now < f.next) continue; f.next = now + 400;
       if (r.phase === 'fight') for (const o of [...r.space.objs.values()]) if (vsOf('molotov', o).k === Infinity && o.boxes.some(q => q[1] < f.y + 1.2 && q[4] > f.y - .6 && Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[2] - f.z, 0, f.z - q[5])) < f.r)) hitBlock(r, o.id, 1, 'molotov');   // 불길에 닿은 나무·풀·눈·얼음
@@ -500,7 +519,7 @@ function attach(wss, over) {
   // 불러낸 꼬마들: 주인 말고 가장 가까운 사람에게 달려가 때린다
   function petsGo(r, now) {
     for (const q of [...r.pets]) {
-      if (!q.alive || now > q.until || q.y < -9 || !q.by.alive || q.by.room !== r) { r.pets.splice(r.pets.indexOf(q), 1); continue; }
+      if (!q.alive || now > q.until || q.y < -9 || World.drowned(r.space, q) || !q.by.alive || q.by.room !== r) { r.pets.splice(r.pets.indexOf(q), 1); continue; }
       if (now < q.ice) continue; const b = q.body, t = alive(r).filter(o => o !== q.by).sort((a, c) => Math.hypot(a.x - q.x, a.y - q.y, a.z - q.z) - Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z))[0]; if (!t) continue;
       const d = Math.hypot(t.x - q.x, t.z - q.z), hit = d < 1.1 && Math.abs(t.y - q.y) < 1.3, ox = b.x, oy = b.y, oz = b.z; q.yaw = Math.atan2(t.x - q.x, t.z - q.z);
       for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
@@ -513,7 +532,7 @@ function attach(wss, over) {
     if (r.until && now >= r.until) advance(r, now);
     if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
     for (const p of people(r)) if (p.bot) think(r, p, now);
-    for (const i of r.items.values()) if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000);
+    for (const i of [...r.items.values()]) { if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000); if (i.to < -5 && i.y < -1) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); } }
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
@@ -531,7 +550,7 @@ function attach(wss, over) {
         if (o) { release(o, now); p.holding = o; o.heldBy = p; p.until = now + GRAB.time; }
       }
     }
-    for (const p of people(r)) if (p.y < -9 && !p.heldBy) fell(r, p, now);
+    for (const p of people(r)) if ((p.y < -9 || World.drowned(r.space, p)) && !p.heldBy) fell(r, p, now);
     for (const p of people(r)) if (p.holding) { const f = World.front(r.space, p); p.holding.x = f.x; p.holding.y = f.y; p.holding.z = f.z; }
     const list = people(r), cars = r.phase === 'lobby' ? [] : drive(r, now);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
