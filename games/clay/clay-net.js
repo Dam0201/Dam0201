@@ -125,6 +125,7 @@ function attach(wss, over) {
     sweep(r); for (const p of people(r)) { p.burn = null; stat(p); } setPhase(r, 'end', R.end);
   }
   function hurt(r, p, dmg, by, w, head) {
+    if (p.buff && p.buff.k === 'star' && p.alive && dmg > 0) return;   // 무지개 버섯: 잠깐 무적
     if (r.phase !== 'fight' || !p.alive) return;
     if (p.pet) { p.hp -= dmg; p.alive = p.hp > 0; all(r, { t: 'pet', id: p.id, x: n(p.x), y: n(p.y), z: n(p.z), by: by ? by.id : 0, dead: p.alive ? 0 : 1 }); return; }
     if (p.nap) wake(r, p);                      // 맞으면 잠이 깬다
@@ -167,11 +168,11 @@ function attach(wss, over) {
     r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); inv(p);
   }
   // 버섯: 잠시 거대화(2배) · 소형화(반) · 빨라짐 중 하나
-  const BUFFS = ['big', 'small', 'fast'], BUFF_MS = 12000;
+  const BUFFS = ['big', 'small', 'fast', 'star'], BUFF_MS = 12000, STAR_MS = 4000;   // 무적은 짧게
   // 체력도 몸 크기만큼: 거대화 2배, 소형화 반 (지금 남은 비율은 그대로)
-  function buff(r, p, k) { p.buff = k ? { k, until: Date.now() + BUFF_MS } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big;
+  function buff(r, p, k) { const ms = k === 'star' ? STAR_MS : BUFF_MS; p.buff = k ? { k, until: Date.now() + ms } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big;
     const f0 = p.hpk || 1, f1 = p.big; p.hpk = f1; if (r.phase === 'fight' && p.alive && f0 !== f1) p.hp = Math.max(1, Math.round(p.hp * f1 / f0 * 10) / 10);
-    all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? BUFF_MS : 0, hp: Math.ceil(p.hp), max: hpTop(p) }); }
+    all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? ms : 0, hp: Math.ceil(p.hp), max: hpTop(p) }); }
   const hpTop = p => R.hp * (p.hpk || 1);
   const near = (i, p, d) => i.y <= i.to && Math.hypot(i.x - p.x, i.z - p.z) < d && Math.abs(i.y - p.y) < 1.2;
 

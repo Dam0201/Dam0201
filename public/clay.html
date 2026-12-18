@@ -174,7 +174,7 @@ const WEAPONS = {
   spear: { n: 4, name: '창', dmg: 48, gap: 620, melee: 3.8, push: 4, wall: 40, tip: '멀리까지 찔러요' },
   pencil: { n: 3, name: '초거대 연필', dmg: 72, gap: 1150, melee: 2.6, push: 3, wall: 90, move: .9, tip: '사람만 한 연필로 내려찍어요' },
   yoyo: { n: 4, name: '요요', dmg: 20, gap: 950, swing: true, proj: { speed: 22, grav: 0, lift: 0 }, yoyo: 10, tip: '던지면 끝까지 갔다가 다시 손으로 돌아와요. 가고 올 때 다 맞아요' },
-  lance: { n: 3, name: '랜스', dmg: 24, gap: 300, melee: 2.5, push: 9, wall: 40, rush: true, tip: '좌클릭을 꾹 누르면 앞으로 돌진하며 들이받아요' },
+  lance: { n: 3, name: '랜스', dmg: 24, gap: 300, melee: 2.5, push: 9, wall: 40, rush: { ms: 1000, cd: 5000 }, tip: '좌클릭을 꾹 누르면 1초 동안 돌진하며 들이받아요 (돌진은 5초에 한 번)' },
   fan: { n: 3, name: '부채', dmg: 8, gap: 1600, ammo: 5, swing: true, proj: { speed: 8, grav: 0, lift: 0 }, twister: { ms: 3200, r: 1.4, lift: 13 }, tip: '부채질로 토네이도를 날려요. 휘말리면 하늘로 붕' },
   gauntlet: { n: 1.5, name: '건틀릿', dmg: 0, gap: 2500, ammo: 1, snap: true, pose: 'fist', tip: '손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!' },
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
@@ -782,6 +782,7 @@ function attach(wss, over) {
     sweep(r); for (const p of people(r)) { p.burn = null; stat(p); } setPhase(r, 'end', R.end);
   }
   function hurt(r, p, dmg, by, w, head) {
+    if (p.buff && p.buff.k === 'star' && p.alive && dmg > 0) return;   // 무지개 버섯: 잠깐 무적
     if (r.phase !== 'fight' || !p.alive) return;
     if (p.pet) { p.hp -= dmg; p.alive = p.hp > 0; all(r, { t: 'pet', id: p.id, x: n(p.x), y: n(p.y), z: n(p.z), by: by ? by.id : 0, dead: p.alive ? 0 : 1 }); return; }
     if (p.nap) wake(r, p);                      // 맞으면 잠이 깬다
@@ -824,11 +825,11 @@ function attach(wss, over) {
     r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); inv(p);
   }
   // 버섯: 잠시 거대화(2배) · 소형화(반) · 빨라짐 중 하나
-  const BUFFS = ['big', 'small', 'fast'], BUFF_MS = 12000;
+  const BUFFS = ['big', 'small', 'fast', 'star'], BUFF_MS = 12000, STAR_MS = 4000;   // 무적은 짧게
   // 체력도 몸 크기만큼: 거대화 2배, 소형화 반 (지금 남은 비율은 그대로)
-  function buff(r, p, k) { p.buff = k ? { k, until: Date.now() + BUFF_MS } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big;
+  function buff(r, p, k) { const ms = k === 'star' ? STAR_MS : BUFF_MS; p.buff = k ? { k, until: Date.now() + ms } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big;
     const f0 = p.hpk || 1, f1 = p.big; p.hpk = f1; if (r.phase === 'fight' && p.alive && f0 !== f1) p.hp = Math.max(1, Math.round(p.hp * f1 / f0 * 10) / 10);
-    all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? BUFF_MS : 0, hp: Math.ceil(p.hp), max: hpTop(p) }); }
+    all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? ms : 0, hp: Math.ceil(p.hp), max: hpTop(p) }); }
   const hpTop = p => R.hp * (p.hpk || 1);
   const near = (i, p, d) => i.y <= i.to && Math.hypot(i.x - p.x, i.z - p.z) < d && Math.abs(i.y - p.y) < 1.2;
 
@@ -2082,6 +2083,7 @@ const P = { HIP: 0, CHEST: 1, HEAD: 2, LE: 3, LH: 4, RE: 5, RH: 6, LK: 7, LF: 8,
 const SPEED = 2.6, RUN = 5.5, HIT = .3, LEG = .335;
 let zTex = null;
 const zMat = () => { if (!zTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#7a4fc0'; g.fillText('Z', 32, 34); zTex = new THREE.CanvasTexture(c); } return new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }); };
+const starMat = clayMat.clone(); starMat.roughness = .3;   // 무적 버섯: 무지개로 빛난다
 const iceMat = clayMat.clone(); iceMat.color.set(0x86cdf5); iceMat.emissive.set(0x1c4a66); iceMat.roughness = .25;
 const black = new THREE.MeshStandardMaterial({ color: 0x26262a, roughness: .35 }), eyeGeo = new THREE.SphereGeometry(.028, 14, 10);
 function makeMan(fine) {
@@ -2260,7 +2262,8 @@ function place(m, dt) {
   const hr = m.parts[P.RH]; m.grip.position.set(hr[0], hr[1] + .02, hr[2] + .02); const hw = m.hit < 1 ? swingOf(m.weapon) : '', ho = Math.max(0, Math.min(1, (m.hit - .14) / .3)), he = m.hit < .12 ? m.hit / .12 : m.hit > .7 ? (1 - m.hit) / .3 : 1, rest = m.weapon === 'fist' || m.weapon === 'glove' || m.weapon === 'gauntlet' || m.weapon === 'claws' ? 0 : both(m.weapon) ? -.95 : -.4;
   m.grip.rotation.set(m.aim > .5 ? m.pitch - .3 * m.kick : hw ? lerp(rest, hw === 'wide' ? 0 : lerp(-1.9, .8, ho), he) : rest + m.twist * 4 * (m.weapon === 'fist' ? 0 : 1), hw === 'wide' ? lerp(-1.5, 1.5, ho) * he : hw === 'slash' ? lerp(-.5, .9, ho) * he : 0, 0, 'YXZ');
   if (hw === 'throw' && ho > .6) m.grip.visible = false; else m.grip.visible = true; const hl = m.parts[P.LH]; m.grip2.position.set(hl[0], hl[1] + .02, hl[2] + .02); m.grip2.rotation.x = m.grip.rotation.x;
-  m.body.mesh.material = m.frozen ? iceMat : clayMat; if (m.burning && m.alive && Math.random() < dt * 30) fx.flame(m.x + (Math.random() - .5) * .5, m.y + Math.random() * 1.3, m.z + (Math.random() - .5) * .5);
+  if (m.star && m.alive) { const hue = (performance.now() / 900) % 1; starMat.color.setHSL(hue, .85, .62); starMat.emissive.setHSL(hue, .9, .32); if (Math.random() < dt * 14) fx.burst(m.x + (Math.random() - .5) * .6, m.y + Math.random() * 1.6 * (m.size || 1), m.z + (Math.random() - .5) * .6, '#' + new THREE.Color().setHSL(Math.random(), .9, .65).getHexString(), 1, .06, 1.2); }
+  m.body.mesh.material = m.frozen ? iceMat : m.star && m.alive ? starMat : clayMat; if (m.burning && m.alive && Math.random() < dt * 30) fx.flame(m.x + (Math.random() - .5) * .5, m.y + Math.random() * 1.3, m.z + (Math.random() - .5) * .5);
   if (m.asleep && m.alive) {                    // 자는 동안 떠오르는 Z
     if (!m.zs) { m.zs = [0, 1, 2].map(() => { const s = new THREE.Sprite(zMat()); m.group.add(s); return s; }); m.zt = 0; }
     m.zt += dt * .5; m.zs.forEach((s, i) => { const t = (m.zt + i / 3) % 1; s.position.set(.2 + t * .25, 1.85 + t * .8, 0); s.scale.setScalar(.14 + t * .2); s.material.opacity = Math.sin(Math.PI * t); });
@@ -2370,9 +2373,9 @@ const net = (() => {
     pet(m) { fx.burst(m.x, m.y + .5, m.z, '#ffffff', m.dead ? 14 : 5, .08, 2.5); sound.play(m.dead ? 'poof' : 'hit', m.x, m.y, m.z); if (m.by === id) game.mark(0); },
     paint(m) { ui.paint(m.ms); sound.play('splat', me.x, me.y + 1, me.z); },
     blind(m) { game.blind(m.ms); },
-    buff(m) { const p = manOf(m.id); if (!p) return; p.bigTo = m.k === 'big' ? 2 : m.k === 'small' ? .5 : 1; p.fast = m.k === 'fast';
-      if (m.k) { sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, m.k === 'fast' ? '#ffe14a' : '#e0503a', 22, .1, 3.5); fx.pop(p.x, p.y + 1, p.z, 2.2, m.k === 'fast' ? 0xfff0a0 : 0xffb0a0, 260); }
-      if (m.id === id) { game.hp = m.hp; game.hpMax = m.max; game.buff = m.k ? { k: m.k, until: performance.now() + m.ms, ms: m.ms } : null; if (m.k) game.say({ big: '버섯: 거대화! 몸이 두 배로 커졌어요', small: '버섯: 소형화! 몸이 반으로 작아졌어요', fast: '버섯: 빨라짐! 엄청 빨라졌어요' }[m.k], 2500); } },
+    buff(m) { const p = manOf(m.id); if (!p) return; p.bigTo = m.k === 'big' ? 2 : m.k === 'small' ? .5 : 1; p.fast = m.k === 'fast'; p.star = m.k === 'star';
+      if (m.k) { sound.play('drink', p.x, p.y + 1, p.z); if (m.k === 'star') for (const c of ['#ff4f5e', '#ffb03a', '#ffe14a', '#4fd08a', '#3fa8ff', '#9a6bff']) fx.burst(p.x, p.y + 1, p.z, c, 6, .1, 3.5); else fx.burst(p.x, p.y + 1, p.z, m.k === 'fast' ? '#ffe14a' : '#e0503a', 22, .1, 3.5); fx.pop(p.x, p.y + 1, p.z, 2.2, m.k === 'fast' ? 0xfff0a0 : 0xffb0a0, 260); }
+      if (m.id === id) { game.hp = m.hp; game.hpMax = m.max; game.buff = m.k ? { k: m.k, until: performance.now() + m.ms, ms: m.ms } : null; if (m.k) game.say({ big: '버섯: 거대화! 몸이 두 배로 커졌어요', small: '버섯: 소형화! 몸이 반으로 작아졌어요', fast: '버섯: 빨라짐! 엄청 빨라졌어요', star: '버섯: 무적! 무지개로 빛나는 동안 아무 피해도 안 받아요' }[m.k], 2500); } },
     heal(m) { const p = manOf(m.id); if (!p) return; if (m.w) { fx.burst(p.x, p.y + 1, p.z, '#d0382b', 10, .08, 2); if (m.id === id) { game.hp = m.hp; game.say(`피를 빨았어요 (+${m.n})`, 1200); } return; } sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, '#4fd08a', 14, .09, 2.5); if (m.id === id) { game.hp = m.hp; game.say('회복약을 마셨어요 (+50)'); } },
     clear() { blocks.clear(); items.clear(); shots.clear(); zones.clear(); pets.sync([]); game.built = 0; me.alive = true; for (const o of list.values()) o.man.alive = true; },
     item(m) { items.set(m.i); }, gone(m) { const i = items.remove(m.id, manOf(m.by)); if (i) sound.play('pick', i.x, i.y, i.z); },
@@ -2952,7 +2955,13 @@ function tick() {
   if (holder) { const q = net.front(holder); Object.assign(b, { x: q.x, y: q.y, z: q.z, vx: 0, vy: 0, vz: 0, climb: null, h: World.H, sl: 0 }); }
   else if (!frozen) {
     const stop = game.stun > 0; if (stop) f = s = 0;
-    if (fireHeld && playing && me.alive && game.name === 'fight' && game.weapon === 'lance' && !game.iced && !stop) { b.bt = Math.max(b.bt || 0, .55); b.bd = [Math.sin(yaw), Math.cos(yaw)]; if (Math.random() < DT * 25) fx.burst(b.x, b.y + .1, b.z, '#d9d2c4', 1, .1, 1.2); }   // 랜스: 누르는 동안 돌진
+    {   // 랜스: 누르면 잠깐 돌진하고, 끝나면 쿨타임
+      const RU = (WEAPONS[game.weapon] || {}).rush, t = performance.now(), want = !!RU && fireHeld && playing && me.alive && game.name === 'fight' && !game.iced && !stop;
+      if (want && !game.rushOn && t >= (game.rushCd || 0)) { game.rushOn = t; sound.play('boost'); }
+      if (game.rushOn && (!want || t - game.rushOn > RU.ms)) { game.rushCd = t + (RU ? RU.cd : 5000); game.rushOn = 0; }
+      if (game.rushOn) { b.bt = Math.max(b.bt || 0, .55); b.bd = [Math.sin(yaw), Math.cos(yaw)]; if (Math.random() < DT * 25) fx.burst(b.x, b.y + .1, b.z, '#d9d2c4', 1, .1, 1.2); }
+      else if (want && t < game.rushCd) game.say('돌진 충전 중… ' + Math.ceil((game.rushCd - t) / 1000) + '초', 300);
+    }
     b.big = me.size || 1; zones.pull(b, DT); const was = b.vy; World.step(space, b, { f, s, yaw, jump: !stop && !me.reach && (on('jump') || touchJump), run: !game.charge && (on('run') || stick.run), mul: (wg.move || 1) * (game.buff && game.buff.k === 'fast' ? 1.9 : 1), grip: wg.climb, duck: on('duck') || touchDuck, slow: victim ? 1.6 : me.reach || scope > .5 ? 2.8 : 0 }, DT);
     if (b.boosted) { b.boosted = false; sound.play('boost'); fx.burst(b.x, b.y + .2, b.z, '#2fb4f5', 14, .1, 3); }
     if (b.jellied) { blocks.wobble(b.jellied); b.jellied = 0; sound.play('boing'); fx.burst(b.x, b.y + .6, b.z, '#ffb3d1', 8, .08, 2.5); }
@@ -3200,7 +3209,7 @@ const ui = (() => {
       show('hud', on); if (!on) return;
       { const lobby = n === 'lobby', host = net.host, max = (net.limits.set || {}).max || net.limits.max || 8; show('wait', lobby); show('phase', !lobby);
         if (lobby) { text('waitT', host ? `시작하기 (${keyOf('start')})` : '대기중'); text('waitN', `${net.count} / ${max}`); $('wait').className = host && !menu.open ? 'go' : ''; } }
-      { const bf = game.buff, left = bf ? Math.max(0, bf.until - performance.now()) : 0; show('buff', left > 0 && me.alive); if (left > 0) { text('buffT', { big: '거대화', small: '소형화', fast: '빨라짐' }[bf.k] + ' ' + Math.ceil(left / 1000) + '초'); $('buffBar').style.width = (left / bf.ms * 100) + '%'; $('buff').className = bf.k; } else if (bf) game.buff = null;
+      { const bf = game.buff, left = bf ? Math.max(0, bf.until - performance.now()) : 0; show('buff', left > 0 && me.alive); if (left > 0) { text('buffT', { big: '거대화', small: '소형화', fast: '빨라짐', star: '무적' }[bf.k] + ' ' + Math.ceil(left / 1000) + '초'); $('buffBar').style.width = (left / bf.ms * 100) + '%'; $('buff').className = bf.k; } else if (bf) game.buff = null;
         const fastNow = left > 0 && bf.k === 'fast' && Math.hypot(game.body.vx, game.body.vz) > 5; $('speed').style.opacity = fastNow ? Math.min(.8, (Math.hypot(game.body.vx, game.body.vz) - 5) / 8) : 0; }
       text('phase', n === 'build' ? '건설 시간' : n === 'ready' ? '전투 준비' : n === 'fight' ? `남은 사람 ${game.left}명` : n === 'end' ? '게임 끝' : '대기실');
       show('clock', n === 'build' || n === 'ready'); text('clock', clock(left)); $('clock').classList.toggle('soon', n === 'build' && left < 10000);

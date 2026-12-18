@@ -62,7 +62,7 @@ const WEAPONS = {
   spear: { n: 4, name: '창', dmg: 48, gap: 620, melee: 3.8, push: 4, wall: 40, tip: '멀리까지 찔러요' },
   pencil: { n: 3, name: '초거대 연필', dmg: 72, gap: 1150, melee: 2.6, push: 3, wall: 90, move: .9, tip: '사람만 한 연필로 내려찍어요' },
   yoyo: { n: 4, name: '요요', dmg: 20, gap: 950, swing: true, proj: { speed: 22, grav: 0, lift: 0 }, yoyo: 10, tip: '던지면 끝까지 갔다가 다시 손으로 돌아와요. 가고 올 때 다 맞아요' },
-  lance: { n: 3, name: '랜스', dmg: 24, gap: 300, melee: 2.5, push: 9, wall: 40, rush: true, tip: '좌클릭을 꾹 누르면 앞으로 돌진하며 들이받아요' },
+  lance: { n: 3, name: '랜스', dmg: 24, gap: 300, melee: 2.5, push: 9, wall: 40, rush: { ms: 1000, cd: 5000 }, tip: '좌클릭을 꾹 누르면 1초 동안 돌진하며 들이받아요 (돌진은 5초에 한 번)' },
   fan: { n: 3, name: '부채', dmg: 8, gap: 1600, ammo: 5, swing: true, proj: { speed: 8, grav: 0, lift: 0 }, twister: { ms: 3200, r: 1.4, lift: 13 }, tip: '부채질로 토네이도를 날려요. 휘말리면 하늘로 붕' },
   gauntlet: { n: 1.5, name: '건틀릿', dmg: 0, gap: 2500, ammo: 1, snap: true, pose: 'fist', tip: '손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!' },
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
