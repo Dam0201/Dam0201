@@ -575,7 +575,7 @@ function attach(wss, over) {
   // ---------- 사람 ----------
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
   function seat(r, p) { const [x, z] = World.seatsOf(r.space)[p.seat % 8]; put(p, x, 0, z, Math.atan2(-x, -z)); }
-  function reset(p) { Object.assign(p, { hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, burn: null, pair: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
+  function reset(p) { Object.assign(p, { hpk: 1, hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, burn: null, pair: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
   function inv(p) { send(p, { t: 'inv', w: p.w, ammo: Math.ceil(p.ammo), s: p.suit || 0 }); }
   function enter(r, p, name, bot) {
     const taken = new Set(people(r).map(q => q.seat)); let s = 0; while (taken.has(s)) s++;
@@ -627,7 +627,7 @@ function attach(wss, over) {
   }
   function advance(r, now) {
     if (r.phase === 'build') {
-      for (const p of people(r)) { release(p, 0); p.alive = true; p.hp = R.hp; p.gave = new Map(); p.took = new Map(); p.kills = 0; seat(r, p); }   // 각자 자리로
+      for (const p of people(r)) { release(p, 0); p.alive = true; p.hpk = 1; p.hp = R.hp; p.gave = new Map(); p.took = new Map(); p.kills = 0; seat(r, p); }   // 각자 자리로
       setPhase(r, 'ready', R.ready);
     } else if (r.phase === 'ready') {
       r.started = now; r.nextDrop = now + r.set.dropEvery; r.zoneHit = now;
@@ -682,17 +682,21 @@ function attach(wss, over) {
   function dropRandom(r) { const w = r.space.map === 'forest' && Math.random() < .45 ? 'shroom' : pick(DROPS), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
   function resettle(r) { for (const i of r.items.values()) { const to = World.floorAt(r.space, i.x, i.z, i.y); if (to !== i.to) { i.to = to; all(r, { t: 'item', i: icard(i) }); } } }
   // 저절로 줍는 것: 회복약(다쳤을 때), 같은 무기, 빈손일 때 아무거나
-  const wants = (i, p) => i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < R.hp : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
+  const wants = (i, p) => i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < hpTop(p) : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
   function take(r, i, p) {
     if (i.w === 'shroom') buff(r, p, pick(BUFFS));
-    else if (i.w === 'potion') { p.hp = Math.min(R.hp, p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
+    else if (i.w === 'potion') { p.hp = Math.min(hpTop(p), p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
     else if (p.w === i.w) p.ammo += i.ammo;
     else { const old = p.w, a = p.ammo; p.w = i.w; p.ammo = i.ammo; p.pair = null; p.slot = 1; p.suit = pick(DECK); if (old) drop(r, old, p.x, p.y + 1, p.z, a); }
     r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); inv(p);
   }
   // 버섯: 잠시 거대화(2배) · 소형화(반) · 빨라짐 중 하나
   const BUFFS = ['big', 'small', 'fast'], BUFF_MS = 12000;
-  function buff(r, p, k) { p.buff = k ? { k, until: Date.now() + BUFF_MS } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big; all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? BUFF_MS : 0 }); }
+  // 체력도 몸 크기만큼: 거대화 2배, 소형화 반 (지금 남은 비율은 그대로)
+  function buff(r, p, k) { p.buff = k ? { k, until: Date.now() + BUFF_MS } : null; p.big = k === 'big' ? 2 : k === 'small' ? .5 : 1; if (p.body) p.body.big = p.big;
+    const f0 = p.hpk || 1, f1 = p.big; p.hpk = f1; if (r.phase === 'fight' && p.alive && f0 !== f1) p.hp = Math.max(1, Math.round(p.hp * f1 / f0 * 10) / 10);
+    all(r, { t: 'buff', id: p.id, k: k || '', ms: k ? BUFF_MS : 0, hp: Math.ceil(p.hp), max: hpTop(p) }); }
+  const hpTop = p => R.hp * (p.hpk || 1);
   const near = (i, p, d) => i.y <= i.to && Math.hypot(i.x - p.x, i.z - p.z) < d && Math.abs(i.y - p.y) < 1.2;
 
   // ---------- 건설물 ----------
@@ -782,7 +786,7 @@ function attach(wss, over) {
     all(r, { t: 'block', id: o.id }); spend(r, o, dmg); return true;
   }
   function freeze(r, o, ms) { const now = Date.now(); if (now < o.warm) return; release(o, now); o.nap = false; o.ice = now + ms; o.warm = o.ice + 1500; all(r, { t: 'ice', id: o.id, ms }); }
-  function mend(r, p, up, w) { if (r.phase !== 'fight' || !p.alive || p.hp >= R.hp) return; up = Math.min(up, R.hp - p.hp); p.hp += up; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp), n: Math.round(up), w }); }
+  function mend(r, p, up, w) { if (r.phase !== 'fight' || !p.alive || p.hp >= hpTop(p)) return; up = Math.min(up, hpTop(p) - p.hp); p.hp += up; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp), n: Math.round(up), w }); }
   function doze(r, o, ms) { const now = Date.now(); if (!o.alive || now < o.warm) return; release(o, now); o.ice = now + ms; o.warm = o.ice + 2500; o.nap = true; all(r, { t: 'ice', id: o.id, ms, nap: 1 }); }
   function wake(r, o) { o.nap = false; if (Date.now() < o.ice) { o.ice = 0; o.warm = Date.now() + 2500; all(r, { t: 'ice', id: o.id, ms: 0 }); } }
   function ignite(o, by, ms, w) { const now = Date.now(); if (!o.burn || now > o.burn.until) o.burn = { next: now + 500 }; Object.assign(o.burn, { until: now + ms, by, w }); }
@@ -862,7 +866,7 @@ function attach(wss, over) {
         const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .5); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
         for (const o of list) { const block = guarded(r, o, p, g.dmg); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
             const was = o.hp; hurt(r, o, g.dmg, p, w);
-            if (g.steal && !o.pet && p.alive && p.hp < R.hp) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
+            if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
           } }
         if (!list.length && r.phase === 'fight') { const h = World.ray(r.space, [p.x, p.y + World.eye(p), p.z], World.dir(yaw, pt), g.melee + .4, 'see'); if (h.id) hitBlock(r, h.id, g.wall, key); }
       }, Math.min(PUNCH.delay, g.gap / 2));
@@ -2033,7 +2037,7 @@ const net = (() => {
     blind(m) { game.blind(m.ms); },
     buff(m) { const p = manOf(m.id); if (!p) return; p.bigTo = m.k === 'big' ? 2 : m.k === 'small' ? .5 : 1; p.fast = m.k === 'fast';
       if (m.k) { sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, m.k === 'fast' ? '#ffe14a' : '#e0503a', 22, .1, 3.5); fx.pop(p.x, p.y + 1, p.z, 2.2, m.k === 'fast' ? 0xfff0a0 : 0xffb0a0, 260); }
-      if (m.id === id) { game.buff = m.k ? { k: m.k, until: performance.now() + m.ms, ms: m.ms } : null; if (m.k) game.say({ big: '버섯: 거대화! 몸이 두 배로 커졌어요', small: '버섯: 소형화! 몸이 반으로 작아졌어요', fast: '버섯: 빨라짐! 엄청 빨라졌어요' }[m.k], 2500); } },
+      if (m.id === id) { game.hp = m.hp; game.hpMax = m.max; game.buff = m.k ? { k: m.k, until: performance.now() + m.ms, ms: m.ms } : null; if (m.k) game.say({ big: '버섯: 거대화! 몸이 두 배로 커졌어요', small: '버섯: 소형화! 몸이 반으로 작아졌어요', fast: '버섯: 빨라짐! 엄청 빨라졌어요' }[m.k], 2500); } },
     heal(m) { const p = manOf(m.id); if (!p) return; if (m.w) { fx.burst(p.x, p.y + 1, p.z, '#d0382b', 10, .08, 2); if (m.id === id) { game.hp = m.hp; game.say(`피를 빨았어요 (+${m.n})`, 1200); } return; } sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, '#4fd08a', 14, .09, 2.5); if (m.id === id) { game.hp = m.hp; game.say('회복약을 마셨어요 (+50)'); } },
     clear() { blocks.clear(); items.clear(); shots.clear(); zones.clear(); pets.sync([]); game.built = 0; me.alive = true; for (const o of list.values()) o.man.alive = true; },
     item(m) { items.set(m.i); }, gone(m) { const i = items.remove(m.id, manOf(m.by)); if (i) sound.play('pick', i.x, i.y, i.z); },
@@ -2295,7 +2299,7 @@ const game = {
   teleport(m) { this.body = World.makeBody(m.x, m.y, m.z); yaw = me.yaw = m.yaw; this.pitch = 0; me.x = m.x; me.y = m.y; me.z = m.z; },
   phase(m) {
     const old = this.name; this.name = m.phase; this.until = m.left ? performance.now() + m.left : 0; this.winner = m.winner; this.beep = 0;
-    if (old && old !== m.phase && (m.phase === 'build' || m.phase === 'ready' || m.phase === 'lobby')) { me.alive = true; me.dead = 0; this.hp = World.HP; ui.stat(null); }
+    if (old && old !== m.phase && (m.phase === 'build' || m.phase === 'ready' || m.phase === 'lobby')) { me.alive = true; me.dead = 0; this.hp = World.HP; this.hpMax = World.HP; ui.stat(null); }
     if (m.phase === 'build') { this.built = 0; this.piece = 0; zoom = zoomNow = 0; ui.big('건설 시작!', '마음껏 짓고, 남의 것도 부수세요'); sound.play('go'); }
     if (m.phase === 'ready') { ui.big('각자 자리로!', '곧 전투가 시작돼요'); sound.play('beep'); }
     if (m.phase === 'fight') { ui.big('전투 시작!', '무기는 하나만 들 수 있어요. 섬에서 떨어지면 다쳐요'); sound.play('go'); this.cd = {}; this.slot = 1; }
@@ -2826,7 +2830,7 @@ const ui = (() => {
       text('zone', out ? '안전 구역 밖이에요! 빨간 벽 안으로 가세요' : n === 'fight' && game.zone < World.edge(space) - .02 ? '안전 구역이 좁아지고 있어요' : ''); $('zone').classList.toggle('out', out);
       show('big', now < bigT);
       show('scope', play && scope > .6 && WEAPONS[game.weapon].zoom && zoomNow === 0);
-      show('life', play && (n === 'fight' || n === 'ready')); text('hp', String(game.hp)); $('fill').style.width = game.hp / World.HP * 100 + '%'; $('fill').classList.toggle('low', game.hp <= World.HP * .3);
+      show('life', play && (n === 'fight' || n === 'ready')); text('hp', String(game.hp)); const HM = game.hpMax || World.HP; $('fill').style.width = Math.min(100, game.hp / HM * 100) + '%'; $('fill').classList.toggle('low', game.hp <= HM * .3);
       const watch0 = !me.alive && playing && net.nameOf(game.watch), wg = WEAPONS[game.weapon], gun = !!wg.ammo, no = !!(play && !wg.melee && !wg.hand && !wg.cone && blocked()); $('cross').classList.toggle('no', no); show('cross', !!watch0 && game.spy || play && (no || !(scope > .6 && wg.zoom)));
       // 남은 탄환·내구도: 오른쪽 아래에 크게, 얼마 안 남으면 조준점 밑에도
       const fight = play && n === 'fight', low = gun && game.ammo <= (wg.ammo > 3 ? wg.ammo * .25 : wg.ammo > 1 ? 1 : 0);
@@ -2836,7 +2840,7 @@ const ui = (() => {
       const cd = (game.cd[game.weapon] || 0) - now, gk = !play ? 0 : game.charge ? Math.min(1, (now - game.charge) / wg.charge) : wg.spin && fireHeld ? Math.min(1, (now - game.since) / wg.spin) : cd > 0 && wg.gap > 1000 ? 1 - cd / wg.gap : 0;
       show('gauge', gk > 0 && (gk < 1 || game.charge)); $('gaugeIn').style.width = gk * 100 + '%'; $('gaugeIn').className = game.charge ? (gk >= 1 ? 'full' : 'charge') : '';
       const bl = Math.max(0, Math.min(1, (game.blindT - now) / Math.min(900, game.blindMs))), fog = play ? zones.fog() : 0; $('haze').style.opacity = Math.max(bl, fog * .96, me.alive && game.iced > 0 ? game.nap ? .88 : .3 : 0); $('haze').style.background = bl > 0 ? '#fff' : fog > 0 ? '#b9bdc6' : game.nap ? '#0d0f1c' : '#6fc4f5';
-      markT -= dt; $('mark').style.opacity = markT > 0 ? 1 : 0; hurtT = Math.max(0, hurtT - dt * 1.4); const lowK = play && game.hp > 0 && game.hp <= World.HP * .3 ? (1 - game.hp / (World.HP * .3)) * .35 + .25 + Math.sin(now * .006) * .12 : 0; $('red').style.opacity = Math.min(1, Math.max(hurtT * .85, lowK, out ? .45 : 0));   // 딸피면 두근두근 $('from').style.opacity = hurtT;
+      markT -= dt; $('mark').style.opacity = markT > 0 ? 1 : 0; hurtT = Math.max(0, hurtT - dt * 1.4); const HM2 = game.hpMax || World.HP, lowK = play && game.hp > 0 && game.hp <= HM2 * .3 ? (1 - game.hp / (HM2 * .3)) * .35 + .25 + Math.sin(now * .006) * .12 : 0; $('red').style.opacity = Math.min(1, Math.max(hurtT * .85, lowK, out ? .45 : 0));   // 딸피면 두근두근 $('from').style.opacity = hurtT;
       // 아래쪽 칸: 건설 조각 또는 무기
       const list = !play ? [] : n === 'build' ? [...World.kinds(space).map(k => World.PIECES[k].name), '부수기'] : n === 'fight' || n === 'ready' ? [game.w ? WEAPONS[game.w].name : '', '맨손'] : [];
       const cur = n === 'build' ? game.piece : game.slot - 1, key = list.join() + cur + list.length;
