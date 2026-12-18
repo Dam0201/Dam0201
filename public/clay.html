@@ -180,6 +180,11 @@ const WEAPONS = {
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
   barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
+  // 설산: 산타가 뿌리는 선물상자 (닿으면 열린다)
+  giftR: { n: 0, name: '빨간 선물상자', dmg: 45, gap: 1, item: true, gift: true, boom: { radius: 3.5, smash: 0, push: 9 } },
+  giftG: { n: 0, name: '초록 선물상자', dmg: 0, gap: 1, item: true, gift: true },
+  giftB: { n: 0, name: '파란 선물상자', dmg: 0, gap: 1, item: true, gift: true },
+  giftY: { n: 0, name: '금색 선물상자', dmg: 0, gap: 1, item: true, gift: true },
   shroom: { n: 0, name: '버섯', item: true, gap: 1 },   // 숲에서만 떨어진다
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
@@ -523,7 +528,7 @@ const World = (() => {
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
     if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
-    if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1), p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
+    if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1) * (p.hopK || 1), p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
     const dx = (p.vx + p.kx + (bo && p.bd[0] * bo) + (belt ? belt[0] * BELT : 0)) * dt, dz = (p.vz + p.kz + (bo && p.bd[1] * bo) + (belt ? belt[1] * BELT : 0)) * dt, from = { x: p.x, y: p.y, z: p.z, h: p.h };
@@ -743,7 +748,7 @@ function attach(wss, over) {
   // ---------- 한 판의 흐름 ----------
   function setPhase(r, phase, ms) { r.phase = phase; r.until = ms ? Date.now() + ms : 0; all(r, phaseMsg(r)); }
   function start(r) {
-    r.pool = null;
+    r.pool = null; r.santa = 0; r.party = 0;
     if (r.phase !== 'lobby') return;
     while (r.players.size < Math.max(2, r.set.min)) { const b = { ws: null }; enter(r, b, '봇 ' + (people(r).filter(q => q.bot).length + 1), true); b.body = World.makeBody(0, 0, 0); b.ai = { t: 0 }; all(r, { t: 'join', p: card(b) }); }
     const seats = World.seatsOf(r.space).map((_, i) => i).sort(() => Math.random() - .5);
@@ -816,8 +821,22 @@ function attach(wss, over) {
   function dropRandom(r) { const w = r.space.map === 'forest' && Math.random() < .45 ? 'shroom' : nextWeapon(r), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
   function resettle(r) { for (const i of r.items.values()) { const to = World.floorAt(r.space, i.x, i.z, i.y); if (to !== i.to) { i.to = to; all(r, { t: 'item', i: icard(i) }); } } }
   // 저절로 줍는 것: 회복약(다쳤을 때), 같은 무기, 빈손일 때 아무거나
-  const wants = (i, p) => i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < hpTop(p) : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
+  const wants = (i, p) => W[i.w].gift ? true : i.w === 'shroom' ? !p.buff : i.w === 'potion' ? p.hp < hpTop(p) : p.bot && BOTNO.includes(i.w) ? false : p.w === i.w ? !!W[i.w].ammo && p.ammo < W[i.w].ammo * 2 : !p.w;
+  // ---------- 산타 (설산) ----------
+  const SANTA = { first: 30000, every: 45000, gifts: 9, gold: .025, fly: 7000 }, PARTY = { ms: 15000, speed: 1.45, hop: 1.5 };
+  function santa(r) {
+    const a = Math.random() * Math.PI * 2, L = World.edge(r.space) + 14; all(r, { t: 'santa', ms: SANTA.fly, a: [n(Math.cos(a) * L), n(Math.sin(a) * L)], b: [n(-Math.cos(a) * L), n(-Math.sin(a) * L)] });
+    for (let k = 0; k < SANTA.gifts; k++) setTimeout(() => { if (r.phase !== 'fight') return; const w = Math.random() < SANTA.gold ? 'giftY' : pick(['giftR', 'giftG', 'giftB']), [x, z] = World.randomIn(r.space, World.edge(r.space) - 1.5); drop(r, w, x, World.TALL - .3, z, 0); }, 800 + k * 600);
+  }
+  function gift(r, i, p) {
+    const at = [i.x, i.y + .4, i.z];
+    if (i.w === 'giftR') { all(r, { t: 'end', id: 0, w: 'barrel', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); explode(r, null, 'giftR', W.giftR, at, 1); }
+    else if (i.w === 'giftG') { const now = Date.now(), f = { id: r.uid++, kind: 'heal', x: i.x, y: Math.max(World.floorAt(r.space, i.x, i.z, i.y + .3), -2), z: i.z, r: 3, until: now + 9000, next: now, by: null, w: 'giftG' }; r.fields.push(f); all(r, fcard(f, now)); }
+    else if (i.w === 'giftB') { all(r, { t: 'end', id: 0, w: 'ice', x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); for (const o of foes(r)) if (Math.hypot(o.x - i.x, o.y - i.y, o.z - i.z) < 4.5) freeze(r, o, 3000); }
+    else if (i.w === 'giftY') { r.party = Date.now() + PARTY.ms; all(r, { t: 'party', ms: PARTY.ms, by: p.id }); }
+  }
   function take(r, i, p) {
+    if (W[i.w].gift) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); return gift(r, i, p); }
     if (i.w === 'shroom') buff(r, p, pick(BUFFS));
     else if (i.w === 'potion') { p.hp = Math.min(hpTop(p), p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
     else if (p.w === i.w) p.ammo += i.ammo;
@@ -1144,7 +1163,7 @@ function attach(wss, over) {
     const pit = b.ground && r.space.lakes.length && World.floorAt(r.space, b.x + Math.sin(go) * .9, b.z + Math.cos(go) * .9, b.y + .3) < -1;   // 앞이 초코 호수면 멈추고 다른 데로
     if (pit) { a.t = 0; b.vx = b.vz = 0; return; }
     for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
-    for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: (g1.move || 1) * (p.buff && p.buff.k === 'fast' ? FAST : 1), grip: g1.climb }, TICK / 2000);
+    for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: (g1.move || 1) * (p.buff && p.buff.k === 'fast' ? FAST : 1) * (r.party ? PARTY.speed : 1), grip: g1.climb }, TICK / 2000);
     a.still = Math.hypot(b.x - ox, b.y - oy, b.z - oz) < .03 ? (a.still || 0) + 1 : 0; if (a.still > 14) { a.t = 0; a.still = 0; }
     p.x = b.x; p.y = b.y; p.z = b.z; p.f = (b.ground ? 2 : 0) | (b.climb ? 4 : 0);
     if (r.phase === 'fight') for (const [o, c] of World.touchCake(r.space, b)) carve(r, o, c);
@@ -1200,6 +1219,7 @@ function attach(wss, over) {
         f.next = now + 300; for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.y + .9 - f.y, o.z - f.z) < 1.8) hurt(r, o, W[f.w].dmg, f.by, f.w); if (r.phase !== 'fight') return;
         for (const o of [...r.space.objs.values()]) if (o.boxes.some(q => Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[1] - f.y, 0, f.y - q[4]), Math.max(q[2] - f.z, 0, f.z - q[5])) < 3)) hitBlock(r, o.id, 40, 'hole', [f.x, f.y, f.z], 1.1);
       }
+      if (f.kind === 'heal') { if (now >= f.next) { f.next = now + 500; for (const o of alive(r)) if (Math.hypot(o.x - f.x, o.z - f.z) < f.r && o.y > f.y - .6 && o.y < f.y + 2) mend(r, o, 6, 'gift'); } continue; }
       if (f.kind !== 'fire' || now < f.next) continue; f.next = now + 400;
       if (r.phase === 'fight') for (const o of [...r.space.objs.values()]) if (vsOf('molotov', o).k === Infinity && o.boxes.some(q => q[1] < f.y + 1.2 && q[4] > f.y - .6 && Math.hypot(Math.max(q[0] - f.x, 0, f.x - q[3]), Math.max(q[2] - f.z, 0, f.z - q[5])) < f.r)) hitBlock(r, o.id, 1, 'molotov');   // 불길에 닿은 나무·풀·눈·얼음
       for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.z - f.z) < f.r && o.y > f.y - .6 && o.y < f.y + 1.2) { ignite(o, f.by, 700, f.w); hurt(r, o, W[f.w].dmg, f.by, f.w); }
@@ -1231,12 +1251,16 @@ function attach(wss, over) {
   function tick(r, now) {
     if (r.until && now >= r.until) advance(r, now);
     if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
+    if (r.phase !== 'fight' && r.party) { r.party = 0; all(r, { t: 'party', ms: 0 }); }
     for (const p of people(r)) if (p.bot) think(r, p, now);
     for (const i of [...r.items.values()]) { if (i.y > i.to) i.y = Math.max(i.to, i.y - 5 * TICK / 1000); if (i.to < -5 && i.y < -1) { r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: 0 }); } }
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
       flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
+      if (r.space.map === 'snow') { if (!r.santa) r.santa = now + SANTA.first; else if (now > r.santa) { r.santa = now + SANTA.every; santa(r); } }
+      if (r.party && now > r.party) { r.party = 0; all(r, { t: 'party', ms: 0 }); }
+      for (const p of people(r)) if (p.body) p.body.hopK = r.party ? PARTY.hop : 1;
       if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
       r.zone = World.edge(r.space) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime));
@@ -1260,7 +1284,7 @@ function attach(wss, over) {
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
   wss.on('close', () => { clearInterval(loop); clearInterval(ping); });
-  return { rooms, dropTest: drop, hurt, dropRandom };
+  return { rooms, dropTest: drop, hurt, dropRandom, santa };
 }
 module.exports = { attach };
 
@@ -1426,6 +1450,8 @@ const gunMat = new THREE.MeshLambertMaterial({ vertexColors: true }), gunGeo = {
 function part(g, m, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; g.add(b); return b; }
 // 총구가 +z 를 향한다. 손잡이가 원점
 // 한 번 만든 모양은 한 덩어리로 합쳐 두고 같이 쓴다
+// 선물상자: 상자 + 두 줄 리본 + 위에 나비 리본
+function gift(g, a, b) { part(g, a, .3, .26, .3, 0, .13, 0); part(g, b, .32, .27, .06, 0, .13, 0); part(g, b, .06, .27, .32, 0, .13, 0); part(g, a, .33, .05, .33, 0, .28, 0); for (const s of [-1, 1]) blob(g, b, .05, s * .05, .32, 0).scale.set(1.2, .8, .6); }
 function gunModel(w) {
   if (!gunGeo[w]) {
     const src = gunParts(w); if (!src) return null; const pos = [], nor = [], col = [];
@@ -1501,6 +1527,7 @@ const MODELS = {
   lance: g => { tube(g, M.wood, .03, .03, .3, 0, 0, -.02); geoAdd(g, new THREE.ConeGeometry(.13, .14, 18, 1, true), M.gold, 0, 0, .2, Math.PI / 2); for (let i = 0; i < 4; i++) geoAdd(g, new THREE.CylinderGeometry(.075 - i * .017, .092 - i * .017, .36, 16), i % 2 ? M.white : M.blue, 0, 0, .44 + i * .36, Math.PI / 2); geoAdd(g, new THREE.ConeGeometry(.024, .2, 12), M.steel, 0, 0, 1.94, Math.PI / 2); },
   fan: g => { tube(g, M.wood, .016, .016, .1, 0, 0, 0); for (let i = 0; i < 9; i++) { const a = -1.1 + i * .275; part(g, i % 2 ? M.red : M.white, .1, .006, .34, Math.sin(a) * .2, .02, .06 + Math.cos(a) * .2, 0, a, 0); part(g, M.wood, .012, .01, .3, Math.sin(a) * .13, .015, .04 + Math.cos(a) * .13, 0, a, 0); } blob(g, M.gold, .02, 0, .02, 0); },
   gauntlet: g => { part(g, M.gold, .11, .05, .12, 0, .02, .04); for (let i = 0; i < 4; i++) part(g, M.gold, .022, .024, .085, -.045 + i * .03, .03, .14); part(g, M.gold, .026, .026, .07, .07, .02, .06, 0, .6, 0); tube(g, M.gold, .066, .06, .12, 0, .02, -.08); blob(g, M.red, .022, 0, .05, .04); },
+  giftR: g => gift(g, M.red, M.gold), giftG: g => gift(g, M.green, M.white), giftB: g => gift(g, M.blue, M.white), giftY: g => gift(g, M.gold, M.red),
   hammer: g => { part(g, M.wood, .035, .34, .035, 0, .12, 0); part(g, M.mid, .09, .09, .2, 0, .3, .02); },
   arrow: g => { tube(g, M.wood, .012, .012, .6, 0, 0, 0, 6); part(g, M.steel, .035, .035, .08, 0, 0, .32); part(g, M.red, .07, .01, .1, 0, 0, -.28); part(g, M.red, .01, .07, .1, 0, 0, -.28); },
   missile: g => { tube(g, M.red, .06, .06, .34, 0, 0, 0); geoAdd(g, new THREE.ConeGeometry(.06, .14, 12), M.white, 0, 0, .24, Math.PI / 2); part(g, M.dark, .2, .015, .1, 0, 0, -.14); part(g, M.dark, .015, .2, .1, 0, 0, -.14); }
@@ -1896,6 +1923,77 @@ const coins = (() => {
     }
   };
 })();
+// ---------- 산타: 썰매를 타고 하늘을 지나가고, 금색 선물이면 맵 가운데에서 루돌프와 말춤 파티 ----------
+const xmas = (() => {
+  const m = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7 }), RED = m(0xd23a3a), WHITE = m(0xf6f6f2), SKIN = m(0xf2c7a5), BLACK = m(0x26262b), BROWN = m(0x8a5a36), DARK = m(0x5b3a22), GOLD = m(0xe0b040), NOSE = new THREE.MeshBasicMaterial({ color: 0xff2a2a }), EYE = m(0x1a1a1a);
+  const S = new THREE.SphereGeometry(1, 18, 14), C = new THREE.CylinderGeometry(1, 1, 1, 14), K = new THREE.ConeGeometry(1, 1, 16);
+  const mesh = (g, geo, mt, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; };
+  const limb = (g, mt, x, y, len, w, hand) => { const j = new THREE.Group(); j.position.set(x, y, 0); mesh(j, C, mt, 0, -len / 2, 0, w, len, w); if (hand) mesh(j, S, hand, 0, -len, 0, w * 1.25, w * 1.25, w * 1.25); g.add(j); return j; };
+  // 서서 춤추는 산타
+  function santaMan() {
+    const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+    mesh(b, S, RED, 0, 1.05, 0, .42, .5, .38); mesh(b, C, BLACK, 0, .95, 0, .43, .08, .39); mesh(b, C, GOLD, 0, .95, .38, .09, .09, .02, Math.PI / 2);
+    mesh(b, S, SKIN, 0, 1.68, 0, .23, .23, .23); mesh(b, S, WHITE, 0, 1.55, .1, .22, .22, .14); mesh(b, S, EYE, -.08, 1.73, .2, .025, .025, .02); mesh(b, S, EYE, .08, 1.73, .2, .025, .025, .02); mesh(b, S, SKIN, 0, 1.66, .23, .05, .045, .04);
+    mesh(b, C, WHITE, 0, 1.86, 0, .25, .08, .25); mesh(b, K, RED, .05, 2.08, -.04, .21, .4, .21, -.35); mesh(b, S, WHITE, .05, 2.27, -.13, .07, .07, .07);
+    const arms = [limb(b, RED, -.38, 1.38, .5, .09, WHITE), limb(b, RED, .38, 1.38, .5, .09, WHITE)], legs = [limb(g, BLACK, -.15, .62, .6, .11, BLACK), limb(g, BLACK, .15, .62, .6, .11, BLACK)];
+    return { g, b, arms, legs };
+  }
+  // 두 발로 선 루돌프 (빛나는 빨간 코)
+  function rudolph(stand) {
+    const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+    mesh(b, S, BROWN, 0, 1.02, 0, .34, .46, .32); mesh(b, S, m(0xd9b48a), 0, .98, .2, .22, .3, .14);
+    mesh(b, S, BROWN, 0, 1.62, .03, .21, .22, .21); mesh(b, S, BROWN, 0, 1.56, .2, .12, .1, .15); mesh(b, S, NOSE, 0, 1.58, .35, .06, .06, .06); mesh(b, S, EYE, -.08, 1.7, .17, .028, .028, .02); mesh(b, S, EYE, .08, 1.7, .17, .028, .028, .02);
+    for (const s of [-1, 1]) { mesh(b, S, BROWN, s * .2, 1.72, -.02, .09, .04, .05, 0, 0, s * .5); const a = new THREE.Group(); a.position.set(s * .1, 1.8, -.02); a.rotation.z = -s * .35; mesh(a, C, DARK, 0, .16, 0, .025, .32, .025); mesh(a, C, DARK, s * .07, .24, 0, .02, .16, .02, 0, 0, -s * .9); mesh(a, C, DARK, s * -.04, .3, 0, .02, .12, .02, 0, 0, s * .7); b.add(a); }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff4040, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.set(0, 1.58, .38); glow.scale.setScalar(.35); b.add(glow);
+    const arms = [limb(b, BROWN, -.32, 1.32, .48, .075, DARK), limb(b, BROWN, .32, 1.32, .48, .075, DARK)], legs = [limb(g, BROWN, -.13, .62, .6, .09, DARK), limb(g, BROWN, .13, .62, .6, .09, DARK)];
+    return { g, b, arms, legs };
+  }
+  // 썰매를 끄는 네발 순록
+  function deer(red) { const g = new THREE.Group(); mesh(g, S, BROWN, 0, .7, 0, .22, .22, .45); mesh(g, S, BROWN, 0, 1.05, .45, .14, .15, .17); mesh(g, S, red ? NOSE : BLACK, 0, 1.02, .62, .05, .05, .05); for (const s of [-1, 1]) { mesh(g, C, DARK, s * .08, 1.3, .4, .02, .3, .02, -.3, 0, s * .5); for (const f of [-1, 1]) mesh(g, C, BROWN, s * .12, .35, f * .28, .05, .45, .05); } return g; }
+  function sleigh() {
+    const g = new THREE.Group(); mesh(g, new THREE.BoxGeometry(1, 1, 1), RED, 0, .55, 0, 1.2, .55, 1.6); mesh(g, new THREE.BoxGeometry(1, 1, 1), RED, 0, .95, -.6, 1.2, .5, .4); for (const s of [-1, 1]) mesh(g, C, GOLD, s * .55, .12, 0, .05, 2, .05, Math.PI / 2);
+    const s = santaMan(); s.g.scale.setScalar(.8); s.g.position.set(0, .15, -.1); s.arms.forEach(a => a.rotation.x = -1.1); s.legs.forEach(l => l.rotation.x = -1.4); g.add(s.g); mesh(g, S, m(0x7a3fb0), .3, 1.1, -.55, .35, .4, .3);
+    for (let i = 0; i < 4; i++) { const d = deer(i === 0); d.position.set(i === 0 ? 0 : (i % 2 ? -.4 : .4), .3, 2.2 + Math.ceil(i / 2) * 1.3 + (i === 0 ? 1.4 : 0)); d.userData.i = i; g.add(d); } return g;
+  }
+  let fly = null, party = null;
+  const beams = [0xff3df0, 0x3dd8ff, 0xfff03d, 0x6dff6a, 0xff8a3d, 0x8a6bff], beamGeo = new THREE.ConeGeometry(3, 26, 24, 1, true); beamGeo.translate(0, -13, 0);
+  return {
+    fly(m) { if (fly) scene.remove(fly.g); const g = sleigh(); g.scale.setScalar(1.4); scene.add(g); fly = { g, a: m.a, b: m.b, t: 0, ms: m.ms / 1000, bell: 0 }; },
+    party(ms) {
+      if (party) { scene.remove(party.g); party = null; } if (!ms) return;
+      const g = new THREE.Group(), y = Math.max(0, World.floorAt(blocks.space, 0, 0, 30)); g.position.set(0, y, 0); scene.add(g);
+      const a = santaMan(), b = rudolph(); a.g.scale.setScalar(1.7); b.g.scale.setScalar(1.7); a.g.position.x = -1.7; b.g.position.x = 1.7; g.add(a.g, b.g);
+      const lights = new THREE.Group(); lights.position.y = 15; g.add(lights); const bl = beams.map((c, i) => { const o = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); o.userData.a = i / beams.length * Math.PI * 2; lights.add(o); return o; });
+      const ball = mesh(g, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xdfe6f2, emissive: 0x8090a8, flatShading: true }), 0, 15, 0, .9, .9, .9);
+      const spots = beams.concat(beams).map((c, i) => { const o = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); o.rotation.x = -Math.PI / 2; o.userData.a = i * 1.3; g.add(o); return o; });
+      const amb = new THREE.AmbientLight(0xff00ff, 0); g.add(amb);
+      party = { g, d: [a, b], bl, ball, spots, amb, t: 0, life: ms / 1000, step: -1 };
+    },
+    draw(dt) {
+      if (fly) {   // 썰매가 하늘을 가로지른다
+        fly.t += dt; const u = fly.t / fly.ms; if (u > 1) { scene.remove(fly.g); fly = null; }
+        else { const x = fly.a[0] + (fly.b[0] - fly.a[0]) * u, z = fly.a[1] + (fly.b[1] - fly.a[1]) * u; fly.g.position.set(x, 16 + Math.sin(u * Math.PI) * 3 + Math.sin(fly.t * 3) * .3, z); fly.g.rotation.y = Math.atan2(fly.b[0] - fly.a[0], fly.b[1] - fly.a[1]);
+          fly.g.children.forEach(c => { if (c.userData.i !== undefined) c.position.y = .3 + Math.abs(Math.sin(fly.t * 8 + c.userData.i)) * .25; }); if (Math.random() < dt * 30) fx.burst(x, fly.g.position.y, z, Math.random() < .5 ? '#fff6c0' : '#ffffff', 1, .1, 1); if ((fly.bell -= dt) < 0) { fly.bell = 1.1; sound.play('jingle'); } }
+      }
+      if (!party) return;
+      const p = party; p.t += dt; if (p.t > p.life) { scene.remove(p.g); party = null; return; }
+      const beat = p.t * 128 / 60, ph = beat % 1, b = Math.floor(beat), bar = Math.floor(beat / 8) % 2, fade = Math.min(1, p.t / .6, (p.life - p.t) / .8);
+      if (b !== p.step) { p.step = b; sound.play('kick'); sound.play('bass'); if (b % 2) sound.play('clap'); sound.play(b % 4 < 2 ? 'synA' : 'synB'); setTimeout(() => sound.play('hat'), 234); }
+      // 말춤: 고삐 잡듯 두 손을 앞으로 모으고 깡충깡충, 한 소절마다 한 손을 머리 위로 빙빙
+      p.d.forEach((d, i) => {
+        const hop = Math.abs(Math.sin(Math.PI * beat)), side = Math.sin(Math.PI * beat / 4) * .6;
+        d.g.position.y = hop * .28; d.g.position.x = (i ? 1.7 : -1.7) + side; d.g.rotation.y = Math.sin(p.t * .5) * .6;
+        d.legs[0].rotation.x = Math.sin(Math.PI * beat) * .6; d.legs[1].rotation.x = -Math.sin(Math.PI * beat) * .6; d.b.rotation.z = Math.sin(Math.PI * beat) * .06; d.b.position.y = -hop * .05;
+        const [L, R] = d.arms, bob = Math.sin(Math.PI * 2 * beat) * .12;
+        L.rotation.set(-1.35 + bob, 0, .5); if (bar) R.rotation.set(-2.9, 0, -.2 + Math.sin(p.t * 9) * .35); else R.rotation.set(-1.35 + bob, 0, -.5);
+      });
+      p.bl.forEach((o, i) => { o.material.opacity = .17 * fade; const a = o.userData.a + p.t * .9; o.rotation.set(Math.sin(p.t * 1.3 + i) * .45 + .55, a, 0, 'YXZ'); });
+      p.ball.rotation.y += dt * 1.5; p.amb.color.setHSL((beat / 8) % 1, 1, .5); p.amb.intensity = (.35 + .35 * (1 - ph)) * fade;
+      p.spots.forEach((o, i) => { const a = o.userData.a + p.t * (.4 + i * .05), d = 4 + (i * 3.7 % 16); o.position.set(Math.cos(a) * d, .06, Math.sin(a) * d); o.material.opacity = (.25 + .25 * (1 - ph)) * fade; });
+      if (Math.random() < dt * 20) fx.burst((Math.random() - .5) * 20, 14 * Math.random() + 1, (Math.random() - .5) * 20, '#' + new THREE.Color().setHSL(Math.random(), 1, .65).getHexString(), 1, .08, 1);
+    }
+  };
+})();
 // ---------- 날아가는 무기 (맞는 건 서버가 정하고, 여기선 같은 길로 날아가는 모습만) ----------
 const shots = (() => {
   const map = new Map(), balls = [], darts = [], geo = new THREE.SphereGeometry(1, 24, 16), glow = {}; let fake = -1;
@@ -1956,12 +2054,14 @@ const shots = (() => {
 const zones = (() => {
   const map = new Map(), gates = new Map(), puffGeo = new THREE.SphereGeometry(1, 14, 10), disc = new THREE.CircleGeometry(1, 28), hoop = new THREE.RingGeometry(.72, .9, 32), face = new THREE.CircleGeometry(.74, 28);
   const smokeMat = new THREE.MeshLambertMaterial({ color: 0xc2c6cf, emissive: 0x3a3c42, side: THREE.DoubleSide }), fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a1e, transparent: true, opacity: .45, depthWrite: false }), cols = [0x2f8fe8, 0xf08a1e].map(c => [new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .4, side: THREE.DoubleSide, depthWrite: false })]);
+  const healMat = new THREE.MeshBasicMaterial({ color: 0x5fe08f, transparent: true, opacity: .35, depthWrite: false }), healRing = new THREE.MeshBasicMaterial({ color: 0xb8ffd0, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false });
   const black = new THREE.MeshBasicMaterial({ color: 0x05030a }), swirl = new THREE.MeshBasicMaterial({ color: 0x9a5be0, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }), aura = new THREE.MeshBasicMaterial({ color: 0x2a1148, transparent: true, opacity: .3, depthWrite: false }), ringGeo = [1.3, 1.75, 2.3].map(r => new THREE.RingGeometry(r, r + .16, 40, 1, 0, 5));
   return {
     add(m) {
       const g = new THREE.Group(), parts = [];
       if (m.kind === 'smoke') for (let i = 0; i < 16; i++) { const a = i * 2.4, d = m.r * .72 * Math.sqrt(i / 16), s = new THREE.Mesh(puffGeo, smokeMat); s.position.set(Math.cos(a) * d, .5 + (i * 7 % 5) * .55, Math.sin(a) * d); s.userData.r = m.r * (.34 + (i % 3) * .06); parts.push(s); g.add(s); }
       else if (m.kind === 'hole') { const s = new THREE.Mesh(puffGeo, black); g.add(s); const h = new THREE.Mesh(puffGeo, aura); h.scale.setScalar(1.7); g.add(h); for (const [i, q] of ringGeo.entries()) { const o = new THREE.Mesh(q, swirl); o.rotation.set(-1.25 + i * .14, i * .2, 0); g.add(o); parts.push(o); } sound.play('hole', m.x, m.y, m.z); }
+      else if (m.kind === 'heal') { const d = new THREE.Mesh(disc, healMat); d.rotation.x = -Math.PI / 2; d.position.y = .04; d.scale.setScalar(m.r); g.add(d); const o = new THREE.Mesh(hoop, healRing); o.rotation.x = -Math.PI / 2; o.position.y = .05; o.scale.setScalar(m.r * 1.1); g.add(o); parts.push(o); sound.play('drink', m.x, m.y, m.z); }
       else { const d = new THREE.Mesh(disc, fireMat); d.rotation.x = -Math.PI / 2; d.position.y = .03; d.scale.setScalar(m.r); g.add(d); }
       g.position.set(m.x, m.y, m.z); scene.add(g); map.set(m.id, { ...m, g, parts, age: 0, life: m.ms / 1000 });
     },
@@ -1985,6 +2085,7 @@ const zones = (() => {
           f.g.scale.setScalar(Math.max(.01, k)); f.parts.forEach((s, i) => s.rotateZ(dt * (7 - i * 1.6))); if ((f.hiss = (f.hiss || 1) - dt) < 0) { f.hiss = .9; sound.play('hum', f.x, f.y, f.z); }
           for (let i = Math.random() < dt * 60 ? 2 : 0; i--;) { const a = Math.random() * 7, e = (Math.random() - .5) * 2, d = f.r * (.4 + Math.random() * .5); fx.suck(f.x + Math.cos(a) * d, f.y + e * d * .5, f.z + Math.sin(a) * d, f); }
         }
+        else if (f.kind === 'heal') { f.g.scale.setScalar(Math.max(.01, k)); f.parts[0].scale.setScalar(f.r * (1.02 + .08 * Math.sin(f.age * 4))); if (Math.random() < dt * 25) { const a = Math.random() * 7, d = Math.sqrt(Math.random()) * f.r; fx.burst(f.x + Math.cos(a) * d, f.y + .2, f.z + Math.sin(a) * d, Math.random() < .5 ? '#7cf0a6' : '#e8fff0', 1, .07, 1.6); } }
         else { f.g.scale.setScalar(Math.max(.01, k)); if (Math.random() < dt * 45) { const a = Math.random() * 7, d = Math.sqrt(Math.random()) * f.r * k; fx.flame(f.x + Math.cos(a) * d, f.y + .1, f.z + Math.sin(a) * d); } if ((f.hiss = (f.hiss || 0) - dt) < 0) { f.hiss = .5; sound.play('burn', f.x, f.y, f.z); } }
       }
     }
@@ -2047,7 +2148,10 @@ const sound = (() => {
     katana: [.3, r => { hiss('bandpass', 1500 * r, 5600 * r, 2.4, .24, 2.6, 0, .1); tone(3900 * r, 3300 * r, .3, .05, 'triangle', .06); }], bat: [.2, r => hiss('bandpass', 260 * r, 900 * r, 1.2, .28, 3.4, 0, .13)], claws: [.1, r => { for (const a of [0, .03, .06]) hiss('bandpass', 2300 * r, 5200 * r, 3, .09, 1.1, a, .03); }], saw: [.1, r => { tone(95 * r, 85 * r, .12, .45, 'sawtooth'); tone(190 * r, 160 * r, .12, .2, 'square'); }], duck: [.1, r => { tone(950 * r, 620 * r, .07, .3, 'square'); tone(1400 * r, 900 * r, .06, .16, 'sawtooth'); }], shield: [.2, r => hiss('bandpass', 300 * r, 700 * r, 1.2, .24, 2.6, 0, .1)], block: [.6, r => { tone(820 * r, 640, .3, .4, 'triangle'); tone(1930 * r, 1700, .22, .2, 'triangle'); hiss('highpass', 3000, 2000, .6, .06, .6); }],
     broke: [.3, r => { for (const a of [0, .05, .11]) hiss('bandpass', (2400 - a * 9000) * r, 700, 2.5, .07, .9, a); tone(300 * r, 90, .16, .4, 'triangle'); }], glass: [.4, r => { for (const a of [0, .03, .07, .12]) tone((3200 + a * 9000) * r, 2400, .1, .16, 'triangle', a); hiss('highpass', 4800, 2600, .7, .2, .8); hiss('lowpass', 900, 200, .7, .6, .9, .05); }], bang: [1, r => { gun(1.3, .9, 1, .5, 1.2 * r); tone(3600, 3500, 1.2, .12); }], fizz: [.3, () => hiss('highpass', 2600, 1800, .6, 1.4, .6, 0, .1)],
     drink: [.1, r => { for (const a of [0, .12, .24]) tone(330 * r, 560 * r, .09, .4, 'sine', a); tone(880, 1320, .3, .2, 'triangle', .34); }],     grenade: [.5, r => { tone(210 * r, 70, .14, .9); hiss('lowpass', 1600, 400, .8, .14, 1.2); }], paint: [.35, r => { tone(420 * r, 150, .07, .6, 'triangle'); hiss('lowpass', 1500 * r, 500, .9, .08, 1); }], splat: [.2, r => { hiss('lowpass', 1300 * r, 260, 1.4, .16, 1.6); tone(240 * r, 90, .1, .4); }], finger: [.2, r => { tone(760 * r, 190 * r, .12, .55, 'triangle'); hiss('bandpass', 1100 * r, 500, 1.5, .06, .7); }], summon: [.6, r => { for (const [a, f] of [[0, 392], [.09, 494], [.18, 659]]) tone(f * r, f * r * 1.02, .2, .28, 'triangle', a); }], sleep: [.3, r => { hiss('bandpass', 2600 * r, 900, 2, .13, 1); tone(880 * r, 440 * r, .3, .2, 'sine', .04); }],
-    hole: [1, r => { tone(420 * r, 32, 1.1, .9, 'sawtooth'); hiss('bandpass', 2600, 120, 1.2, 1.1, 1.4, 0, .4); }], hum: [.5, () => tone(52, 46, 1, .6, 'sine')], blood: [.3, r => { hiss('bandpass', 900 * r, 3600 * r, 2, .24, 2.6, 0, .1); tone(150 * r, 90, .22, .3, 'triangle', .05); }], nap: [.2, () => { tone(520, 260, .7, .22); tone(390, 195, .8, .16, 'triangle', .2); }], wind: [.2, r => { hiss('bandpass', 300 * r, 1400 * r, 1.5, .5, 1.6, 0, .1); hiss('bandpass', 900 * r, 2600 * r, 3, .35, .6, .05, .08); }], snap: [.1, r => { tone(2600 * r, 1900, .03, .7, 'triangle'); hiss('highpass', 3000, 2000, .7, .04, .8); }], coin: [.1, r => { for (const a of [0, .1, .2, .3, .45, .6]) tone(3200 * r, 3100 * r, .08, .12, 'sine', a); }], ding: [.2, () => { tone(1568, 1568, .5, .35, 'triangle'); tone(2093, 2093, .6, .2, 'sine', .08); }], poof: [.2, r => hiss('lowpass', 1400 * r, 300, .7, .2, 1, 0, .02)], squish: [.08, r => { hiss('lowpass', 900 * r, 180, 1.1, .18, .9, 0, .03); tone(170 * r, 95 * r, .14, .35, 'sine', .01); }], boing: [.12, r => { tone(180 * r, 520 * r, .09, .5, 'sine'); tone(520 * r, 260 * r, .22, .35, 'triangle', .08); }], goo: [.3, r => { hiss('lowpass', 700 * r, 120, 1.4, .35, 1.2, 0, .02); tone(120 * r, 60, .3, .5); }],
+    hole: [1, r => { tone(420 * r, 32, 1.1, .9, 'sawtooth'); hiss('bandpass', 2600, 120, 1.2, 1.1, 1.4, 0, .4); }], hum: [.5, () => tone(52, 46, 1, .6, 'sine')], blood: [.3, r => { hiss('bandpass', 900 * r, 3600 * r, 2, .24, 2.6, 0, .1); tone(150 * r, 90, .22, .3, 'triangle', .05); }], nap: [.2, () => { tone(520, 260, .7, .22); tone(390, 195, .8, .16, 'triangle', .2); }], wind: [.2, r => { hiss('bandpass', 300 * r, 1400 * r, 1.5, .5, 1.6, 0, .1); hiss('bandpass', 900 * r, 2600 * r, 3, .35, .6, .05, .08); }], jingle: [.3, r => { for (const a of [0, .13, .26, .42, .55, .68, .84]) { tone(2500 * r, 2450 * r, .14, .16, 'triangle', a); tone(3750 * r, 3700 * r, .09, .07, 'sine', a + .01); } }],
+    kick: [0, () => { tone(160, 42, .2, .95, 'sine'); }], hat: [0, () => hiss('highpass', 7000, 9000, 1, .045, .22)], clap: [0, () => hiss('bandpass', 1500, 1200, 1.2, .12, .5)],
+    synA: [0, () => { for (const f of [392, 494, 587]) tone(f, f, .16, .1, 'square'); }], synB: [0, () => { for (const f of [440, 523, 659]) tone(f, f, .16, .1, 'square'); }], bass: [0, () => tone(98, 98, .22, .4, 'sawtooth')],
+    snap: [.1, r => { tone(2600 * r, 1900, .03, .7, 'triangle'); hiss('highpass', 3000, 2000, .7, .04, .8); }], coin: [.1, r => { for (const a of [0, .1, .2, .3, .45, .6]) tone(3200 * r, 3100 * r, .08, .12, 'sine', a); }], ding: [.2, () => { tone(1568, 1568, .5, .35, 'triangle'); tone(2093, 2093, .6, .2, 'sine', .08); }], poof: [.2, r => hiss('lowpass', 1400 * r, 300, .7, .2, 1, 0, .02)], squish: [.08, r => { hiss('lowpass', 900 * r, 180, 1.1, .18, .9, 0, .03); tone(170 * r, 95 * r, .14, .35, 'sine', .01); }], boing: [.12, r => { tone(180 * r, 520 * r, .09, .5, 'sine'); tone(520 * r, 260 * r, .22, .35, 'triangle', .08); }], goo: [.3, r => { hiss('lowpass', 700 * r, 120, 1.4, .35, 1.2, 0, .02); tone(120 * r, 60, .3, .5); }],
     boost: [.4, r => { tone(260 * r, 1100 * r, .3, .35, 'sawtooth'); hiss('bandpass', 700, 4200, 1.4, .4, 1.6, 0, .05); }], pad: [.4, r => { tone(170 * r, 720 * r, .28, .7, 'triangle'); }], charge: [.1, () => tone(130, 900, 1.5, .22, 'sawtooth')], spin: [.1, () => tone(60, 240, .7, .3, 'sawtooth')],
     bomb: [.1, r => hiss('bandpass', 300 * r, 1100 * r, 1.3, .25, 3, 0, .1)], boom: [1.2, r => { gun(1, 1.8, 1.9, 1.5, .4 * r); tone(60 * r, 24, 1.2, 1.5); hiss('lowpass', 1400, 90, .5, 1.4, 1, .05); }],
     slide: [.2, r => { hiss('bandpass', 900 * r, 300 * r, .8, .7, 1.6, 0, .06); hiss('lowpass', 500, 160, .7, .6, .6, 0, .04); }],
@@ -2344,6 +2448,8 @@ const net = (() => {
     b(m) { blocks.add(m.b, true); if (m.b[6] === id) game.built++; sound.play('put', m.b[2], m.b[3], m.b[4]); },
     bh(m) { const o = blocks.hurt(m.id, m.hp); if (!o) return; if (m.how === 'mend') { fx.burst(o.x, o.y + .6, o.z, '#bfeaff', 6, .08, 1.5); return; } sound.play('crack', o.x, o.y, o.z); },
     cut(m) { blocks.cut(m.id, m.c); },
+    santa(m) { xmas.fly(m); game.say('🎅 산타가 선물상자를 뿌리고 가요!', 3000); },
+    party(m) { game.party = m.ms ? performance.now() + m.ms : 0; xmas.party(m.ms); if (m.ms) game.say(`🎉 ${m.by === id ? '내가' : nameOf(m.by) + ' 님이'} 금색 선물상자를 열었어요! 파티 타임 — 모두 빨라지고 높이 뛰어요`, 4000); },
     coin(m) { const p = manOf(m.id); if (!p) return; sound.play('snap', p.x, p.y + 1.5, p.z); if (m.id !== id) { p.hit = 0; p.hitSide = 1; } coins.add(p.x + Math.sin(p.yaw) * .8, p.y + 1.6 * (p.big || 1), p.z + Math.cos(p.yaw) * .8, m.up);
       setTimeout(() => game.say(m.up ? (m.to === id ? '앞면 👍 … 가장 가까운 내가 탈락!' : '동전 앞면 👍 가장 가까운 사람이 탈락!') : (m.id === id ? '뒷면 👎 … 내가 탈락!' : '동전 뒷면 👎 던진 사람이 탈락!')), 1700); },
     bx(m) { const o = blocks.remove(m.id); if (!o) return; if (o.by === id) game.built--;
@@ -2376,7 +2482,7 @@ const net = (() => {
     buff(m) { const p = manOf(m.id); if (!p) return; p.bigTo = m.k === 'big' ? 2 : m.k === 'small' ? .5 : 1; p.fast = m.k === 'fast'; p.star = m.k === 'star';
       if (m.k) { sound.play('drink', p.x, p.y + 1, p.z); if (m.k === 'star') for (const c of ['#ff4f5e', '#ffb03a', '#ffe14a', '#4fd08a', '#3fa8ff', '#9a6bff']) fx.burst(p.x, p.y + 1, p.z, c, 6, .1, 3.5); else fx.burst(p.x, p.y + 1, p.z, m.k === 'fast' ? '#ffe14a' : '#e0503a', 22, .1, 3.5); fx.pop(p.x, p.y + 1, p.z, 2.2, m.k === 'fast' ? 0xfff0a0 : 0xffb0a0, 260); }
       if (m.id === id) { game.hp = m.hp; game.hpMax = m.max; game.buff = m.k ? { k: m.k, until: performance.now() + m.ms, ms: m.ms } : null; if (m.k) game.say({ big: '버섯: 거대화! 몸이 두 배로 커졌어요', small: '버섯: 소형화! 몸이 반으로 작아졌어요', fast: '버섯: 빨라짐! 엄청 빨라졌어요', star: '버섯: 무적! 무지개로 빛나는 동안 아무 피해도 안 받아요' }[m.k], 2500); } },
-    heal(m) { const p = manOf(m.id); if (!p) return; if (m.w) { fx.burst(p.x, p.y + 1, p.z, '#d0382b', 10, .08, 2); if (m.id === id) { game.hp = m.hp; game.say(`피를 빨았어요 (+${m.n})`, 1200); } return; } sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, '#4fd08a', 14, .09, 2.5); if (m.id === id) { game.hp = m.hp; game.say('회복약을 마셨어요 (+50)'); } },
+    heal(m) { const p = manOf(m.id); if (!p) return; if (m.w === 'gift') { fx.burst(p.x, p.y + 1, p.z, '#6fe39a', 4, .06, 1.5); if (m.id === id) game.hp = m.hp; return; } if (m.w) { fx.burst(p.x, p.y + 1, p.z, '#d0382b', 10, .08, 2); if (m.id === id) { game.hp = m.hp; game.say(`피를 빨았어요 (+${m.n})`, 1200); } return; } sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, '#4fd08a', 14, .09, 2.5); if (m.id === id) { game.hp = m.hp; game.say('회복약을 마셨어요 (+50)'); } },
     clear() { blocks.clear(); items.clear(); shots.clear(); zones.clear(); pets.sync([]); game.built = 0; me.alive = true; for (const o of list.values()) o.man.alive = true; },
     item(m) { items.set(m.i); }, gone(m) { const i = items.remove(m.id, manOf(m.by)); if (i) sound.play('pick', i.x, i.y, i.z); },
     punch(m) { const o = list.get(m.id); if (o) { if (o.man.hit > .45) { o.man.hit = 0; o.man.hitSide = m.w === 'fist' || m.w === 'glove' || m.w === 'claws' ? -o.man.hitSide : 1; } sound.play(m.w, o.man.x, o.man.y, o.man.z); } },
@@ -2962,7 +3068,8 @@ function tick() {
       if (game.rushOn) { b.bt = Math.max(b.bt || 0, .55); b.bd = [Math.sin(yaw), Math.cos(yaw)]; if (Math.random() < DT * 25) fx.burst(b.x, b.y + .1, b.z, '#d9d2c4', 1, .1, 1.2); }
       else if (want && t < game.rushCd) game.say('돌진 충전 중… ' + Math.ceil((game.rushCd - t) / 1000) + '초', 300);
     }
-    b.big = me.size || 1; zones.pull(b, DT); const was = b.vy; World.step(space, b, { f, s, yaw, jump: !stop && !me.reach && (on('jump') || touchJump), run: !game.charge && (on('run') || stick.run), mul: (wg.move || 1) * (game.buff && game.buff.k === 'fast' ? 1.9 : 1), grip: wg.climb, duck: on('duck') || touchDuck, slow: victim ? 1.6 : me.reach || scope > .5 ? 2.8 : 0 }, DT);
+    b.hopK = game.party > performance.now() ? 1.5 : 1;
+    b.big = me.size || 1; zones.pull(b, DT); const was = b.vy; World.step(space, b, { f, s, yaw, jump: !stop && !me.reach && (on('jump') || touchJump), run: !game.charge && (on('run') || stick.run), mul: (wg.move || 1) * (game.buff && game.buff.k === 'fast' ? 1.9 : 1) * (game.party > performance.now() ? 1.45 : 1), grip: wg.climb, duck: on('duck') || touchDuck, slow: victim ? 1.6 : me.reach || scope > .5 ? 2.8 : 0 }, DT);
     if (b.boosted) { b.boosted = false; sound.play('boost'); fx.burst(b.x, b.y + .2, b.z, '#2fb4f5', 14, .1, 3); }
     if (b.jellied) { blocks.wobble(b.jellied); b.jellied = 0; sound.play('boing'); fx.burst(b.x, b.y + .6, b.z, '#ffb3d1', 8, .08, 2.5); }
     else if (b.padded) { b.padded = false; sound.play('pad'); fx.burst(b.x, b.y + .1, b.z, '#ff9a2e', 12, .1, 3); } else if (b.vy > was + 3) sound.play('jump');
@@ -3047,7 +3154,7 @@ const who0 = () => { const o = !me.alive && game.spy && net.manOf(game.watch); r
 let odd = false, eyeNow = World.EYE, tilt = 0;
 function draw(dt) {
   { const b = game.body, w = who0(); let inside = false; for (const o of space.objs.values()) if (o.k === 8 && Math.abs(w.x - o.x) < 1.05 && Math.abs(w.z - o.z) < 1.05 && w.y < o.y + 1.3 && w.y > o.y - 1.7) { inside = true; break; } blocks.wild.see(inside); }
-  plan(); blocks.draw(); cars.draw(dt); scenery.tick(dt); items.draw(dt); shots.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt); coins.draw(dt);
+  plan(); blocks.draw(); cars.draw(dt); scenery.tick(dt); items.draw(dt); shots.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt); coins.draw(dt); xmas.draw(dt);
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
   const real = [me.x, me.y, me.z], far = Math.hypot(me.x - prev.x, me.y - prev.y, me.z - prev.z) > 1, k = far ? 1 : Math.min(1, acc / DT);
