@@ -532,7 +532,6 @@ function attach(wss, over) {
       let m; try { m = JSON.parse(raw); } catch (e) { return; }
       if (!m || typeof m !== 'object') return;
       if (m.t === 'join') return join(p, m);
-      if (m.t === 'emo') { const r = p.room; if (r && p.alive && r.phase !== 'end' && World.EMOTES.some(e => e[0] === m.k) && now - (p.emoT || 0) > 1200) { p.emoT = now; all(r, { t: 'emo', id: p.id, k: m.k }, p); } return; }
       if (m.t === 'wear') { const r = p.room; if (r && r.phase === 'lobby') { p.wear = World.wearOf(m.wear); all(r, { t: 'wear', id: p.id, wear: p.wear }, p); } return; }
       if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.space.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
       const r = p.room; if (!r) return;
