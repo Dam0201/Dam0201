@@ -1671,14 +1671,15 @@ function city() {
   const win = []; for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let c = 0; c < 3; c++) for (let r = 0; r < 5; r++) { const u = (c - 1) * .9, y = .9 + r * 1.05; win.push(nz ? box(.55, .6, .04, u, y, nz * 1.51) : box(.04, .6, .55, nx * 1.51, y, u)); }
   const rubble = many(Array.from({ length: 7 }, (_, i) => { const g = new THREE.DodecahedronGeometry(.32 + rnd(i, 1) * .3, 0).toNonIndexed(); g.scale(1, .55 + rnd(i, 2) * .4, 1); g.rotateY(rnd(i, 3) * 6); g.translate((rnd(i, 4) - .5) * 1.3, .18 + rnd(i, 5) * .35, (rnd(i, 6) - .5) * 1.3); return g; }));
   const rebar = many([0, 1, 2, 3].map(i => { const g = cyl(.025, .025, .9, 4); g.rotateZ((rnd(i, 7) - .5) * 1.6); g.rotateX((rnd(i, 8) - .5) * 1.2); g.translate((rnd(i, 9) - .5) * 1.1, .6, (rnd(i, 10) - .5) * 1.1); return g; }));
-  const torus = (y, r, t) => { const g = new THREE.TorusGeometry(r, t, 5, 16).toNonIndexed(); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return g; };
-  const rim = z => { const g = new THREE.TorusGeometry(.72, .07, 5, 18).toNonIndexed(); g.translate(0, .7, z); return g; };
+  const torus = (y, r, t) => { const g = new THREE.TorusGeometry(r, t, 4, 8).toNonIndexed(); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return g; };
+  const rim = z => { const g = new THREE.TorusGeometry(.72, .07, 4, 10).toNonIndexed(); g.translate(0, .7, z); return g; };
   return {
     slab: many([box(3, .12, 3, 0, .06, 0)]), lane,
-    tower: many([box(3, 6, 3, 0, 3, 0)]), windows: many(win), roof: many([box(3.16, .22, 3.16, 0, 5.95, 0), box(.7, .5, .7, .6, 6.25, -.5)]),
+    tower: many([box(3, 6, 3, 0, 3, 0)]), windows: many(win.concat([box(3.08, .5, 3.08, 0, .25, 0)])),
+    roof: many([box(3.2, .26, 3.2, 0, 5.93, 0), ...[0, 1, 2, 3].map(r => box(3.1, .09, 3.1, 0, 1.425 + r * 1.05, 0)), box(.7, .5, .7, .65, 6.31, -.6), box(.5, .32, .5, -.1, 6.22, -.7), cyl(.36, .36, .62, 6, -.6, 6.61, .55), cyl(.05, .4, .2, 6, -.6, 7.02, .55), ...[[-.85, .3], [-.35, .3], [-.85, .8], [-.35, .8]].map(([x, z]) => box(.06, .3, .06, x, 6.21, z)), cyl(.025, .025, 1.3, 4, .9, 6.7, .8)]),
     rubble, rebar,
-    drum: many([cyl(.45, .45, 1.2, 12, 0, .6, 0)]), hoops: many([torus(.3, .46, .04), torus(.9, .46, .04), cyl(.4, .4, .02, 12, 0, 1.205, 0)]),
-    pipe: many([cyl(.72, .72, 3, 16, 0, .7, 0, Math.PI / 2)]), rims: many([rim(1.5), rim(-1.5)]),
+    drum: many([cyl(.45, .45, 1.2, 8, 0, .6, 0)]), hoops: many([torus(.3, .46, .04), torus(.9, .46, .04), cyl(.4, .4, .02, 8, 0, 1.205, 0)]),
+    pipe: many([cyl(.72, .72, 3, 10, 0, .7, 0, Math.PI / 2)]), rims: many([rim(1.5), rim(-1.5)]),
     pole: many([cyl(.08, .12, 4.6, 7, 0, 2.3, 0), box(.1, .1, .95, 0, 4.5, .45), box(.34, .16, .5, 0, 4.42, .9)]), glow: many([box(.26, .03, .4, 0, 4.33, .9)])
   };
 }
@@ -1687,10 +1688,10 @@ function sweets() {
   const box = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); return g; };
   const many = list => { const pos = [], uv = []; let hasUv = true; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); if (g.attributes.uv) uv.push(...g.attributes.uv.array); else hasUv = false; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (hasUv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
   const rnd = (i, k) => { const h = Math.sin(i * 51.3 + k * 17.9) * 43758.5; return h - Math.floor(h); };
-  const puff = (r, x, y, z, seed) => { const g = new THREE.SphereGeometry(r, 18, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + (Math.sin(a / r * 4.1 + b / r * 3.3 + c / r * 2.7 + seed) * .5 + .5) * .14; p.setXYZ(i, a * k, b * k, c * k); } g.computeVertexNormals(); g.translate(x, y, z); return g.toNonIndexed(); };
-  const soft = list => { const pos = [], nor = []; for (const g of list) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.userData.smooth = true; return g; };
+  const puff = (r, x, y, z, seed) => { const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + (Math.sin(a / r * 4.1 + b / r * 3.3 + c / r * 2.7 + seed) * .5 + .5) * .3; p.setXYZ(i, a * k, b * k, c * k); } g.translate(x, y, z); return g; };
+  const soft = list => { const pos = [], nor = []; for (const g of list) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.computeVertexNormals(); return g; };
   // 솜사탕 나무: 종이 막대 위에 분홍·하늘색 솜사탕 덩어리
-  const cstick = many([new THREE.CylinderGeometry(.14, .32, 3.2, 10).translate(0, 1.6, 0)]);
+  const cstick = many([new THREE.CylinderGeometry(.14, .32, 3.2, 6).translate(0, 1.6, 0)]);
   const cfluff = soft([[0, 3.45, 0, 1.1], [-.6, 3.05, .45, .75], [.25, 3.95, .3, .72], [.55, 2.95, -.5, .62]].map(([x, y, z, r], i) => puff(r, x, y, z, i * 3)));
   const cfluff2 = soft([[.68, 3.25, -.35, .78], [-.45, 3.85, -.42, .68], [.1, 2.85, .62, .6], [-.7, 3.2, -.5, .55]].map(([x, y, z, r], i) => puff(r, x, y, z, 20 + i * 3)));
   // 초코 호수: 파낸 구덩이의 안쪽 벽(안에서만 보인다)과 둘레의 크림 테두리
@@ -1700,7 +1701,7 @@ function sweets() {
   const caneCurve = new THREE.CurvePath(); caneCurve.add(new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.72, 0)));
   caneCurve.add(new THREE.CubicBezierCurve3(new THREE.Vector3(0, 2.72, 0), new THREE.Vector3(0, 3.18, 0), new THREE.Vector3(0, 3.18, .64), new THREE.Vector3(0, 2.72, .64)));
   caneCurve.add(new THREE.LineCurve3(new THREE.Vector3(0, 2.72, .64), new THREE.Vector3(0, 2.45, .64)));
-  const cane = many([new THREE.TubeGeometry(caneCurve, 80, .14, 12, false), new THREE.SphereGeometry(.14, 12, 8).translate(0, 2.45, .64), new THREE.CircleGeometry(.14, 12).rotateX(Math.PI / 2)]);
+  const cane = many([new THREE.TubeGeometry(caneCurve, 30, .14, 6, false), new THREE.CylinderGeometry(.14, .06, .1, 6).translate(0, 2.4, .64), new THREE.CircleGeometry(.14, 6).rotateX(Math.PI / 2)]);
   // 과자집: 생강 쿠키 벽, 초콜릿 지붕, 하얀 아이싱, 알록달록 젤리 사탕
   const B = (x0, y0, z0, x1, y1, z1) => box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   const hw = [B(-2, 0, -2, 2, 2.4, -1.7), B(-2, 0, 1.7, -.6, 2.4, 2), B(.6, 0, 1.7, 2, 2.4, 2), B(-.6, 2, 1.7, .6, 2.4, 2)];
@@ -1710,18 +1711,19 @@ function sweets() {
   const slope = (s, t) => { const a = [-2.25, 2.4 - .05 + t, 2.3 * s], b = [2.25, 2.4 - .05 + t, 2.3 * s], c = [2.25, 3.5 + t, 0], d = [-2.25, 3.5 + t, 0]; return tri(s > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]); };
   const hroof = many([slope(1, 0), slope(-1, 0)]);
   const ice = [box(4.6, .1, .14, 0, 2.38, 2.3), box(4.6, .1, .14, 0, 2.38, -2.3), box(4.6, .12, .16, 0, 3.52, 0)];
-  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) ice.push(new THREE.SphereGeometry(.09, 8, 6).translate(-2.1 + i * .525, 2.3, 2.3 * s));
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) ice.push(new THREE.IcosahedronGeometry(.09, 0).translate(-2.1 + i * .525, 2.3, 2.3 * s));
   ice.push(B(-.72, 0, 2, -.6, 2.12, 2.06), B(.6, 0, 2, .72, 2.12, 2.06), B(-.72, 2, 2, .72, 2.12, 2.06));
   for (const xs of [-2.06, 2]) { ice.push(B(xs, .95, -.55, xs + .06, 1.05, .55), B(xs, 1.65, -.55, xs + .06, 1.75, .55), B(xs, .95, -.55, xs + .06, 1.75, -.45), B(xs, .95, .45, xs + .06, 1.75, .55), B(xs, .95, -.05, xs + .06, 1.75, .05)); }
   for (let i = 0; i < 4; i++) ice.push(B(-2.05, .2 + i * .55, 1.95, -1.95, .28 + i * .55, 2.05), B(1.95, .2 + i * .55, 1.95, 2.05, .28 + i * .55, 2.05));
   const hice = many(ice);
-  const drops = c => many(Array.from({ length: 5 }, (_, i) => new THREE.SphereGeometry(.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1).translate(-1.6 + (i * 2 + c) * .4, 3.5, 0)));
+  const drops = c => many(Array.from({ length: 5 }, (_, i) => new THREE.CylinderGeometry(.07, .17, .24, 6).translate(0, .12, 0).translate(-1.6 + (i * 2 + c) * .4, 3.5, 0)));
   // 젤리: 모서리가 둥근 말랑한 덩어리
-  const roundBox = (w, h, d, r) => { const g = new THREE.BoxGeometry(w, h, d, 8, 8, 8), p = g.attributes.position, hw2 = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = [Math.max(-hw2, Math.min(hw2, x)), Math.max(-hh, Math.min(hh, y)), Math.max(-hd, Math.min(hd, z))]; v.set(x - q[0], y - q[1], z - q[2]); if (v.lengthSq() > 1e-9) v.setLength(r); p.setXYZ(i, q[0] + v.x, q[1] + v.y, q[2] + v.z); } g.translate(0, h / 2, 0); return g; };
+  const roundBox = (w, h, d, r) => { const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, hw2 = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = [Math.max(-hw2, Math.min(hw2, x)), Math.max(-hh, Math.min(hh, y)), Math.max(-hd, Math.min(hd, z))]; v.set(x - q[0], y - q[1], z - q[2]); if (v.lengthSq() > 1e-9) v.setLength(r); p.setXYZ(i, q[0] + v.x, q[1] + v.y, q[2] + v.z); } g.translate(0, h / 2, 0); return g; };
   return { cstick, cfluff, cfluff2, pit, pitrim, cane, hwall: many(hw), hroof, hice, hdropA: drops(0), hdropB: drops(1), jelly: roundBox(1.5, 1.2, 1.5, .3) };
 }
 const wild = (() => {
   const bake = g => { if (g.userData.smooth) return g; g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); return g; };   // 면마다 각지게
+  const facet = (g, seed) => { if (g.attributes.color) return; const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let f = 0; f < n / 3; f++) { const h = Math.sin(f * 12.9898 + seed * 78.233) * 43758.5, k = .86 + (h - Math.floor(h)) * .2; for (let v = 0; v < 9 && f * 9 + v < c.length; v++) c[f * 9 + v] = k; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); };
   const lump = (r, d, seed, amt = .22) => { const g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = Math.sin(x * 12.99 + y * 78.23 + z * 37.72 + seed) * 43758.5; const k = 1 + (h - Math.floor(h) - .5) * amt; p.setXYZ(i, x * k, y * k, z * k); } return g; };
   // 여러 덩어리를 하나로. [모양, x, y, z, 가로배율, 세로배율, 깊이배율, 돌리기(z)]
   const join = parts => { const pos = []; for (const [g, x, y, z, sx = 1, sy = 1, sz = 1, rz = 0] of parts) { const q = (g.index ? g.toNonIndexed() : g.clone()); q.applyMatrix4(new THREE.Matrix4().makeRotationZ(rz).premultiply(new THREE.Matrix4().makeScale(1, 1, 1))); q.scale(sx, sy, sz); q.translate(x, y, z); pos.push(...q.attributes.position.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
@@ -1761,11 +1763,11 @@ const wild = (() => {
   const brickTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#c3d4e2'; x.fillRect(0, 0, 256, 256);
     for (let r = 0; r < 2; r++) for (let i = -1; i < 2; i++) { const v = 247 + ((r * 3 + i * 5) % 4) * 2; x.fillStyle = `rgb(${v - 6},${v - 2},${v})`; x.fillRect(i * 128 + r * 64 + 4, r * 128 + 4, 120, 120); }
     const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4; return tx; })();
-  for (const k in G) { bake(G[k]); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], k === 'lane' || k === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : k === 'pipe' || k.startsWith('ig') ? { color: 0xffffff, side: THREE.DoubleSide } : { color: 0xffffff }), N);
+  for (const k in G) { G[k] = bake(G[k]); if (!/^(lane|glow|bush)$/.test(k)) facet(G[k], k.length * 7 + k.charCodeAt(0)); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], k === 'lane' || k === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : k === 'pipe' || k.startsWith('ig') ? { color: 0xffffff, side: THREE.DoubleSide, vertexColors: true } : { color: 0xffffff, vertexColors: true }), N);
     if (k === 'igdome' || k === 'igtunnel') m.material.map = brickTex;
-    if (k.startsWith('ice')) m.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0x9fc4d8, transparent: true, opacity: .86 }); m.castShadow = m.receiveShadow = !k.startsWith('ig'); if (k.startsWith('ig')) m.castShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }   // 얼음은 반짝이고 살짝 비친다
+    if (k.startsWith('ice')) m.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0x9fc4d8, transparent: true, opacity: .86, vertexColors: true }); m.castShadow = m.receiveShadow = !k.startsWith('ig'); if (k.startsWith('ig')) m.castShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }   // 얼음은 반짝이고 살짝 비친다
   mesh.pit.material.side = THREE.BackSide; mesh.pit.castShadow = false; mesh.cane.material.map = stripes; mesh.cane.material.needsUpdate = true; mesh.hroof.material.side = THREE.DoubleSide;
-  mesh.jelly.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 110, specular: 0xffffff, transparent: true, opacity: .8 }); mesh.jelly.castShadow = true;
+  mesh.jelly.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 110, specular: 0xffffff, transparent: true, opacity: .8, vertexColors: true, flatShading: true }); mesh.jelly.castShadow = true;
   for (const k of ['cfluff', 'cfluff2']) mesh[k].material.emissive = new THREE.Color(0x2a1a22);
   for (const l in LOOK) for (const p of LOOK[l]) if (p[1] !== 'jelly') p[1] = new THREE.Color(p[1]);
   const n = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
@@ -1817,21 +1819,21 @@ const cakes = (() => {
   // g = 칸 나눔, cut = 없어진 칸, (ox,oy,oz) = 원점으로 삼을 자리
   function shape(g, cut, f, ox, oy, oz) {
     const { nx, ny, nz } = g, C = World.CELL, I = (x, y, z) => (y * nz + z) * nx + x, has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz && !(cut && cut.has(I(x, y, z)));
-    const pos = [], col = [], keys = [], acc = new Map(), [frost, sponge] = FLAV[f], crumb = sponge.clone().multiplyScalar(1.07), c = new THREE.Color();
+    const pos = [], col = [], keys = [], fn = [], acc = new Map(), [frost, sponge] = FLAV[f], crumb = sponge.clone().multiplyScalar(1.07), c = new THREE.Color();
     for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
       if (!has(x, y, z)) continue;
       for (const [dx, dy, dz] of DIRS) {
         if (has(x + dx, y + dy, z + dz)) continue;
         // 맨 윗줄은 크림을 바른 겉면, 중간중간 크림 층, 나머지는 빵. 위로 드러난 속살은 부스러기 색
-        if (dy > 0) c.copy(y === ny - 1 ? frost : crumb); else if (dy < 0) c.copy(sponge); else c.copy(y === ny - 1 ? frost : y % 4 === 2 ? CREAM : sponge);
+        if (dy > 0) c.copy(y === ny - 1 ? frost : crumb); else if (dy < 0) c.copy(sponge); else c.copy(y === ny - 1 ? frost : y % 4 === 2 ? CREAM : sponge); const hj = Math.sin(Math.floor(x / 4) * 12.9898 + Math.floor(y / 4) * 78.233 + Math.floor(z / 4) * 37.719 + (dx * 3 + dy * 5 + dz * 7) * 1.7) * 43758.5; c.multiplyScalar(.95 + (hj - Math.floor(hj)) * .08);
         const a = dx ? 0 : dy ? 1 : 2, u = (a + 1) % 3, w = (a + 2) % 3, base = [x, y, z]; if ((dx || dy || dz) > 0) base[a]++;
         const corner = (s, t) => { const p = base.slice(); p[u] += s; p[w] += t; return p; };
         let quad = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)]; if ((dx || dy || dz) < 0) quad = [quad[0], quad[3], quad[2], quad[1]];
-        for (const k of [0, 1, 2, 0, 2, 3]) { const p = quad[k], key = p[0] + p[1] * 1024 + p[2] * 1048576; pos.push(g.x0 - ox + p[0] * C, g.y0 - oy + p[1] * C, g.z0 - oz + p[2] * C); col.push(c.r, c.g, c.b); keys.push(key); }
+        for (const k of [0, 1, 2, 0, 2, 3]) { const p = quad[k], key = p[0] + p[1] * 1024 + p[2] * 1048576; pos.push(g.x0 - ox + p[0] * C, g.y0 - oy + p[1] * C, g.z0 - oz + p[2] * C); col.push(c.r, c.g, c.b); keys.push(key); fn.push(dx, dy, dz); }
         for (const p of quad) { const key = p[0] + p[1] * 1024 + p[2] * 1048576, q = acc.get(key) || [0, 0, 0]; q[0] += dx; q[1] += dy; q[2] += dz; acc.set(key, q); }
       }
     }
-    const nor = []; for (const k of keys) { const q = acc.get(k), l = Math.hypot(...q) || 1; nor.push(q[0] / l, q[1] / l, q[2] / l); }
+    const nor = fn;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return geo;
   }
   const flavor = o => o.id % FLAV.length;
@@ -2775,24 +2777,50 @@ const scenery = (() => {
     for (const m of [grass, flowers, stones]) { m.frustumCulled = false; g.add(m); }
     scene.add(g); return g;
   }
-  // 도시: 회색 벽돌무늬 돌바닥을 깐 네모난 섬
+  // 각진 면을 모아 한 덩어리로: 면마다 밝기를 조금씩 달리한다
+  const C = h => new THREE.Color(h);
+  const vb = () => { const pos = [], col = [], uv = []; let seed = 1; const face = (p, color, jit) => { const k = 1 - jit + hash(seed++, 77) * jit * 2; for (let v = 0; v < 3; v++) col.push(color.r * k, color.g * k, color.b * k); };
+    return {
+      add(geo, color, m, jit = .08) { const g = geo.index ? geo.toNonIndexed() : geo; if (m) g.applyMatrix4(m); const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 9) { for (let v = 0; v < 9; v++) pos.push(p[i + v]); face(p, color, jit); } },
+      tri(p, q, r, color, jit = .06) { for (const v of [p, q, r]) pos.push(v.x, v.y, v.z); face(p, color, jit); },
+      mesh(mat, uvf) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (uvf) { for (let i = 0; i < pos.length; i += 3) uv.push(...uvf(pos[i], pos[i + 2])); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, mat || new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; return m; }
+    };
+  };
+  // 둥근 판을 고리 모양 삼각형으로 나눈다 (안쪽 점은 살짝 흔든다). fn(p, q, r, 고리 번호)
+  const polar = (R, step, jit, yf, fn) => { const K = Math.max(1, Math.round(R / step)), rings = [];
+    for (let k = 0; k <= K; k++) { const r = R * k / K, n = k ? Math.max(6, Math.round(r * Math.PI * 2 / step)) : 1, off = (k & 1) * .5, row = []; for (let i = 0; i < n; i++) { let t = (i + off) / n * Math.PI * 2, rr = r; if (k && k < K) { t += (hash(i, k * 3) - .5) * jit / Math.max(r, 1); rr += (hash(k, i * 5) - .5) * jit; } const x = Math.sin(t) * rr, z = Math.cos(t) * rr; row.push({ x, y: yf(x, z, k, K), z }); } rings.push({ row, n, off }); }
+    for (let k = 0; k < K; k++) { const A = rings[k], B = rings[k + 1]; let i = 0, j = 0;
+      while (i < A.n || j < B.n) { let p, q, r; if (j >= B.n || (i < A.n && (i + 1 + A.off) / A.n < (j + 1 + B.off) / B.n)) { p = A.row[i % A.n]; q = A.row[(i + 1) % A.n]; r = B.row[j % B.n]; i++; } else { p = A.row[i % A.n]; q = B.row[(j + 1) % B.n]; r = B.row[j % B.n]; j++; }
+        if (p === q || q === r || p === r) continue; if ((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x) > 0) [q, r] = [r, q]; fn(p, q, r, k); } } };
+  // 도시: 각진 돌바닥을 깐 네모난 섬, 둘레는 로우폴리 빌딩
   function town() {
-    const g = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-    x.fillStyle = '#6c6e73'; x.fillRect(0, 0, 512, 512);
-    for (let r = 0; r < 16; r++) for (let i = -1; i < 9; i++) { const v = 142 + (hash(i * 3 + 1, r * 7 + 3) - .5) * 30 | 0, bx = i * 64 + (r & 1) * 32; x.fillStyle = `rgb(${v},${v + 2},${v + 5})`; x.fillRect(bx + 2, r * 32 + 2, 60, 28); x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(bx + 2, r * 32 + 2, 60, 4); }
-    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(12, 12); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const side = new THREE.MeshLambertMaterial({ color: 0x75777c }), top = new THREE.MeshLambertMaterial({ map: tex });
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, .3, ROOM * 2), [side, side, top, side, side, side]); ground.position.y = -.15; ground.receiveShadow = true; g.add(ground, under(['#8a8c91', '#7a7c82', '#6d6f75', '#615f5c', '#55524e']));
-    const curb = new THREE.MeshLambertMaterial({ color: 0xb8babd }); for (const [px, pz, w, d] of [[0, ROOM, 1, 0], [0, -ROOM, 1, 0], [ROOM, 0, 0, 1], [-ROOM, 0, 0, 1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w ? ROOM * 2 + .3 : .3, .08, d ? ROOM * 2 + .3 : .3), curb); m.position.set(px * .997, .0, pz * .997); m.receiveShadow = true; g.add(m); }
-    // 둘레를 막는 빌딩들 (창문 무늬). 안쪽 면이 섬 끝에 딱 맞는다
-    const win = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { x.fillStyle = (i + j) % 3 ? '#7f93ad' : '#e8d9a0'; x.fillRect(6 + i * 32, 8 + j * 32, 20, 18); } const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx; })();
-    const tones = [0xb9b2a8, 0x9ea6b2, 0xc8bba4, 0x8f97a3, 0xa99f95, 0xd0c9bf], mats = tones.map(c => new THREE.MeshLambertMaterial({ color: c, map: win })), roof = new THREE.MeshLambertMaterial({ color: 0x6f737a });
-    let n = 0; for (let s = 0; s < 4; s++) for (let u = -ROOM - 6; u < ROOM + 6;) {
-      const w = 3 + hash(s, u) * 4, h = 9 + hash(u, s + 9) * 18, d = 4 + hash(u * 2, s) * 4, geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); const sx = f < 2 ? d : w, sy = f === 2 || f === 3 ? d : h; uv.setXY(i, uv.getX(i) * sx / 2, uv.getY(i) * sy / 2.4); }
-      const m = new THREE.Mesh(geo, [mats[n % 6], mats[n % 6], roof, roof, mats[n % 6], mats[n % 6]]), c = u + w / 2, o = ROOM + d / 2;
-      m.position.set(s === 0 ? c : s === 1 ? c : s === 2 ? o : -o, h / 2, s === 0 ? o : s === 1 ? -o : c); if (s >= 2) m.rotation.y = Math.PI / 2; m.castShadow = false; m.receiveShadow = true; g.add(m); u += w + .05; n++;
+    const g = new THREE.Group(), T = vb(), N = Math.round(ROOM / 1.6), s = ROOM / N;
+    const P = (i, j) => { const edge = Math.abs(i) === N || Math.abs(j) === N; return { x: i * s + (edge ? 0 : (hash(i, j) - .5) * s * .5), y: edge ? 0 : hash(j * 3, i) * .025, z: j * s + (edge ? 0 : (hash(j + 9, i * 2) - .5) * s * .5) }; };
+    const pave = ['#8b8d92', '#83858a', '#909297', '#7d8085', '#96989c'].map(C), walk = ['#b3b4b6', '#a9abae', '#bcbdbf'].map(C), pts = {}; const V = (i, j) => pts[i + ',' + j] || (pts[i + ',' + j] = P(i, j));
+    for (let j = -N; j < N; j++) for (let i = -N; i < N; i++) { const side = Math.min(N - Math.max(Math.abs(i + .5), Math.abs(j + .5))) < 1.5, pal = side ? walk : pave, c = pal[(hash(i * 5 + j, j * 3 - i) * pal.length) | 0], a = V(i, j), b2 = V(i + 1, j), c2 = V(i + 1, j + 1), d = V(i, j + 1);
+      const list = (i + j) & 1 ? [[a, d, b2], [b2, d, c2]] : [[a, d, c2], [a, c2, b2]]; for (const [p, q, r] of list) T.tri(p, q, r, c, .05); }
+    g.add(T.mesh());
+    const side = new THREE.MeshLambertMaterial({ color: 0x75777c }); const ground = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, .3, ROOM * 2), side); ground.position.y = -.152; g.add(ground, under(['#8a8c91', '#7a7c82', '#6d6f75', '#615f5c', '#55524e']));
+    const curb = new THREE.MeshLambertMaterial({ color: 0xb8babd }); for (const [px, pz, w, d] of [[0, ROOM, 1, 0], [0, -ROOM, 1, 0], [ROOM, 0, 0, 1], [-ROOM, 0, 0, 1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w ? ROOM * 2 + .3 : .3, .12, d ? ROOM * 2 + .3 : .3), curb); m.position.set(px * .997, .02, pz * .997); m.receiveShadow = true; g.add(m); }
+    // 둘레를 막는 빌딩들. 안쪽(섬 쪽) 면에 튀어나온 창문·층 띠, 위엔 한 단 들어간 꼭대기와 물탱크
+    const Bd = vb(), M4 = new THREE.Matrix4(), box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), cyl = (a, b2, h, n, x, y, z) => new THREE.CylinderGeometry(a, b2, h, n).translate(x, y, z);
+    const tones = ['#b9b2a8', '#9ea6b2', '#c8bba4', '#8f97a3', '#a99f95', '#d0c9bf'].map(C), glass = ['#56708f', '#4a627e', '#6a86a6', '#e8d9a0'].map(C), roofC = C('#6f737a'), dark = C('#3d4652'), awn = ['#d2584a', '#3f8f6a', '#e0a43a', '#4a74c0'].map(C);
+    let n = 0; for (let sd = 0; sd < 4; sd++) for (let u = -ROOM - 6; u < ROOM + 6;) {
+      const w = 3 + hash(sd, u) * 4, h = 9 + hash(u, sd + 9) * 18, d = 4 + hash(u * 2, sd) * 4, tone = tones[n % 6], c = u + w / 2, o = ROOM + d / 2, th = [0, Math.PI, Math.PI / 2, -Math.PI / 2][sd];
+      M4.makeRotationY(th).setPosition(sd === 0 ? c : sd === 1 ? c : sd === 2 ? o : -o, 0, sd === 0 ? o : sd === 1 ? -o : c);
+      const put = (geo, col, jit) => Bd.add(geo, col, M4, jit), f = -d / 2;
+      put(box(w, h, d, 0, h / 2, 0), tone, .05);
+      put(box(w + .1, 1.1, .14, 0, .55, f - .04), dark, .04); put(box(w + .2, .14, .7, 0, 1.25, f - .3), awn[n % 4], .05);
+      const cols = Math.max(1, Math.floor((w - .5) / 1.05)), rows = Math.floor((h - 2.2) / 1.6), x0 = -(cols - 1) * 1.05 / 2;
+      for (let r = 0; r < rows; r++) { put(box(w + .08, .12, .16, 0, 1.75 + r * 1.6, f - .03), tone.clone().multiplyScalar(1.12), .03); for (let k = 0; k < cols; k++) put(box(.66, .92, .12, x0 + k * 1.05, 2.4 + r * 1.6, f - .02), glass[(hash(n * 7 + k, r) * glass.length) | 0], .04); }
+      for (const sx of [-1, 1]) put(box(.16, h, .16, sx * (w / 2 + .02), h / 2, f - .02), tone.clone().multiplyScalar(.9), .03);
+      put(box(w + .24, .32, d + .24, 0, h + .16, 0), roofC, .05);
+      if (hash(n, 3) > .4) { const h2 = 1.6 + hash(n, 4) * 3.2; put(box(w * .62, h2, d * .62, 0, h + h2 / 2, 0), tone.clone().multiplyScalar(.94), .05); put(box(w * .62 + .16, .24, d * .62 + .16, 0, h + h2 + .12, 0), roofC, .05); }
+      else { put(cyl(.6, .6, 1.1, 6, w * .2, h + .95, d * .15), C('#8a6a4e'), .06); put(cyl(.05, .66, .35, 6, w * .2, h + 1.67, d * .15), roofC, .06); put(box(.9, .6, .9, -w * .25, h + .62, -d * .1), C('#a7abb1'), .05); }
+      if (hash(n, 6) > .6) put(cyl(.04, .04, 2.4, 4, -w * .3, h + 1.5, d * .25), roofC, .03);
+      u += w + .05; n++;
     }
+    const bm = Bd.mesh(); bm.castShadow = false; g.add(bm);
     scene.add(g); return g;
   }
   // 설산: 둥근 얼음 바닥을 눈 덮인 가문비나무가 빽빽이 두르고, 그 밖을 눈 덮인 돌산이 한 번 더 두른다
@@ -2833,43 +2861,46 @@ const scenery = (() => {
       fp[k] = wrap(base[k], c.x, B); fp[k + 1] = wrap(base[k + 1], c.y + 4, HB); fp[k + 2] = wrap(base[k + 2], c.z, B); } fg.attributes.position.needsUpdate = true; };
     scene.add(g); return g;
   }
-  // 캔디 월드: 초코 바다에 뜬 커다란 둥근 케이크. 둘레엔 크림을 짜 두르고 옆면으로 분홍 크림이 흘러내린다
+  // 캔디 월드: 초코 바다에 뜬 커다란 둥근 케이크. 둘레엔 크림을 짜 두르고 옆면으로 분홍 크림이 흘러내린다 (전부 각진 로우폴리)
   function candyland() {
-    const g = new THREE.Group(), R = World.MAPS.candy.round, SEA = World.MAPS.candy.sea, cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
-    // 윗면: 생크림 위에 스프링클. 초코 호수 자리는 마스크로 뚫는다 (칸 하나 = .5m)
-    const top = cv(2048, 2048, x => { x.fillStyle = '#fff1f4'; x.fillRect(0, 0, 2048, 2048); for (let i = 0; i < 14; i++) { x.strokeStyle = i % 2 ? 'rgba(255,214,228,.55)' : 'rgba(255,255,255,.7)'; x.lineWidth = 10; x.beginPath(); x.arc(1024, 1024, 70 + i * 68, 0, Math.PI * 2); x.stroke(); }
-      const sp = ['#ff5d8f', '#ffd23f', '#5ec8ff', '#7be07b', '#b38cff', '#ffffff', '#ff9a3c']; for (let i = 0; i < 2200; i++) { const a = hash(i, 3) * Math.PI * 2, r = Math.sqrt(hash(i, 5)) * 1010; x.save(); x.translate(1024 + Math.cos(a) * r, 1024 + Math.sin(a) * r); x.rotate(hash(i, 9) * 6.3); x.fillStyle = sp[i % sp.length]; x.beginPath(); x.roundRect ? x.roundRect(-5.5, -2, 11, 4, 2) : x.rect(-5.5, -2, 11, 4); x.fill(); x.restore(); } });
+    const g = new THREE.Group(), R = World.MAPS.candy.round, SEA = World.MAPS.candy.sea;
+    // 윗면: 각진 크림 판. 초코 호수 자리는 마스크로 뚫는다 (칸 하나 = .5m)
     const NM = Math.round(R * 4), mask = new Uint8Array(NM * NM * 4).fill(255), maskTex = new THREE.DataTexture(mask, NM, NM, THREE.RGBAFormat); maskTex.magFilter = maskTex.minFilter = THREE.NearestFilter; maskTex.needsUpdate = true;
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 120).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: top, alphaMap: maskTex, alphaTest: .5 })); disc.receiveShadow = true; g.add(disc);
-    // 옆면: 분홍 크림 / 빵 / 크림 층 / 빵
-    const side = cv(64, 256, x => { const L = [[0, 40, '#ffc2d8'], [40, 110, '#f1c98a'], [110, 128, '#fff4e6'], [128, 256, '#ebbf7d']]; for (const [a, b, c] of L) { x.fillStyle = c; x.fillRect(0, a, 64, b - a); } x.fillStyle = 'rgba(160,100,40,.12)'; for (let i = 0; i < 300; i++) x.fillRect(hash(i, 1) * 64, 40 + hash(i, 2) * 216, 2, 2); });
-    side.wrapS = THREE.RepeatWrapping; side.repeat.set(40, 1);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 2.6, 120, 1, true).translate(0, -1.3, 0), new THREE.MeshLambertMaterial({ map: side })); g.add(wall);
-    const bottom = new THREE.Mesh(new THREE.CircleGeometry(R, 60).rotateX(Math.PI / 2).translate(0, -2.6, 0), new THREE.MeshLambertMaterial({ color: 0xd9a865 })); g.add(bottom);
+    const D = vb(), white = ['#fff4f6', '#fffaf5', '#fff0ee'].map(C), pink = ['#ffdfea', '#ffd3e3', '#ffe8f0'].map(C);
+    polar(R, 1.25, .6, () => 0, (p, q, r, k) => { const pal = (k >> 1) & 1 ? pink : white; D.tri(p, q, r, pal[(hash(p.x * 3 + q.z, r.x) * pal.length) | 0], .05); });
+    const disc = D.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: maskTex, alphaTest: .5 }), (x, z) => [(x + R) / (2 * R), (R - z) / (2 * R)]); g.add(disc);
+    // 스프링클: 작은 각진 막대 (호수 자리에 있는 건 숨긴다)
+    const NS = Math.round(R * R * .9), spr = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .04, .055), new THREE.MeshLambertMaterial({ color: 0xffffff }), NS), sp = ['#ff5d8f', '#ffd23f', '#5ec8ff', '#7be07b', '#b38cff', '#ffffff', '#ff9a3c'], sprAt = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), cc = new THREE.Color();
+    for (let i = 0; i < NS; i++) { const a = hash(i, 3) * Math.PI * 2, r = Math.sqrt(hash(i, 5)) * (R - .3), x = Math.sin(a) * r, z = Math.cos(a) * r; q4.setFromAxisAngle(up, hash(i, 9) * 6.3); m4.compose(v3.set(x, .025, z), q4, s3.set(1, 1, 1)); spr.setMatrixAt(i, m4); spr.setColorAt(i, cc.set(sp[i % sp.length])); sprAt.push([x, z, m4.clone()]); }
+    spr.frustumCulled = false; g.add(spr);
+    // 옆면: 분홍 크림 / 빵 / 크림 층 / 빵 띠를 각진 기둥으로
+    const W = vb(); let top = 0; for (const [h, col] of [[.42, '#ffc2d8'], [.72, '#f1c98a'], [.2, '#fff4e6'], [1.26, '#ebbf7d']]) { W.add(new THREE.CylinderGeometry(R, R, h, 56, 1, true).translate(0, top - h / 2, 0), C(col), null, .07); top -= h; }
+    W.add(new THREE.CircleGeometry(R, 28).rotateX(Math.PI / 2).translate(0, -2.6, 0), C('#d9a865'), null, .06); g.add(W.mesh());
     // 둘레에 짠 크림과 흘러내린 크림 (보기만 한다)
-    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    const ND = Math.round(R * Math.PI * 2 / .62), dollop = new THREE.InstancedMesh(new THREE.SphereGeometry(.3, 12, 8).scale(1, .75, 1).translate(0, .1, 0), new THREE.MeshLambertMaterial({ color: 0xfffaf4 }), ND);
-    for (let i = 0; i < ND; i++) { const a = i / ND * Math.PI * 2; q4.setFromAxisAngle(up, a * 3); m4.compose(v3.set(Math.sin(a) * (R + .08), -.05, Math.cos(a) * (R + .08)), q4, s3.set(1, .9 + hash(i, 4) * .3, 1)); dollop.setMatrixAt(i, m4); }
-    const NR = 46, drip = new THREE.InstancedMesh(new THREE.SphereGeometry(.5, 12, 10).scale(.4, 1, .4), new THREE.MeshLambertMaterial({ color: 0xff9fc4 }), NR);
+    const flat = geo => { geo = geo.index ? geo.toNonIndexed() : geo; geo.computeVertexNormals(); return geo; };
+    const ND = Math.round(R * Math.PI * 2 / .62), dollop = new THREE.InstancedMesh(flat(new THREE.DodecahedronGeometry(.3, 0).scale(1, .75, 1).translate(0, .1, 0)), new THREE.MeshLambertMaterial({ color: 0xfffaf4 }), ND);
+    for (let i = 0; i < ND; i++) { const a = i / ND * Math.PI * 2; q4.setFromAxisAngle(up, a * 3 + hash(i, 2) * 2); m4.compose(v3.set(Math.sin(a) * (R + .08), -.05, Math.cos(a) * (R + .08)), q4, s3.set(1, .9 + hash(i, 4) * .3, 1)); dollop.setMatrixAt(i, m4); }
+    const NR = 46, drip = new THREE.InstancedMesh(flat(new THREE.IcosahedronGeometry(.5, 1).scale(.4, 1, .4)), new THREE.MeshLambertMaterial({ color: 0xff9fc4 }), NR);
     for (let i = 0; i < NR; i++) { const a = (i + hash(i, 7) * .5) / NR * Math.PI * 2, l = .5 + hash(i, 8) * .9; q4.setFromAxisAngle(up, a); m4.compose(v3.set(Math.sin(a) * (R + .02), -.25 - l * .35, Math.cos(a) * (R + .02)), q4, s3.set(1.2, l, .5)); drip.setMatrixAt(i, m4); }
     for (const m of [dollop, drip]) { m.frustumCulled = false; m.castShadow = true; g.add(m); }
-    // 초코 바다: 반들반들한 초콜릿. 둥근 물결무늬가 천천히 돈다
-    const choc = cv(256, 256, x => { x.fillStyle = '#5a311c'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 16; i++) { x.strokeStyle = i % 2 ? 'rgba(120,70,40,.5)' : 'rgba(40,18,8,.45)'; x.lineWidth = 6 + hash(i, 2) * 8; x.beginPath(); x.arc(hash(i, 3) * 256, hash(i, 4) * 256, 30 + hash(i, 5) * 70, hash(i, 6) * 6, hash(i, 6) * 6 + 2.5); x.stroke(); } });
-    choc.wrapS = choc.wrapT = THREE.RepeatWrapping; choc.repeat.set(36, 36);
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 72).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ map: choc, shininess: 70, specular: 0x8a5a3a })); sea.position.y = SEA; sea.receiveShadow = true; g.add(sea);
-    // 멀리: 초코 바다에 꽂힌 커다란 막대 사탕, 젤리 언덕, 하늘엔 솜사탕 구름
-    const swirl = cv(256, 256, x => { const cs = ['#ff4f7b', '#fff6fa', '#ffc23d', '#fff6fa']; for (let i = 0; i < 48; i++) { x.fillStyle = cs[i % 4]; x.beginPath(); x.moveTo(128, 128); x.arc(128, 128, 130, i / 48 * Math.PI * 2, (i + 1) / 48 * Math.PI * 2); x.fill(); } x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.arc(128, 128, 127, 0, Math.PI * 2); x.fill(); });
-    const pop = new THREE.MeshLambertMaterial({ map: swirl }), stickM = new THREE.MeshLambertMaterial({ color: 0xfbf6ee });
+    // 초코 바다: 각진 면이 반짝이는 초콜릿
+    const S = vb(), choc = ['#5a311c', '#4e2a17', '#653922', '#55301b', '#6b3f26'].map(C);
+    polar(190, 4.5, 2.2, (x, z, k) => k ? hash(x * .7, z * .9) * .22 : 0, (p, q, r) => S.tri(p, q, r, choc[(hash(p.x + r.z, q.x * 2) * choc.length) | 0], .05));
+    const sea = S.mesh(new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 60, specular: 0x8a5a3a })); sea.position.y = SEA - .12; g.add(sea);
+    // 멀리: 초코 바다에 꽂힌 막대 사탕 (조각마다 색을 칠한 각진 원판), 젤리 언덕, 솜사탕 구름
+    const popC = ['#ff4f7b', '#fff6fa', '#ffc23d', '#fff6fa'].map(C), stickM = new THREE.MeshLambertMaterial({ color: 0xfbf6ee }), popM = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const lolly = s => { const geo = new THREE.CylinderGeometry(s, s, s * .32, 12).toNonIndexed(); geo.rotateX(Math.PI / 2); const n = geo.attributes.position.count / 3, col = []; for (let t = 0; t < n; t++) { const c = popC[(t < 24 ? t >> 1 : (t - 24) % 12) % 4], k = .9 + hash(t, s) * .12; for (let v = 0; v < 3; v++) col.push(c.r * k, c.g * k, c.b * k); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo; };
     for (let i = 0; i < 14; i++) { const a = (i + hash(i, 1) * .6) / 14 * Math.PI * 2, r = 50 + hash(i, 2) * 40, s = 4 + hash(i, 3) * 5, h = 9 + hash(i, 4) * 14, L = new THREE.Group();
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(s * .06, s * .06, h, 8).translate(0, h / 2, 0), stickM), head = new THREE.Mesh(new THREE.CylinderGeometry(s, s, s * .32, 32).rotateX(Math.PI / 2), [stickM, pop, pop]); head.position.y = h + s * .9; L.add(st, head); L.position.set(Math.sin(a) * r, SEA, Math.cos(a) * r); L.rotation.y = a + Math.PI + (hash(i, 5) - .5) * .8; L.rotation.z = (hash(i, 6) - .5) * .25; g.add(L); }
+      const st = new THREE.Mesh(flat(new THREE.CylinderGeometry(s * .06, s * .06, h, 6).translate(0, h / 2, 0)), stickM), head = new THREE.Mesh(lolly(s), popM); head.position.y = h + s * .9; L.add(st, head); L.position.set(Math.sin(a) * r, SEA, Math.cos(a) * r); L.rotation.y = a + Math.PI + (hash(i, 5) - .5) * .8; L.rotation.z = (hash(i, 6) - .5) * .25; g.add(L); }
     const gum = ['#ff5d8f', '#ffd23f', '#5ec8ff', '#7be07b', '#b38cff', '#ff9a3c'];
-    for (let i = 0; i < 18; i++) { const a = (i + .5 + hash(i, 11) * .5) / 18 * Math.PI * 2, r = 70 + hash(i, 12) * 50, s = 7 + hash(i, 13) * 9, m = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhongMaterial({ color: gum[i % gum.length], transparent: true, opacity: .9, shininess: 80 })); m.scale.y = .8 + hash(i, 14) * .5; m.position.set(Math.sin(a) * r, SEA - .5, Math.cos(a) * r); g.add(m); }
-    const fluff = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6a4a5a }), 60), cc = new THREE.Color();
-    for (let i = 0; i < 60; i++) { const k = i / 5 | 0, a = k / 12 * Math.PI * 2 + hash(k, 1), r = 60 + hash(k, 2) * 50, s = 4 + hash(i, 3) * 4; m4.makeScale(s * 1.3, s * .8, s); m4.setPosition(Math.sin(a) * r + (i % 5 - 2) * 4, 24 + hash(k, 4) * 14 + (i % 2) * 2, Math.cos(a) * r + (i % 3) * 3); fluff.setMatrixAt(i, m4); fluff.setColorAt(i, cc.set(k % 2 ? '#ffc6df' : '#c9e3ff')); }
+    for (let i = 0; i < 18; i++) { const a = (i + .5 + hash(i, 11) * .5) / 18 * Math.PI * 2, r = 70 + hash(i, 12) * 50, s = 7 + hash(i, 13) * 9, m = new THREE.Mesh(flat(new THREE.IcosahedronGeometry(s, 1)), new THREE.MeshPhongMaterial({ color: gum[i % gum.length], transparent: true, opacity: .9, shininess: 80, flatShading: true })); m.scale.y = .8 + hash(i, 14) * .5; m.position.set(Math.sin(a) * r, SEA - s * .35, Math.cos(a) * r); m.rotation.y = hash(i, 15) * 6; g.add(m); }
+    const fluff = new THREE.InstancedMesh(flat(new THREE.IcosahedronGeometry(1, 1)), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6a4a5a }), 60);
+    for (let i = 0; i < 60; i++) { const k = i / 5 | 0, a = k / 12 * Math.PI * 2 + hash(k, 1), r = 60 + hash(k, 2) * 50, s = 4 + hash(i, 3) * 4; m4.makeRotationY(hash(i, 8) * 6).scale(s3.set(s * 1.3, s * .8, s)); m4.setPosition(Math.sin(a) * r + (i % 5 - 2) * 4, 24 + hash(k, 4) * 14 + (i % 2) * 2, Math.cos(a) * r + (i % 3) * 3); fluff.setMatrixAt(i, m4); fluff.setColorAt(i, cc.set(k % 2 ? '#ffc6df' : '#c9e3ff')); }
     fluff.frustumCulled = false; g.add(fluff);
-    // 초코 호수 자리를 윗면에서 뚫는다
-    let seen = -1;
-    g.userData.tick = () => { if (blocks.ver === seen) return; seen = blocks.ver; mask.fill(255); for (const b of blocks.space.lakes) { const i0 = Math.round((b[0] + R) * 2), i1 = Math.round((b[3] + R) * 2), j0 = Math.round((R - b[5]) * 2), j1 = Math.round((R - b[2]) * 2); for (let j = Math.max(0, j0); j < Math.min(NM, j1); j++) for (let i = Math.max(0, i0); i < Math.min(NM, i1); i++) { const k = (j * NM + i) * 4; mask[k] = mask[k + 1] = mask[k + 2] = 0; } } maskTex.needsUpdate = true; };
+    // 초코 호수 자리를 윗면에서 뚫고, 그 자리 스프링클은 숨긴다
+    let seen = -1; const hid = new THREE.Matrix4().makeScale(0, 0, 0);
+    g.userData.tick = () => { if (blocks.ver === seen) return; seen = blocks.ver; mask.fill(255); const lakes = blocks.space.lakes; for (const b of lakes) { const i0 = Math.round((b[0] + R) * 2), i1 = Math.round((b[3] + R) * 2), j0 = Math.round((R - b[5]) * 2), j1 = Math.round((R - b[2]) * 2); for (let j = Math.max(0, j0); j < Math.min(NM, j1); j++) for (let i = Math.max(0, i0); i < Math.min(NM, i1); i++) { const k = (j * NM + i) * 4; mask[k] = mask[k + 1] = mask[k + 2] = 0; } } maskTex.needsUpdate = true;
+      sprAt.forEach(([x, z, m], i) => spr.setMatrixAt(i, lakes.some(b => x > b[0] - .1 && x < b[3] + .1 && z > b[2] - .1 && z < b[5] + .1) ? hid : m)); spr.instanceMatrix.needsUpdate = true; };
     scene.add(g); return g;
   }
   let woods = null, city = null, cold = null, sweet = null, now = '';
