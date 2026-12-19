@@ -471,6 +471,13 @@ const World = (() => {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
-  return { SEA, LAKE, SWIM, liquidAt, lakeStrips, rayLake, cakeVoid, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  // 꾸미기: [이름표, 이름, 값]
+  const LOOKS = {
+    hat: [['cone', '고깔모자', 100], ['cap', '야구모자', 150], ['beanie', '털모자', 150], ['santa', '산타 모자', 200], ['tophat', '실크햇', 250], ['crown', '왕관', 400]],
+    top: [['red', '빨간 티', 100], ['blue', '파란 티', 100], ['yellow', '노란 티', 100], ['black', '검은 티', 150], ['stripe', '줄무늬 티', 200], ['rainbow', '무지개 티', 300]],
+    win: [['cheer', '만세', 0], ['wave', '손 흔들기', 100], ['flex', '근육 자랑', 150], ['spin', '빙글빙글', 150], ['dance', '춤', 200], ['flip', '공중제비', 300]],
+  };
+  const wearOf = w => { const o = {}; for (const k of ['hat', 'top', 'win']) { const v = w && w[k]; o[k] = LOOKS[k].some(e => e[0] === v) ? v : k === 'win' ? 'cheer' : ''; } return o; };
+  return { LOOKS, wearOf, SEA, LAKE, SWIM, liquidAt, lakeStrips, rayLake, cakeVoid, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

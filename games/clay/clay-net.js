@@ -5,7 +5,7 @@ const W = World.WEAPONS;
 // ---------- 바꿔도 되는 숫자 ----------
 const RULES = {
   max: 8, min: 4,                        // 최대 인원 / 모자라면 봇으로 채우는 인원
-  build: 60000, ready: 3000, end: 6000,  // 건설, 전투 준비, 결과 화면 (ms)
+  build: 60000, ready: 3000, end: 9000,  // 건설, 전투 준비, 결과 화면 (ms)
   pieces: 60,                            // 한 사람이 세울 수 있는 개수
   blockHp: 100, hp: World.HP, head: 1.6,
   dropEvery: 3000, dropMax: 24, fall: 25,   // fall = 섬에서 떨어졌을 때 데미지
@@ -25,7 +25,8 @@ function attach(wss, over) {
   const R = { ...RULES, ...over }, rooms = new Map();
   const send = (p, o) => { if (p.ws && p.ws.readyState === 1) p.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
   const all = (r, o, but) => { const s = JSON.stringify(o); for (const p of r.players.values()) if (p !== but) send(p, s); };
-  const card = p => [p.id, p.name, p.x, p.y, p.z, p.yaw, p.bot ? 1 : 0, p.alive ? 1 : 0];
+  const card = p => [p.id, p.name, p.x, p.y, p.z, p.yaw, p.bot ? 1 : 0, p.alive ? 1 : 0, p.wear || null];
+  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: Math.random() < .5 ? lookAt(World.LOOKS.top) : '', win: lookAt(World.LOOKS.win) });
   const people = r => [...r.players.values()], alive = r => people(r).filter(p => p.alive), humans = r => people(r).filter(p => !p.bot);
   const makeCode = () => { let c; do { c = Array.from({ length: 4 }, () => pick(CHARS)).join(''); } while (rooms.has(c)); return c; };
   const bcard = o => o.cut && o.cut.size ? [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp, [...o.cut]] : [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp];
@@ -47,6 +48,7 @@ function attach(wss, over) {
   function inv(p) { send(p, { t: 'inv', w: p.w, ammo: Math.ceil(p.ammo), s: p.suit || 0 }); }
   function enter(r, p, name, bot) {
     const taken = new Set(people(r).map(q => q.seat)); let s = 0; while (taken.has(s)) s++;
+    if (bot) p.wear = botWear();
     Object.assign(p, { id: r.next++, name, room: r, seat: s, bot: !!bot, alive: r.phase === 'lobby' || r.phase === 'build', tp: 0, hist: [], x: 0, y: 0, z: 0, yaw: 0 });
     r.players.set(p.id, p);
   }
@@ -54,6 +56,7 @@ function attach(wss, over) {
     if (p.room) return;
     const name = String(m.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 10);
     if (!name) return send(p, { t: 'no', why: '이름을 적어 주세요.' });
+    p.wear = World.wearOf(m.wear);
     let r;
     if (m.code === null || m.code === undefined) { r = makeRoom(makeCode()); if (m.tut) { r.tut = true; Object.assign(r.set, { min: 2, build: 0, zoneAt: 1e12, fall: 0, dropEvery: 6000 }); } }   // 튜토리얼: 건설 시간 제한 없음, 허수아비 봇 하나
     else {
@@ -122,6 +125,7 @@ function attach(wss, over) {
     const a = alive(r); if (a.length > 1 && a.some(p => !p.bot)) return;
     // 사람이 모두 탈락하면 봇끼리 끝까지 기다리지 않는다
     r.winner = !a.length ? null : a.length > 1 ? [0, '봇들'] : [a[0].id, a[0].name];
+    if (!r.tut) for (const p of humans(r)) if (p.gave) send(p, { t: 'gold', n: 10 + 5 * (p.kills || 0) + (r.winner && r.winner[0] === p.id ? 40 : 0) });   // 한 판마다 골드
     for (const p of people(r)) release(p, 0);
     sweep(r); for (const p of people(r)) { p.burn = null; stat(p); } setPhase(r, 'end', R.end);
   }
