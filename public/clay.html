@@ -76,7 +76,7 @@ button.pill:hover{background:#fff}
 #mainMenu{position:absolute;left:7vw;top:52%;transform:translateY(-50%);display:flex;flex-direction:column;gap:14px;width:min(320px,calc(100vw - 32px))}#mainMenu[hidden]{display:none}
 #mainMenu button{font:inherit;font-size:26px;font-weight:800;padding:18px 22px;border:0;border-radius:16px;background:rgba(38,41,50,.9);color:#fff;text-align:left;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .12s,background .12s}
 #mainMenu button:hover{background:#2f9e5c;transform:translateX(8px)}#mainMenu button[hidden]{display:none}#msg{font-size:14px;color:#b33;font-weight:700;min-height:1.2em}
-#browse{position:absolute;left:7vw;top:52%;transform:translateY(-50%);margin:0}
+#browse,#create{position:absolute;left:7vw;top:52%;transform:translateY(-50%);margin:0}#create{max-width:360px}#create[hidden]{display:none}#cGo{font-size:20px;padding:14px}
 #home{position:absolute;left:14px;bottom:12px;font-size:13px;color:#555}
 #hint{position:fixed;left:50%;top:64%;transform:translateX(-50%);background:rgba(28,31,38,.82);color:#fff;font-size:19px;font-weight:700;padding:11px 18px;border-radius:14px;white-space:nowrap;pointer-events:none;z-index:4}
 #hint[hidden],#hintArrow[hidden]{display:none}#hint kbd{display:inline-block;min-width:1.7em;text-align:center;font:inherit;font-size:15px;background:#fff;color:#222;border-radius:6px;padding:1px 7px;margin:0 2px;box-shadow:0 3px 0 #aab}
@@ -123,8 +123,14 @@ button.pill:hover{background:#fff}
 <div id="mainMenu"><button id="make">방 만들기</button><button id="find">방 참가</button><button id="setBtn">설정</button><div id="msg" role="status"></div></div>
 <div class="card" id="browse" hidden>
 <div class="bHead"><h1>방 참가</h1><button id="bClose" class="sub">← 뒤로</button></div>
+<input id="name" class="nameIn" maxlength="10" placeholder="이름" aria-label="이름" autocomplete="off">
 <div id="bList"></div>
 <div class="row"><input id="code" maxlength="4" placeholder="방 코드" aria-label="방 코드" autocomplete="off"><button id="join" class="sub">참가</button></div>
+</div>
+<div class="card" id="create" hidden>
+<div class="bHead"><h1>방 만들기</h1><button id="cClose" class="sub">← 뒤로</button></div>
+<input id="name2" class="nameIn" maxlength="10" placeholder="이름" aria-label="이름" autocomplete="off">
+<button id="cGo">만들기</button>
 </div>
 <a id="home" href="./" hidden>← 게임방</a>
 </div>
@@ -3644,7 +3650,7 @@ const ui = (() => {
   $('exit').addEventListener('click', () => net.leave());
   const self = {
     say(t) { $('msg').textContent = t; }, held(t) { show('held', t); text('held', t); },
-    start(why) { playing = false; $('start').hidden = false; browse.close(); self.say(why || ''); self.room(); },
+    start(why) { playing = false; $('start').hidden = false; browse.close(); $('create').hidden = true; self.say(why || ''); self.room(); },
     // 화면에 튄 페인트. 한 번 그려 두고 흘러내리다 사라지는 건 CSS 가 한다
     paint(ms) {
       const box = $('paint'); if (!ms) { box.textContent = ''; return; } while (box.children.length > 9) box.firstChild.remove();
@@ -3745,7 +3751,12 @@ function online(code) {
   if (code !== null && code.length !== 4) { $('code').focus(); return; }
   store.set('clay-name', name); ui.say(''); net.join(name, code); begin();
 }
-$('make').addEventListener('click', () => { if (net.offline) { net.join(myName(), null, true); begin(); } else online(null); });   // 서버가 없는 주소에서는 봇과 하는 방
+// 이름 칸: 방 참가 화면 맨 위, 방 만들기 화면. 바꾸면 이 기기에 저장
+const nameFrom = id => { const v = $(id).value.trim(); if (v) store.set('clay-name', v); $(id).value = myName(); };
+for (const id of ['name', 'name2']) { $(id).addEventListener('change', () => nameFrom(id)); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); if (id === 'name2') $('cGo').click(); } }); }
+$('make').addEventListener('click', () => { $('make').blur(); $('mainMenu').hidden = true; $('create').hidden = false; $('name2').value = myName(); $('name2').focus(); $('name2').select(); });
+$('cClose').addEventListener('click', () => { $('create').hidden = true; $('mainMenu').hidden = false; });
+$('cGo').addEventListener('click', () => { nameFrom('name2'); $('create').hidden = true; $('mainMenu').hidden = false; if (net.offline) { net.join(myName(), null, true); begin(); } else online(null); });   // 서버가 없는 주소에서는 봇과 하는 방
 // ---------- 방 찾기: 공개 방 목록을 3초마다 새로 받아 온다 ----------
 const browse = (() => {
   let ws = null, timer = 0;
@@ -3756,12 +3767,12 @@ const browse = (() => {
     for (const r of list) {
       const full = r.n >= r.max, b = document.createElement('button'), t = document.createElement('b'), sm = document.createElement('small'), em = document.createElement('em');
       b.className = 'bRoom'; t.textContent = r.host + '의 방'; sm.textContent = `${(World.MAPS[r.map] || {}).name || ''} · ${r.n}/${r.max}명`; em.textContent = full ? '꽉 참' : PH[r.phase] || ''; em.className = full ? 'full' : r.phase === 'lobby' ? '' : 'busy';
-      b.append(t, sm, em); b.disabled = full; b.addEventListener('click', () => { close(); online(r.code); }); $('bList').append(b);
+      b.append(t, sm, em); b.disabled = full; b.addEventListener('click', () => { nameFrom('name'); close(); online(r.code); }); $('bList').append(b);
     }
   }
   const ask = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'list' })); };
   function open() {
-    $('mainMenu').hidden = true; $('browse').hidden = false; empty('불러오는 중…');
+    $('mainMenu').hidden = true; $('browse').hidden = false; $('name').value = myName(); empty('불러오는 중…');
     try { const s = ws = new WebSocket(net.addr); s.onopen = ask; s.onmessage = e => { if (s === ws) { const m = JSON.parse(e.data); if (m.t === 'list') draw(m.rooms); } }; s.onclose = () => { if (s === ws) { ws = null; empty('서버에 연결하지 못했어요'); } }; } catch (e) { empty('서버에 연결하지 못했어요.'); }
     clearInterval(timer); timer = setInterval(ask, 3000);
   }
@@ -3770,7 +3781,7 @@ const browse = (() => {
 })();
 $('find').addEventListener('click', () => { $('find').blur(); browse.open(); });
 $('bClose').addEventListener('click', () => browse.close());
-$('join').addEventListener('click', () => online($('code').value.trim().toUpperCase()));
+$('join').addEventListener('click', () => { nameFrom('name'); online($('code').value.trim().toUpperCase()); });
 $('setBtn').addEventListener('click', () => { $('setBtn').blur(); menu.toggle(true); });
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
 $('copy').addEventListener('click', async () => {
