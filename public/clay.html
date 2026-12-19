@@ -3071,6 +3071,7 @@ function blocked() {
 // ---------- 건설 ----------
 function plan() {
   game.spot = null; game.why = '';
+  doom.show(game.name === 'build' && playing && game.piece === hammer() && !net.holder(net.id) ? smashAt().id : null);
   if (game.name !== 'build' || !playing || game.piece === hammer() || net.holder(net.id)) return ghost.show(null);
   const a = aim(), k = World.kinds(space)[game.piece], r = (((Math.round(yaw / (Math.PI / 2)) + game.rot) % 4) + 4) % 4, [w, h, d] = World.dims(k, r), t = World.ray(space, a.e, a.d, 6.5);
   let x, y, z;
@@ -3082,7 +3083,20 @@ function plan() {
   game.why = game.built >= game.pieces ? '더 지을 수 없어요' : World.whyNot(space, o, [game.body, ...[...net.others()].map(q => q.man)]);
   ghost.show(o, !game.why);
 }
-function smash() { const a = aim(), h0 = World.ray(space, a.e, a.d, 6.5, 'see'), lk = World.rayLake(space, a.e, a.d), h = lk && lk.t < h0.t + .05 && lk.t < 6.5 ? lk : h0; if (me.hit >= .98) { punch(me); sound.play('fist'); } if (h.id) net.send({ t: 'x', id: h.id }); return !!h.id; }
+// 부수기로 겨눈 것 (없으면 id 가 없다)
+const smashAt = () => { const a = aim(), h0 = World.ray(space, a.e, a.d, 6.5, 'see'), lk = World.rayLake(space, a.e, a.d); return lk && lk.t < h0.t + .05 && lk.t < 6.5 ? lk : h0; };
+// 부술 수 있는 것에 빨간 테두리
+const doom = (() => {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), fill = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: .18, depthWrite: false })), line = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: 0xff2a2a, transparent: true, depthTest: false }));
+  line.renderOrder = 5; g.add(fill, line); g.visible = false; scene.add(g);
+  return { show(id) {
+    const o = id && blocks.space.objs.get(id); g.visible = !!o; if (!o) return;
+    const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const q of o.boxes) { if (q[4] < -50) continue; for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } if (b[0] > b[3]) { g.visible = false; return; }
+    const e = .06; g.scale.set(b[3] - b[0] + e, b[4] - b[1] + e, b[5] - b[2] + e); g.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+    const p = .5 + .5 * Math.sin(performance.now() / 140); fill.material.opacity = .1 + .12 * p; line.material.opacity = .65 + .35 * p;
+  } };
+})();
+function smash() { const h = smashAt(); if (me.hit >= .98) { punch(me); sound.play('fist'); } if (h.id) net.send({ t: 'x', id: h.id }); return !!h.id; }
 
 // ---------- 공격 ----------
 // first = 방금 누름, 아니면 누르고 있는 중
@@ -3552,8 +3566,9 @@ const thumbs = (() => {
     },
     hammer() {   // 부수기: 빨간 X
       if (cache.hammer) return cache.hammer; const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
-      x.lineCap = 'round'; x.lineWidth = 22; x.strokeStyle = '#7a1010'; const X = () => { x.beginPath(); x.moveTo(30, 30); x.lineTo(S - 30, S - 30); x.moveTo(S - 30, 30); x.lineTo(30, S - 30); x.stroke(); };
-      x.translate(0, 4); X(); x.translate(0, -4); x.lineWidth = 18; x.strokeStyle = '#e53935'; X();
+      // 각진 X: 두 막대를 다각형으로 (끝이 평평하다)
+      const m = S / 2, L = 34, W = 11, X = (dy, c) => { x.fillStyle = c; for (const r of [Math.PI / 4, -Math.PI / 4]) { x.save(); x.translate(m, m + dy); x.rotate(r); x.fillRect(-L - 6, -W, (L + 6) * 2, W * 2); x.restore(); } };
+      X(5, '#7a1010'); X(0, '#e53935');
       cache.hammer = c.toDataURL(); return cache.hammer;
     }
   };
