@@ -184,7 +184,7 @@
       + '<article class="tile t-dal"><div class="art">' + dalArt() + '</div><div class="tile-body"><h2>달무티</h2>'
       + '<p>손패를 가장 먼저 털면 달무티, 꼴찌는 농노. 인생은 불공평해요. 신분에 따라 세금도 바쳐요.</p><p class="meta">2~8명 · 봇 추가 가능 · 카드</p>'
       + '<button type="button" class="lb-create" data-game="dalmuti">방 만들기</button></div></article>'
-      + '<article class="tile t-clay"><div class="art">' + clayArt() + '</div><div class="tile-body"><h2>점토인간 서바이벌</h2>'
+      + '<article class="tile t-clay"><div class="art">' + clayArt() + '</div><div class="tile-body"><h2>THE GREAT CLAY MAN</h2>'
       + '<p>하늘 섬에 함께 짓고 부순 뒤, 서른 가지 무기를 주워 마지막 한 명이 남을 때까지 싸워요.</p><p class="meta">4~8명 · 빈자리는 봇 · 3D FPS · PC 추천</p>'
       + '<button type="button" class="lb-create" id="lb-clay">들어가기</button></div></article>'
       + '</div>'
