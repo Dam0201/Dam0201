@@ -271,7 +271,7 @@ const World = (() => {
   // 호수 자리를 .25m 띠로 나눈 둥근 구멍 [x0, z0, x1, z1]
   function lakeStrips(b) { const cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, out = []; for (let x = -LAKE.r; x < LAKE.r - 1e-6; x += LAKE.w) { const m = Math.max(Math.abs(x), Math.abs(x + LAKE.w)), h = Math.sqrt(Math.max(0, LAKE.r * LAKE.r - m * m)); if (h > .05) out.push([cx + x, cz - h, cx + x + LAKE.w, cz + h]); } return out; }
   // (x,z) 의 물(초코) 높이. 없으면 undefined
-  function liquidAt(space, x, z) { for (const b of space.lakes || []) if (Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < LAKE.r - .05) return LAKE.top; return seaOf(space); }
+  function liquidAt(space) { return seaOf(space); }   // 호수 구멍 밑도 바다와 같은 높이의 초코
   // 눈에서 나간 광선이 닿는 초코 호수 (건설 중에 부수려고)
   function rayLake(space, o, d) { if (d[1] >= -1e-4) return null; const t = -o[1] / d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t; for (const b of space.lakes || []) if (Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < LAKE.r) return { t, id: b.id }; return null; }
   const drowned = (s, p) => { const l = liquidAt(s, p.x, p.z); return l !== undefined && p.y + (p.h || H) * SZ(p) < l - .05; };
@@ -401,7 +401,7 @@ const World = (() => {
     const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; b.belt = PIECES[o.k].belt && FACE[o.r]; } };
     const rebuild = () => {
       lakes = []; for (const o of objs.values()) for (const b of o.boxes) if (b.lake) lakes.push(b);
-      let fl = floor; const pits = []; for (const b of lakes) for (const s of lakeStrips(b)) { fl = carveFloor(fl, s); const q = [s[0], LAKE.bottom - .6, s[1], s[2], LAKE.bottom, s[3]]; q.id = 0; q.slick = true; pits.push(q); }   // 둥글게 파고 바닥을 깐다
+      let fl = floor; const pits = []; for (const b of lakes) for (const s of lakeStrips(b)) fl = carveFloor(fl, s);   // 둥글게 판다 (밑은 초코)
       fl = fl.concat(pits); solid = [...fl]; shot = [...fl]; view = [...fl]; slow = []; snow = []; jelly = []; for (const o of objs.values()) o.boxes.forEach(put);
     };
     rebuild();
@@ -500,7 +500,7 @@ const World = (() => {
     const press = i.jump && !p.jumpHeld; p.jumpHeld = !!i.jump;
     if (i.duck && !p.duckHeld) p.wantSlide = true; if (!i.duck) p.wantSlide = false; p.duckHeld = !!i.duck; p.rest = Math.max(0, p.rest - dt);
     p.noClimb = Math.max(0, p.noClimb - dt); p.climbing = 0;
-    const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw), lq = liquidAt(space, p.x, p.z), goo = lq !== undefined && p.y < lq - .02, dep = goo ? lq - p.y : 0; p.goo = goo; p.wetY = goo ? lq : undefined; if (goo) p.climb = null;   // 초코에 빠지면 아무것도 못 붙잡는다
+    const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw), sea = seaOf(space), goo = sea !== undefined && p.y < sea - .02; p.goo = goo; p.wetY = goo ? sea : undefined; if (goo) p.climb = null;   // 초코에 빠지면 아무것도 못 붙잡는다
     if (p.climb) {
       const [nx, nz] = p.climb;
       p.vx = p.vy = p.vz = 0; p.ground = false;
@@ -530,11 +530,11 @@ const World = (() => {
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
-    const top = (goo ? SWIM.speed : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (goo ? SWIM.grip : p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
+    const top = (goo ? SEA.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
-    if (press && goo && dep < SWIM.float + .4) { p.vy = SWIM.leap; p.sink = 0; p.ground = false; }   // 물 위에서 뛰면 힘껏 차고 올라 뭍으로 나올 수 있다
+    if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
     if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1) * (p.hopK || 1), p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
@@ -548,9 +548,8 @@ const World = (() => {
     if (p.sl > 0 && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .3) { p.sl = 0; p.rest = SLIDE.rest; }   // 벽에 부딪히면 멈춘다
     if (bo && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .2) p.bt = 0;
     if (Math.abs(p.kx) + Math.abs(p.kz) < .1) { p.kx = p.kz = 0; if (dt > 0) { if (p.x === from.x) p.vx = 0; if (p.z === from.z) p.vz = 0; } }
-    if (goo) {   // 물처럼: 잠긴 만큼 떠오르는 힘, 물의 저항. 점프를 누르고 있으면 위로, 앉으면 잠수
-      const lift = GRAV * Math.min(dep, SWIM.float * 1.6) / SWIM.float; p.vy += (lift - GRAV + (i.jump ? SWIM.up : 0) - (i.duck ? SWIM.down : 0)) * dt; if (p.vy < 3) p.vy *= Math.exp(-dt * SWIM.drag);
-    } else p.vy -= GRAV * dt;
+    p.vy -= GRAV * dt * (goo ? .1 : 1);
+    if (goo && p.vy < -SEA.sink) p.vy += (-SEA.sink - p.vy) * (1 - Math.exp(-dt * 16));   // 초코 속에선 천천히 가라앉는다
     const want = p.vy * dt, got = slide(space, p, 1, want);
     p.ground = want < 0 && got > want + 1e-7;
     if (got !== want) p.vy = 0;
@@ -1220,7 +1219,6 @@ function attach(wss, over) {
   });
 
   // 섬에서 떨어지면 다치고, 떨어진 곳 근처로 돌아온다. 방금 민 사람이 있으면 그 사람 공이다
-  const DROWN_MS = 6000;
   function fell(r, p, now) {
     release(p, now); const L = Math.max(1, Math.min(World.edge(r.space) - 2, r.phase === 'fight' ? r.zone - 1 : 99)), [x, z] = World.clampIn(r.space, p.x, p.z, L), by = p.by && now - p.by.t < 6000 && r.players.has(p.by.by.id) ? p.by.by : null;
     p.ice = 0; p.nap = false; if (r.set.fall > 0) hurt(r, p, r.set.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') { const s = World.safeSpot(r.space, x, z, L); put(p, s.x, s.y + .05, s.z, Math.atan2(-s.x, -s.z)); } else p.y = -9;   // 가속패드 함정에 다시 떨어지지 않게
@@ -1288,7 +1286,7 @@ function attach(wss, over) {
         if (o) { release(o, now); p.holding = o; o.heldBy = p; p.until = now + GRAB.time; }
       }
     }
-    for (const p of people(r)) { const dr = World.drowned(r.space, p); if (!dr) p.uw = 0; else if (!p.uw) p.uw = now; if ((p.y < -9 || (dr && now - p.uw > DROWN_MS)) && !p.heldBy) { p.uw = 0; fell(r, p, now); } }   // 초코 속에 머리까지 오래 잠기면
+    for (const p of people(r)) if ((p.y < -9 || World.drowned(r.space, p)) && !p.heldBy) fell(r, p, now);
     for (const p of people(r)) if (p.holding) { const f = World.front(r.space, p); p.holding.x = f.x; p.holding.y = f.y; p.holding.z = f.z; }
     const list = people(r), cars = r.phase === 'lobby' ? [] : drive(r, now);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
@@ -1703,7 +1701,7 @@ function sweets() {
   const cfluff = soft([[0, 3.45, 0, 1.1], [-.6, 3.05, .45, .75], [.25, 3.95, .3, .72], [.55, 2.95, -.5, .62]].map(([x, y, z, r], i) => puff(r, x, y, z, i * 3)));
   const cfluff2 = soft([[.68, 3.25, -.35, .78], [-.45, 3.85, -.42, .68], [.1, 2.85, .62, .6], [-.7, 3.2, -.5, .55]].map(([x, y, z, r], i) => puff(r, x, y, z, 20 + i * 3)));
   // 초코 호수: 파낸 구덩이의 안쪽 벽(안에서만 보인다)과 둘레의 크림 테두리
-  const pit = many([new THREE.CylinderGeometry(1.5, 1.5, 2, 20, 1, true).translate(0, -1, 0), new THREE.CircleGeometry(1.5, 20).rotateX(Math.PI / 2).translate(0, -2, 0)]);   // 둥글게 파인 웅덩이 (안쪽만 보인다)
+  const pit = many([new THREE.CylinderGeometry(1.5, 1.5, 1.4, 20, 1, true).translate(0, -.7, 0)]);   // 둥글게 파인 웅덩이의 벽 (안쪽만 보인다). 밑은 초코 바다
   const choc = many([new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2).translate(0, -.3, 0)]);   // 고인 초코
   // 막대 사탕: 위가 갈고리처럼 굽은 빨강·하양 줄무늬 지팡이 (갈고리는 +z 쪽)
   const caneCurve = new THREE.CurvePath(); caneCurve.add(new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.72, 0)));
@@ -1772,7 +1770,7 @@ const wild = (() => {
   };
   // 모양마다 그릴 부분: [모양, 색]
   const LOOK = { iceblock: [['iceblock', 0xbfe6f6]], iceplate: [['iceplate', 0xbfe6f6]], icestair: [['icestair', 0xbfe6f6]], icewall: [['icewall', 0xb7e1f4]], snow: [['drift', 0xf6f9fc]], pine: [['pinewood', 0x6a4b33], ['pinegreen', 0x2f6048], ['pinesnow', 0xf5f8fb]], snowman: [['snowballs', 0xf7f9fc], ['coal', 0x26272b], ['carrot', 0xf07a1e]], igloo: [['igdome', 0xffffff], ['igtunnel', 0xffffff], ['igfloor', 0xe3edf4]], road: [['slab', 0x4b4e56], ['lane', 0xf2f2ee]], tower: [['tower', 0xd9cdb8], ['windows', 0x4f6f8f], ['roof', 0x8b8f96]], rubble: [['rubble', 0xa9a8a2], ['rebar', 0x8a4b2a]], barrel: [['drum', 0xd2402f], ['hoops', 0x7a231b]], pipe: [['pipe', 0x99a1aa], ['rims', 0x6d747d]], lamp: [['pole', 0x3d424b], ['glow', 0xfff2b0]], rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]],
-    cotton: [['cstick', 0xfbf1f4], ['cfluff', 0xffb6d5], ['cfluff2', 0xb9ddff]], lake: [['pit', 0x7a4a2a], ['choc', 0x5a311c]], cane: [['cane', 0xffffff]],
+    cotton: [['cstick', 0xfbf1f4], ['cfluff', 0xffb6d5], ['cfluff2', 0xb9ddff]], lake: [['pit', 0xd8a465]], cane: [['cane', 0xffffff]],
     cookie: [['ckbody', 0xc98446], ['ckice', 0xfffaf2], ['ckeye', 0x3a2216], ['ckbtnA', 0xff4f7b], ['ckbtnB', 0x4fd17a]], jelly: [['jelly', 'jelly']] };
   const JELLY = ['#ff4d6d', '#4fdc6a', '#ffae2b', '#a46bff', '#3fc3ff', '#ff7ad9'].map(h => new THREE.Color(h));
   // 막대 사탕 줄무늬
@@ -2298,7 +2296,7 @@ const sound = (() => {
     hole: [1, r => { tone(420 * r, 32, 1.1, .9, 'sawtooth'); hiss('bandpass', 2600, 120, 1.2, 1.1, 1.4, 0, .4); }], hum: [.5, () => tone(52, 46, 1, .6, 'sine')], blood: [.3, r => { hiss('bandpass', 900 * r, 3600 * r, 2, .24, 2.6, 0, .1); tone(150 * r, 90, .22, .3, 'triangle', .05); }], nap: [.2, () => { tone(520, 260, .7, .22); tone(390, 195, .8, .16, 'triangle', .2); }], wind: [.2, r => { hiss('bandpass', 300 * r, 1400 * r, 1.5, .5, 1.6, 0, .1); hiss('bandpass', 900 * r, 2600 * r, 3, .35, .6, .05, .08); }], jingle: [.3, r => { for (const a of [0, .13, .26, .42, .55, .68, .84]) { tone(2500 * r, 2450 * r, .14, .16, 'triangle', a); tone(3750 * r, 3700 * r, .09, .07, 'sine', a + .01); } }],
     kick: [0, () => { tone(160, 42, .2, .95, 'sine'); }], hat: [0, () => hiss('highpass', 7000, 9000, 1, .045, .22)], clap: [0, () => hiss('bandpass', 1500, 1200, 1.2, .12, .5)],
     synA: [0, () => { for (const f of [392, 494, 587]) tone(f, f, .16, .1, 'square'); }], synB: [0, () => { for (const f of [440, 523, 659]) tone(f, f, .16, .1, 'square'); }], bass: [0, () => tone(98, 98, .22, .4, 'sawtooth')],
-    snap: [.1, r => { tone(2600 * r, 1900, .03, .7, 'triangle'); hiss('highpass', 3000, 2000, .7, .04, .8); }], coin: [.1, r => { for (const a of [0, .1, .2, .3, .45, .6]) tone(3200 * r, 3100 * r, .08, .12, 'sine', a); }], ding: [.2, () => { tone(1568, 1568, .5, .35, 'triangle'); tone(2093, 2093, .6, .2, 'sine', .08); }], poof: [.2, r => hiss('lowpass', 1400 * r, 300, .7, .2, 1, 0, .02)], squish: [.08, r => { hiss('lowpass', 900 * r, 180, 1.1, .18, .9, 0, .03); tone(170 * r, 95 * r, .14, .35, 'sine', .01); }], boing: [.12, r => { tone(180 * r, 520 * r, .09, .5, 'sine'); tone(520 * r, 260 * r, .22, .35, 'triangle', .08); }], goo: [.3, r => { hiss('lowpass', 700 * r, 120, 1.4, .35, 1.2, 0, .02); tone(120 * r, 60, .3, .5); }],
+    snap: [.1, r => { tone(2600 * r, 1900, .03, .7, 'triangle'); hiss('highpass', 3000, 2000, .7, .04, .8); }], coin: [.1, r => { for (const a of [0, .1, .2, .3, .45, .6]) tone(3200 * r, 3100 * r, .08, .12, 'sine', a); }], ding: [.2, () => { tone(1568, 1568, .5, .35, 'triangle'); tone(2093, 2093, .6, .2, 'sine', .08); }], poof: [.2, r => hiss('lowpass', 1400 * r, 300, .7, .2, 1, 0, .02)], squish: [.08, r => { hiss('lowpass', 900 * r, 180, 1.1, .18, .9, 0, .03); tone(170 * r, 95 * r, .14, .35, 'sine', .01); }], boing: [.12, r => { tone(180 * r, 520 * r, .09, .5, 'sine'); tone(520 * r, 260 * r, .22, .35, 'triangle', .08); }], goo: [.3, r => { hiss('bandpass', 1500 * r, 450, .9, .3, .7, 0, .01); hiss('lowpass', 500 * r, 200, .8, .45, .5, .05, .05); for (const [a, f0, f1, v] of [[.02, 260, 720, .32], [.13, 380, 980, .22], [.22, 300, 820, .18], [.33, 450, 1150, .12]]) tone(f0 * r, f1 * r, .08, v, 'sine', a); }], blub: [.12, r => { tone(240 * r, 640 * r, .09, .22, 'sine'); tone(330 * r, 860 * r, .06, .12, 'sine', .1); }],
     boost: [.4, r => { tone(260 * r, 1100 * r, .3, .35, 'sawtooth'); hiss('bandpass', 700, 4200, 1.4, .4, 1.6, 0, .05); }], pad: [.4, r => { tone(170 * r, 720 * r, .28, .7, 'triangle'); }], charge: [.1, () => tone(130, 900, 1.5, .22, 'sawtooth')], spin: [.1, () => tone(60, 240, .7, .3, 'sawtooth')],
     bomb: [.1, r => hiss('bandpass', 300 * r, 1100 * r, 1.3, .25, 3, 0, .1)], boom: [1.2, r => { gun(1, 1.8, 1.9, 1.5, .4 * r); tone(60 * r, 24, 1.2, 1.5); hiss('lowpass', 1400, 90, .5, 1.4, 1, .05); }],
     slide: [.2, r => { hiss('bandpass', 900 * r, 300 * r, .8, .7, 1.6, 0, .06); hiss('lowpass', 500, 160, .7, .6, .6, 0, .04); }],
@@ -2917,9 +2915,14 @@ const scenery = (() => {
     for (let i = 0; i < NR; i++) { const a = (i + hash(i, 7) * .5) / NR * Math.PI * 2, l = .5 + hash(i, 8) * .9; q4.setFromAxisAngle(up, a); m4.compose(v3.set(Math.sin(a) * (R + .02), -.25 - l * .35, Math.cos(a) * (R + .02)), q4, s3.set(1.2, l, .5)); drip.setMatrixAt(i, m4); }
     for (const m of [dollop, drip]) { m.frustumCulled = false; m.castShadow = true; g.add(m); }
     // 초코 바다: 각진 면이 반짝이는 초콜릿
-    const S = vb(), choc = ['#5a311c', '#4e2a17', '#653922', '#55301b', '#6b3f26'].map(C);
-    polar(190, 4.5, 2.2, (x, z, k) => k ? hash(x * .7, z * .9) * .22 : 0, (p, q, r) => S.tri(p, q, r, choc[(hash(p.x + r.z, q.x * 2) * choc.length) | 0], .05));
-    const sea = S.mesh(new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 60, specular: 0x8a5a3a })); sea.position.y = SEA - .12; g.add(sea);
+    // 초코 바다: 녹은 초콜릿. 매끈하고 반들반들하며 느릿느릿 출렁인다 (물결은 그래픽 카드에서 움직인다)
+    const seaMat = new THREE.MeshStandardMaterial({ color: 0x3b1a0b, roughness: .16, metalness: .0, envMap: typeof gunEnv !== 'undefined' ? gunEnv : null, envMapIntensity: .35 });
+    seaMat.onBeforeCompile = sh => { sh.uniforms.uT = { value: 0 }; seaMat.userData.sh = sh;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\nvarying float vH;\nfloat cw(vec2 p) { float d = length(p); return sin(p.x * .31 + uT * .55) * .07 + sin(p.y * .23 - uT * .42) * .06 + sin((p.x - p.y) * .57 + uT * .9) * .03 + sin(d * .8 - uT * .7) * .035 + sin(p.x * 1.3 + p.y * .9 + uT * 1.4) * .012; }')
+        .replace('#include <beginnormal_vertex>', 'float e = .25; vec2 q = position.xz; vec3 objectNormal = normalize(vec3(-(cw(q + vec2(e, 0.)) - cw(q - vec2(e, 0.))) / (2. * e), 1., -(cw(q + vec2(0., e)) - cw(q - vec2(0., e))) / (2. * e)));')
+        .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); vH = cw(position.xz); transformed.y += vH;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .88 + vH * 1.6;'); };
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 260, 260).rotateX(-Math.PI / 2), seaMat); sea.position.y = SEA; sea.receiveShadow = true; g.add(sea);
     // 멀리: 초코 바다에서 솟은 케이크 산 (빵과 크림이 켜켜이 쌓이고 꼭대기엔 아이싱과 체리), 젤리 언덕, 솜사탕 구름
     const Mt = vb(), band = ['#ebbf7d', '#fff4e6', '#e2ad6a', '#ffc2d8', '#f1c98a'].map(C), icing = ['#ffc2d8', '#fff6fa', '#b8ebd4', '#7a4a2e', '#ffe08a'].map(C), cherry = C('#e0303f');
     for (let k = 0; k < 24; k++) { const a = (k + hash(k, 1) * .6) / 24 * Math.PI * 2, r0 = 60 + hash(k, 2) * 45, cx = Math.sin(a) * r0, cz = Math.cos(a) * r0, h = 14 + hash(k, 3) * 22, w = 11 + hash(k, 4) * 10, n = 9, T = 6, ice = icing[k % icing.length], rings = [];
@@ -2936,7 +2939,7 @@ const scenery = (() => {
     fluff.frustumCulled = false; g.add(fluff);
     // 초코 호수 자리를 윗면에서 뚫고, 그 자리 스프링클은 숨긴다
     let seen = -1; const hid = new THREE.Matrix4().makeScale(0, 0, 0);
-    g.userData.tick = () => { const tt = performance.now() * .001; sea.position.y = SEA - .12 + Math.sin(tt * .9) * .04; sea.rotation.y = Math.sin(tt * .13) * .02; if (blocks.ver === seen) return; seen = blocks.ver; mask.fill(255); const lakes = blocks.space.lakes; const Q = NM / (2 * R), L = World.LAKE.r; for (const b of lakes) { const cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2; for (let j = Math.max(0, Math.floor((R - cz - L) * Q)); j < Math.min(NM, Math.ceil((R - cz + L) * Q)); j++) for (let i = Math.max(0, Math.floor((cx - L + R) * Q)); i < Math.min(NM, Math.ceil((cx + L + R) * Q)); i++) { if (Math.hypot((i + .5) / Q - R - cx, R - (j + .5) / Q - cz) > L) continue; const k = (j * NM + i) * 4; mask[k] = mask[k + 1] = mask[k + 2] = 0; } } maskTex.needsUpdate = true;
+    g.userData.tick = () => { if (seaMat.userData.sh) seaMat.userData.sh.uniforms.uT.value = performance.now() * .001; if (blocks.ver === seen) return; seen = blocks.ver; mask.fill(255); const lakes = blocks.space.lakes; const Q = NM / (2 * R), L = World.LAKE.r; for (const b of lakes) { const cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2; for (let j = Math.max(0, Math.floor((R - cz - L) * Q)); j < Math.min(NM, Math.ceil((R - cz + L) * Q)); j++) for (let i = Math.max(0, Math.floor((cx - L + R) * Q)); i < Math.min(NM, Math.ceil((cx + L + R) * Q)); i++) { if (Math.hypot((i + .5) / Q - R - cx, R - (j + .5) / Q - cz) > L) continue; const k = (j * NM + i) * 4; mask[k] = mask[k + 1] = mask[k + 2] = 0; } } maskTex.needsUpdate = true;
       sprAt.forEach(([x, z, m], i) => spr.setMatrixAt(i, lakes.some(b => Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < World.LAKE.r + .1) ? hid : m)); spr.instanceMatrix.needsUpdate = true; };
     scene.add(g); return g;
   }
@@ -3265,6 +3268,7 @@ function tick() {
     if (b.boosted) { b.boosted = false; sound.play('boost'); fx.burst(b.x, b.y + .2, b.z, '#2fb4f5', 14, .1, 3); }
     if (b.jellied) { blocks.wobble(b.jellied); b.jellied = 0; sound.play('boing'); fx.burst(b.x, b.y + .6, b.z, '#ffb3d1', 8, .08, 2.5); }
     else if (b.padded) { b.padded = false; sound.play('pad'); fx.burst(b.x, b.y + .1, b.z, '#ff9a2e', 12, .1, 3); } else if (b.vy > was + 3) sound.play('jump');
+    if (b.goo && performance.now() > (b.blub || 0)) { b.blub = performance.now() + 550 + Math.random() * 600; if (b.wasGoo) sound.play('blub'); }   // 초코 속에서 보글보글
     if (b.goo && !b.wasGoo) { const sy = b.wetY; sound.play('goo'); for (const c of ['#5a311c', '#7a4a2a', '#3e2112']) fx.burst(b.x, sy + .05, b.z, c, 6, .12, 2.6); } b.wasGoo = b.goo;   // 초코에 풍덩
     if (game.name === 'fight' && me.alive) for (const [o, c] of World.touchCake(space, b)) if (blocks.cut(o.id, c)) net.send({ t: 'cake', id: o.id, c });   // 부딪힌 케이크 칸은 바로 떨어진다 (서버에도 알린다)
     // 서로 몸이 겹치지 않게 밀려난다

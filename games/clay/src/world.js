@@ -79,7 +79,7 @@ const World = (() => {
   // 호수 자리를 .25m 띠로 나눈 둥근 구멍 [x0, z0, x1, z1]
   function lakeStrips(b) { const cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, out = []; for (let x = -LAKE.r; x < LAKE.r - 1e-6; x += LAKE.w) { const m = Math.max(Math.abs(x), Math.abs(x + LAKE.w)), h = Math.sqrt(Math.max(0, LAKE.r * LAKE.r - m * m)); if (h > .05) out.push([cx + x, cz - h, cx + x + LAKE.w, cz + h]); } return out; }
   // (x,z) 의 물(초코) 높이. 없으면 undefined
-  function liquidAt(space, x, z) { for (const b of space.lakes || []) if (Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < LAKE.r - .05) return LAKE.top; return seaOf(space); }
+  function liquidAt(space) { return seaOf(space); }   // 호수 구멍 밑도 바다와 같은 높이의 초코
   // 눈에서 나간 광선이 닿는 초코 호수 (건설 중에 부수려고)
   function rayLake(space, o, d) { if (d[1] >= -1e-4) return null; const t = -o[1] / d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t; for (const b of space.lakes || []) if (Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < LAKE.r) return { t, id: b.id }; return null; }
   const drowned = (s, p) => { const l = liquidAt(s, p.x, p.z); return l !== undefined && p.y + (p.h || H) * SZ(p) < l - .05; };
@@ -209,7 +209,7 @@ const World = (() => {
     const mark = o => { for (const b of o.boxes) { b.id = o.id; b.pad = PIECES[o.k].pad; b.boost = PIECES[o.k].boost && FACE[o.r]; b.belt = PIECES[o.k].belt && FACE[o.r]; } };
     const rebuild = () => {
       lakes = []; for (const o of objs.values()) for (const b of o.boxes) if (b.lake) lakes.push(b);
-      let fl = floor; const pits = []; for (const b of lakes) for (const s of lakeStrips(b)) { fl = carveFloor(fl, s); const q = [s[0], LAKE.bottom - .6, s[1], s[2], LAKE.bottom, s[3]]; q.id = 0; q.slick = true; pits.push(q); }   // 둥글게 파고 바닥을 깐다
+      let fl = floor; const pits = []; for (const b of lakes) for (const s of lakeStrips(b)) fl = carveFloor(fl, s);   // 둥글게 판다 (밑은 초코)
       fl = fl.concat(pits); solid = [...fl]; shot = [...fl]; view = [...fl]; slow = []; snow = []; jelly = []; for (const o of objs.values()) o.boxes.forEach(put);
     };
     rebuild();
@@ -308,7 +308,7 @@ const World = (() => {
     const press = i.jump && !p.jumpHeld; p.jumpHeld = !!i.jump;
     if (i.duck && !p.duckHeld) p.wantSlide = true; if (!i.duck) p.wantSlide = false; p.duckHeld = !!i.duck; p.rest = Math.max(0, p.rest - dt);
     p.noClimb = Math.max(0, p.noClimb - dt); p.climbing = 0;
-    const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw), lq = liquidAt(space, p.x, p.z), goo = lq !== undefined && p.y < lq - .02, dep = goo ? lq - p.y : 0; p.goo = goo; p.wetY = goo ? lq : undefined; if (goo) p.climb = null;   // 초코에 빠지면 아무것도 못 붙잡는다
+    const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw), sea = seaOf(space), goo = sea !== undefined && p.y < sea - .02; p.goo = goo; p.wetY = goo ? sea : undefined; if (goo) p.climb = null;   // 초코에 빠지면 아무것도 못 붙잡는다
     if (p.climb) {
       const [nx, nz] = p.climb;
       p.vx = p.vy = p.vz = 0; p.ground = false;
@@ -338,11 +338,11 @@ const World = (() => {
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
-    const top = (goo ? SWIM.speed : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (goo ? SWIM.grip : p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
+    const top = (goo ? SEA.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), k = 1 - Math.exp(-dt * (p.ground ? (onIce(space, p) ? ICE : 16) : 6)), fade = Math.exp(-dt * 6);
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
-    if (press && goo && dep < SWIM.float + .4) { p.vy = SWIM.leap; p.sink = 0; p.ground = false; }   // 물 위에서 뛰면 힘껏 차고 올라 뭍으로 나올 수 있다
+    if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
     if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1) * (p.hopK || 1), p.sink ? hop(p.sink + .1) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
@@ -356,9 +356,8 @@ const World = (() => {
     if (p.sl > 0 && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .3) { p.sl = 0; p.rest = SLIDE.rest; }   // 벽에 부딪히면 멈춘다
     if (bo && Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(dx, dz) * .2) p.bt = 0;
     if (Math.abs(p.kx) + Math.abs(p.kz) < .1) { p.kx = p.kz = 0; if (dt > 0) { if (p.x === from.x) p.vx = 0; if (p.z === from.z) p.vz = 0; } }
-    if (goo) {   // 물처럼: 잠긴 만큼 떠오르는 힘, 물의 저항. 점프를 누르고 있으면 위로, 앉으면 잠수
-      const lift = GRAV * Math.min(dep, SWIM.float * 1.6) / SWIM.float; p.vy += (lift - GRAV + (i.jump ? SWIM.up : 0) - (i.duck ? SWIM.down : 0)) * dt; if (p.vy < 3) p.vy *= Math.exp(-dt * SWIM.drag);
-    } else p.vy -= GRAV * dt;
+    p.vy -= GRAV * dt * (goo ? .1 : 1);
+    if (goo && p.vy < -SEA.sink) p.vy += (-SEA.sink - p.vy) * (1 - Math.exp(-dt * 16));   // 초코 속에선 천천히 가라앉는다
     const want = p.vy * dt, got = slide(space, p, 1, want);
     p.ground = want < 0 && got > want + 1e-7;
     if (got !== want) p.vy = 0;
