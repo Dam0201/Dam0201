@@ -402,7 +402,7 @@ function attach(wss, over) {
       setTimeout(() => {
         if (p.room !== r || p.heldBy || !p.alive) return;
         const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .35, null, 1.6); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
-        for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
+        for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.lift || (g.push > 10 ? 3.5 : 0)); if (!block) {
             const was = o.hp; hurt(r, o, hit, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
           } }

@@ -12,7 +12,7 @@ const WEAPONS = {
   fist: { name: '맨손', dmg: 8, gap: 360, melee: 1.15, push: 5.5, wall: 12 },
   knife: { n: 5, name: '칼', dmg: 50, gap: 380, melee: 2.3, move: 1.15, push: 2.5, wall: 34, tip: '빠르고 아픈 근접 무기' },
   katana: { n: 4, name: '일본도', dmg: 70, gap: 560, melee: 3, move: 1.1, push: 2, wall: 50, tip: '길고 한 방이 아픈 칼' },
-  bat: { n: 4, name: '야구 방망이', dmg: 40, gap: 750, melee: 2.8, move: 1.05, sweep: true, push: 15, wall: 60, tip: '앞에 있는 모두를 멀리 날려요. 맵 밖으로도!' },
+  bat: { n: 4, name: '야구 방망이', dmg: 40, gap: 750, melee: 2.8, move: 1.05, sweep: true, push: 20, lift: 6, wall: 60, tip: '앞에 있는 모두를 멀리 날려요. 맵 밖으로도!' },
   claws: { n: 4, name: '울버린 발톱', dmg: 24, gap: 170, melee: 2.1, move: 1.15, auto: true, wall: 22, climb: 1.8, two: true, tip: '누르고 있으면 마구 할퀴고, 벽도 빨리 타요' },
   saw: { n: 4, name: '전기톱', dmg: 15, gap: 90, melee: 2.3, auto: true, fuel: true, ammo: 110, unit: '내구도', wall: 34, move: .9, pose: 'aim', tip: '대고 있으면 계속 갈려요. 건설물도 금방 부숴요' },
   duck: { n: 3, name: '러버덕', dmg: 4, gap: 45, melee: 1.9, move: 1.1, auto: true, wall: 2, tip: '약하지만 엄청나게 빨라요. 꽥꽥꽥꽥' },
