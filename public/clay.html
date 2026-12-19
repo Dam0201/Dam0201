@@ -2578,7 +2578,7 @@ const net = (() => {
   let delay = 120, jitter = 0, off = null;  // 다른 사람은 살짝 과거 모습을 이어서 보여 준다 (ms). 인터넷이 고르지 않으면 늘린다. off = 내 시계 - 서버 시계
   const list = new Map();                  // id -> { id, name, man, buf }
   let ws = null, id = 0, code = '', name = '', grabs = [], beat = 0, turnIdx = 0, frameN = 0, want = false, retry = 0, local = false, tpN = 0, view = 0, rtt = 0, host = 0, limits = { min: 4, max: 8 };
-  let offline = false;
+  let offline = false, reach = Promise.resolve(false);
   const addr = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/clay-ws';
   const send = o => { if (ws && ws.readyState === 1 && id) ws.send(JSON.stringify(o)); };
   const holder = v => { const g = grabs.find(g => g[1] === v); return g ? g[0] : 0; };
@@ -2737,11 +2737,13 @@ const net = (() => {
   }
   return {
     send, holder, victim, front, manOf, nameOf, others: () => list.values(),
-    get id() { return id; }, get addr() { return addr; }, get offline() { return offline; }, get code() { return code; }, get grabs() { return grabs; }, get local() { return local; }, get host() { return host === id; }, get hostId() { return host; }, get count() { return list.size + 1; }, get limits() { return limits; }, get view() { return view; }, get rtt() { return rtt; }, get delay() { return delay; },
+    get id() { return id; }, get addr() { return addr; }, get offline() { return offline; }, get reach() { return reach; }, get code() { return code; }, get grabs() { return grabs; }, get local() { return local; }, get host() { return host === id; }, get hostId() { return host; }, get count() { return list.size + 1; }, get limits() { return limits; }, get view() { return view; }, get rtt() { return rtt; }, get delay() { return delay; },
     // 게임 서버에서 연 페이지인지 확인. 아니면 혼자 연습만 보여 준다
     probe() {
-      const none = () => { offline = true; $('find').hidden = true; };
-      try { const s = new WebSocket(addr); let ok = false; s.onopen = () => { ok = true; s.close(); }; s.onclose = () => { if (!ok) none(); }; } catch (e) { none(); }
+      // 서버가 없는 곳(아티팩트 등)에서는 연결이 끝없이 걸려 있을 수 있어서, 4초 안에 안 열리면 없는 걸로 본다
+      $('find').hidden = true; offline = true;
+      reach = new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; offline = !v; $('find').hidden = !v; res(v); };
+        try { const s = new WebSocket(addr); s.onopen = () => { fin(true); s.close(); }; s.onclose = s.onerror = () => fin(false); } catch (e) { fin(false); } setTimeout(() => fin(false), 4000); });
     },
     join(nm, c, alone, tut) { name = nm; want = true; retry = 0; code = ''; local = !!alone; ui.held('접속하는 중…'); connect({ t: 'join', name, code: c, tut: !!tut }); },
     leave() { want = false; if (ws) ws.close(); back(''); try { history.replaceState(null, '', location.pathname); } catch (e) {} },
@@ -3756,7 +3758,7 @@ const nameFrom = id => { const v = $(id).value.trim(); if (v) store.set('clay-na
 for (const id of ['name', 'name2']) { $(id).addEventListener('change', () => nameFrom(id)); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); if (id === 'name2') $('cGo').click(); } }); }
 $('make').addEventListener('click', () => { $('make').blur(); $('mainMenu').hidden = true; $('create').hidden = false; $('name2').value = myName(); $('name2').focus(); $('name2').select(); });
 $('cClose').addEventListener('click', () => { $('create').hidden = true; $('mainMenu').hidden = false; });
-$('cGo').addEventListener('click', () => { nameFrom('name2'); $('create').hidden = true; $('mainMenu').hidden = false; if (net.offline) { net.join(myName(), null, true); begin(); } else online(null); });   // 서버가 없는 주소에서는 봇과 하는 방
+$('cGo').addEventListener('click', async () => { nameFrom('name2'); $('cGo').disabled = true; const ok = await net.reach; $('cGo').disabled = false; $('create').hidden = true; $('mainMenu').hidden = false; if (!ok) { net.join(myName(), null, true); begin(); } else online(null); });   // 서버가 없는 주소에서는 봇과 하는 방
 // ---------- 방 찾기: 공개 방 목록을 3초마다 새로 받아 온다 ----------
 const browse = (() => {
   let ws = null, timer = 0;
