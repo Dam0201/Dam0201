@@ -1451,38 +1451,95 @@ function sculpt(body, groups, side) {
 
 // ---------- 물건: 총·칼 모양, 건설물, 조각 튀기, 총알 자국, 소리 ----------
 const mat = (c, r = .6) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-const M = { pink: mat(0xf29bb5), dark: mat(0x3a3d46), mid: mat(0x6b707d), wood: mat(0xb98a5e), steel: mat(0xd5dae2, .3), red: mat(0xc9543f), blue: mat(0x4d7fb8), green: mat(0x5c9a6a), gold: mat(0xd9a93a), purple: mat(0x8a5fc7), cyan: mat(0x5fd0ee), white: mat(0xf1f2f5), yellow: mat(0xf5cf3a), orange: mat(0xe8812e) };
-const gunMat = new THREE.MeshLambertMaterial({ vertexColors: true }), gunGeo = {};
-function part(g, m, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; g.add(b); return b; }
+const M = { black: mat(0x15161a, .55), poly: mat(0x2e3138, .6), pink: mat(0xf29bb5), dark: mat(0x3a3d46), mid: mat(0x6b707d), wood: mat(0xb98a5e), steel: mat(0xd5dae2, .3), red: mat(0xc9543f), blue: mat(0x4d7fb8), green: mat(0x5c9a6a), gold: mat(0xd9a93a), purple: mat(0x8a5fc7), cyan: mat(0x5fd0ee), white: mat(0xf1f2f5), yellow: mat(0xf5cf3a), orange: mat(0xe8812e) };
+// 무기 재질: 쇠붙이는 반질반질 비치고, 나무·플라스틱은 은은하게. 하늘을 비추는 환경 반사를 같이 쓴다
+const gunEnv = (() => { try { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#8fbfea'); g.addColorStop(.46, '#eef4fa'); g.addColorStop(.5, '#ffffff'); g.addColorStop(.56, '#b9bcc3'); g.addColorStop(1, '#4a4d55'); x.fillStyle = g; x.fillRect(0, 0, 256, 128); x.fillStyle = 'rgba(255,255,240,.95)'; x.beginPath(); x.ellipse(70, 30, 14, 9, 0, 0, 7); x.fill(); for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(120 + i * 22, 50, 10, 6); } const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromEquirectangular(t); pm.dispose(); return rt.texture; } catch (e) { return null; } })();
+const gunMetal = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .72, roughness: .3, envMap: gunEnv, envMapIntensity: 1.25 }), gunPaint = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .02, roughness: .55, envMap: gunEnv, envMapIntensity: .45 }), gunMat = gunPaint, gunGeo = {};
+// 모서리를 살짝 둥글린 상자 (같은 크기는 한 번만 만든다)
+const bevelGeo = (() => { const cache = {}; return (w, h, d) => { const k = [w, h, d].map(v => v.toFixed(3)).join(); if (cache[k]) return cache[k]; const r = Math.min(.007, Math.min(w, h, d) * .16); if (r < .002) return cache[k] = new THREE.BoxGeometry(w, h, d);
+  const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, nm = g.attributes.normal, a = w / 2 - r, b = h / 2 - r, c = d / 2 - r, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = [Math.max(-a, Math.min(a, x)), Math.max(-b, Math.min(b, y)), Math.max(-c, Math.min(c, z))]; v.set(x - q[0], y - q[1], z - q[2]); if (v.lengthSq() > 1e-10) { v.normalize(); p.setXYZ(i, q[0] + v.x * r, q[1] + v.y * r, q[2] + v.z * r); nm.setXYZ(i, v.x, v.y, v.z); } }
+  return cache[k] = g; }; })();
+const METALS = new Set([M.steel, M.dark, M.mid, M.gold]);
+function part(g, m, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(bevelGeo(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; g.add(b); return b; }
 // 총구가 +z 를 향한다. 손잡이가 원점
 // 한 번 만든 모양은 한 덩어리로 합쳐 두고 같이 쓴다
 // 선물상자: 상자 + 두 줄 리본 + 위에 나비 리본
 function gift(g, a, b) { part(g, a, .3, .26, .3, 0, .13, 0); part(g, b, .32, .27, .06, 0, .13, 0); part(g, b, .06, .27, .32, 0, .13, 0); part(g, a, .33, .05, .33, 0, .28, 0); for (const s of [-1, 1]) blob(g, b, .05, s * .05, .32, 0).scale.set(1.2, .8, .6); }
+window.__gun = w => gunModel(w);   // 확인용
 function gunModel(w) {
   if (!gunGeo[w]) {
-    const src = gunParts(w); if (!src) return null; const pos = [], nor = [], col = [];
-    for (const b of src.children) { b.updateMatrix(); const q = b.geometry.toNonIndexed(); q.applyMatrix4(b.matrix); pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); for (let i = 0; i < q.attributes.position.count; i++) col.push(b.material.color.r, b.material.color.g, b.material.color.b); }
-    const q = gunGeo[w] = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const src = gunParts(w); if (!src) return null; const B = [[[], [], []], [[], [], []]];   // [쇠붙이, 나머지]
+    for (const b of src.children) { b.updateMatrix(); const q = b.geometry.index ? b.geometry.toNonIndexed() : b.geometry.clone(); q.applyMatrix4(b.matrix); const [pos, nor, col] = B[METALS.has(b.material) ? 0 : 1]; pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); for (let i = 0; i < q.attributes.position.count; i++) col.push(b.material.color.r, b.material.color.g, b.material.color.b); }
+    gunGeo[w] = B.map(([pos, nor, col]) => { if (!pos.length) return null; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return q; });
   }
-  const g = new THREE.Group(), m = new THREE.Mesh(gunGeo[w], gunMat); m.castShadow = true; g.add(m); return g;
+  const g = new THREE.Group(); gunGeo[w].forEach((q, i) => { if (!q) return; const m = new THREE.Mesh(q, i ? gunPaint : gunMetal); m.castShadow = true; m.userData.metal = !i; g.add(m); }); return g;
 }
 const geoAdd = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const b = new THREE.Mesh(geo, m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); g.add(b); return b; };
 const tube = (g, m, r0, r1, len, x, y, z, n = 14) => geoAdd(g, new THREE.CylinderGeometry(r1, r0, len, n), m, x, y, z, Math.PI / 2);   // +z 로 뻗은 관
 const blob = (g, m, r, x, y, z) => geoAdd(g, new THREE.SphereGeometry(r, 16, 12), m, x, y, z);
+// 옆모습 윤곽([앞뒤 z, 위아래 y] 점들)을 두께만큼 뽑아낸 조각
+const prof = (g, m, pts, depth, x = 0, y = 0, z = 0, bev = .003) => { const sh = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 8 }); geo.translate(0, 0, -depth / 2); geo.rotateY(-Math.PI / 2); return geoAdd(g, geo, m, x, y, z); };
+// 방아쇠울처럼 아래로 둥근 고리 (앞 → 아래 → 뒤)
+const ring = (g, m, r, t, arc, x, y, z) => { const geo = new THREE.TorusGeometry(r, t, 6, 18, arc); geo.rotateY(Math.PI / 2); geo.rotateX(Math.PI); return geoAdd(g, geo, m, x, y, z); };
+// 두 점을 잇는 막대
+const rod = (g, m, a, b, r, n = 8) => { const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = v.length(), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, n), m); o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); g.add(o); return o; };
+const muzzle = (g, r, y, z) => tube(g, M.black, r, r, .006, 0, y, z, 12);
+// 휜 칼날: 등(위)과 날(아래)이 끝으로 갈수록 모여 뾰족해진다
+const curveBlade = (z0, len, w0, w1, bend, tip = .12) => { const up = [], dn = [], N = 10; for (let i = 0; i <= N; i++) { const t = i / N, z = z0 + len * (1 - tip) * t, c = bend * t * t, w = w0 + (w1 - w0) * t; up.push([z, c + w / 2]); dn.push([z, c - w / 2]); } const e = z0 + len, ce = bend * 1.25; return [...dn, [e, ce + w1 * .1], ...up.reverse()]; };
+// 권총 몸통 (슬라이드·손잡이·방아쇠울·가늠쇠)
+const pistolish = (g, slide, panel) => {
+  prof(g, slide, [[-.066, .05], [.185, .05], [.185, .098], [-.055, .098], [-.068, .086]], .044);
+  for (let i = 0; i < 5; i++) part(g, M.black, .054, .032, .004, 0, .074, -.052 + i * .01);
+  prof(g, M.poly, [[-.06, .05], [.168, .05], [.168, .033], [.07, .033], [.045, .016], [-.005, .016], [-.06, .03]], .04);
+  prof(g, M.poly, [[-.064, .032], [-.004, .032], [-.026, -.096], [-.034, -.106], [-.082, -.106], [-.089, -.094], [-.072, 0]], .042);
+  for (const sd of [-1, 1]) prof(g, panel, [[-.058, .018], [-.014, .018], [-.03, -.086], [-.074, -.086], [-.066, 0]], .004, sd * .025, 0, 0, .002);
+  ring(g, M.poly, .028, .0055, Math.PI, 0, .034, .03); part(g, M.dark, .008, .026, .008, 0, .026, .024, .35);
+  tube(g, M.dark, .011, .011, .02, 0, .074, .19); muzzle(g, .0075, .074, .2);
+  part(g, M.dark, .007, .012, .01, 0, .106, .172); for (const sd of [-1, 1]) part(g, M.dark, .01, .012, .012, sd * .012, .106, -.052);
+  part(g, M.black, .003, .018, .045, .024, .084, .085);
+};
 const grips = g => part(g, M.dark, .045, .12, .055, 0, 0, 0, .2);
 const cardFace = g => part(g, M.white, .25, .36, .012, 0, .12, .03);
 const MODELS = {
-  pistol: g => { part(g, M.dark, .05, .065, .24, 0, .07, .07); part(g, M.wood, .045, .13, .06, 0, 0, 0, .2); },
-  dual: g => { part(g, M.steel, .05, .065, .22, 0, .07, .07); part(g, M.dark, .045, .13, .06, 0, 0, 0, .2); },
-  smg: g => { part(g, M.blue, .06, .09, .34, 0, .07, .1); part(g, M.dark, .03, .03, .14, 0, .08, .33); part(g, M.dark, .045, .19, .05, 0, -.05, .15, -.15); grips(g); },
-  vector: g => { part(g, M.purple, .06, .12, .26, 0, .07, .08); part(g, M.dark, .03, .03, .1, 0, .06, .25); part(g, M.dark, .04, .24, .045, 0, -.08, .14); grips(g); },
-  rifle: g => { part(g, M.green, .055, .08, .42, 0, .07, .1); tube(g, M.dark, .016, .016, .3, 0, .085, .44); part(g, M.dark, .04, .17, .06, 0, -.05, .18, -.3); part(g, M.green, .05, .1, .2, 0, .04, -.18); part(g, M.dark, .02, .05, .06, 0, .135, .1); grips(g); },
-  heavy: g => { part(g, M.dark, .09, .12, .46, 0, .06, .12); tube(g, M.steel, .032, .032, .3, 0, .08, .48); geoAdd(g, new THREE.CylinderGeometry(.1, .1, .08, 18), M.mid, 0, -.06, .18, 0, 0, Math.PI / 2); part(g, M.mid, .06, .1, .2, 0, .03, -.18); grips(g); },
+  pistol: g => pistolish(g, M.dark, M.wood),
+  dual: g => pistolish(g, M.steel, M.poly),
+  smg: g => { prof(g, M.blue, [[-.085, .03], [.24, .03], [.262, .05], [.262, .112], [-.065, .112], [-.085, .095]], .058); part(g, M.dark, .026, .012, .24, 0, .124, .07); for (let i = 0; i < 6; i++) part(g, M.black, .028, .016, .006, 0, .133, -.02 + i * .04);
+    tube(g, M.dark, .024, .024, .1, 0, .075, .31); for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) blob(g, M.black, .007, sd * .023, .075, .275 + i * .022); tube(g, M.dark, .012, .012, .05, 0, .075, .38); muzzle(g, .008, .075, .405);
+    prof(g, M.dark, [[.09, .03], [.136, .03], [.128, -.15], [.082, -.15]], .034); part(g, M.black, .036, .012, .05, 0, -.152, .105);
+    prof(g, M.poly, [[-.045, .032], [-.002, .032], [-.018, -.092], [-.06, -.092]], .044); ring(g, M.poly, .026, .005, Math.PI, 0, .032, .03); part(g, M.dark, .008, .024, .008, 0, .024, .025, .35);
+    for (const y of [.1, .05]) rod(g, M.steel, [0, y, -.085], [0, y, -.27], .006); part(g, M.dark, .05, .1, .018, 0, .065, -.275); part(g, M.dark, .012, .03, .012, .034, .09, .15); part(g, M.dark, .008, .022, .008, 0, .135, .245); },
+  vector: g => { prof(g, M.purple, [[-.12, .06], [.205, .06], [.205, .124], [-.1, .124], [-.12, .11]], .062); prof(g, M.purple, [[.02, .062], [.2, .062], [.15, -.03], [.06, -.03]], .056); part(g, M.dark, .026, .012, .26, 0, .136, .04);
+    tube(g, M.dark, .018, .018, .08, 0, .095, .245); tube(g, M.dark, .024, .024, .04, 0, .095, .29); muzzle(g, .009, .095, .312);
+    prof(g, M.dark, [[.07, -.028], [.118, -.028], [.118, -.21], [.07, -.21]], .032); prof(g, M.poly, [[-.032, .062], [.008, .062], [-.012, -.085], [-.054, -.085]], .044); ring(g, M.poly, .026, .005, Math.PI, 0, .06, .03);
+    prof(g, M.dark, [[-.12, .112], [-.31, .106], [-.31, .02], [-.275, .02], [-.16, .075], [-.12, .075]], .03); part(g, M.black, .034, .1, .016, 0, .063, -.31); for (const z of [-.06, .14]) part(g, M.dark, .02, .022, .016, 0, .15, z); },
+  rifle: g => { prof(g, M.green, [[-.12, .03], [.22, .03], [.22, .112], [-.1, .112], [-.12, .096]], .056); prof(g, M.green, [[.22, .036], [.42, .042], [.42, .1], [.22, .106]], .05); for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) part(g, M.black, .004, .014, .026, sd * .029, .07, .25 + i * .035);
+    part(g, M.dark, .028, .014, .46, 0, .124, .17); for (let i = 0; i < 10; i++) part(g, M.black, .03, .018, .006, 0, .134, -.04 + i * .045);
+    tube(g, M.dark, .015, .015, .14, 0, .072, .49); tube(g, M.dark, .021, .021, .055, 0, .072, .575); for (let i = 0; i < 3; i++) part(g, M.black, .044, .004, .02, 0, .072, .575, 0, 0, i * 1.05); muzzle(g, .009, .072, .604);
+    prof(g, M.dark, [[.385, .1], [.405, .1], [.4, .158], [.39, .158]], .01); part(g, M.dark, .02, .028, .02, 0, .145, -.07);
+    prof(g, M.dark, [[.08, .03], [.132, .03], [.142, -.06], [.124, -.155], [.072, -.155], [.088, -.06]], .036);
+    prof(g, M.poly, [[-.045, .032], [-.003, .032], [-.02, -.092], [-.062, -.092]], .044); ring(g, M.poly, .026, .005, Math.PI, 0, .032, .03); part(g, M.dark, .008, .024, .008, 0, .024, .025, .35);
+    prof(g, M.green, [[-.12, .102], [-.38, .085], [-.38, -.045], [-.33, -.045], [-.2, .03], [-.12, .03]], .05); part(g, M.black, .056, .135, .02, 0, .02, -.39); part(g, M.dark, .01, .026, .03, .033, .09, .02); },
+  heavy: g => { prof(g, M.dark, [[-.14, .02], [.24, .02], [.24, .132], [-.12, .132], [-.14, .112]], .08); tube(g, M.mid, .036, .036, .2, 0, .085, .34); for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) blob(g, M.black, .009, sd * .035, .085, .26 + i * .04); tube(g, M.steel, .017, .017, .17, 0, .085, .525); tube(g, M.dark, .025, .025, .05, 0, .085, .6); muzzle(g, .01, .085, .627);
+    geoAdd(g, new THREE.CylinderGeometry(.1, .1, .085, 22), M.mid, 0, -.065, .15, 0, 0, Math.PI / 2); geoAdd(g, new THREE.CylinderGeometry(.04, .04, .09, 12), M.dark, 0, -.065, .15, 0, 0, Math.PI / 2);
+    const h = new THREE.TorusGeometry(.06, .008, 6, 14, Math.PI); h.rotateY(Math.PI / 2); geoAdd(g, h, M.black, 0, .14, .12); for (const sd of [-1, 1]) rod(g, M.dark, [sd * .01, .05, .42], [sd * .05, -.01, .55], .007);
+    prof(g, M.poly, [[-.045, .022], [-.003, .022], [-.02, -.095], [-.062, -.095]], .046); ring(g, M.poly, .026, .005, Math.PI, 0, .022, .03);
+    prof(g, M.mid, [[-.14, .115], [-.36, .1], [-.36, -.02], [-.3, -.02], [-.2, .03], [-.14, .03]], .06); part(g, M.black, .066, .12, .02, 0, .04, -.37); part(g, M.dark, .028, .014, .3, 0, .14, .04); },
   minigun: g => { for (let i = 0; i < 6; i++) tube(g, M.steel, .016, .016, .5, Math.cos(i * 1.047) * .045, .03 + Math.sin(i * 1.047) * .045, .42, 8); tube(g, M.mid, .075, .075, .05, 0, .03, .6); tube(g, M.mid, .085, .085, .22, 0, .03, .1); part(g, M.red, .11, .13, .14, 0, .03, -.06); part(g, M.dark, .03, .03, .16, 0, .15, .06); },
-  shotgun: g => { part(g, M.dark, .05, .05, .6, 0, .09, .28); part(g, M.wood, .065, .06, .2, 0, .045, .32); part(g, M.wood, .055, .1, .24, 0, .03, -.12, .2); },
-  sniper: g => { part(g, M.green, .06, .08, .42, 0, .07, .06); part(g, M.dark, .028, .028, .5, 0, .085, .5); part(g, M.dark, .045, .05, .18, 0, .15, .08); part(g, M.green, .05, .11, .18, 0, .03, -.2, .15); grips(g); },
+  shotgun: g => { prof(g, M.dark, [[-.06, .04], [.14, .04], [.14, .122], [-.04, .122], [-.06, .102]], .052); tube(g, M.dark, .02, .02, .45, 0, .105, .365); muzzle(g, .014, .105, .592); tube(g, M.dark, .016, .016, .37, 0, .066, .325); blob(g, M.gold, .006, 0, .127, .57);
+    prof(g, M.wood, [[.22, .045], [.42, .045], [.42, .09], [.22, .09]], .062); for (let i = 0; i < 6; i++) part(g, M.black, .072, .006, .01, 0, .047, .24 + i * .03);
+    for (let i = 0; i < 3; i++) tube(g, M.red, .011, .011, .045, .032, .07 + i * .022, .04, 10);
+    prof(g, M.wood, [[-.06, .112], [-.36, .072], [-.36, -.062], [-.3, -.062], [-.13, .028], [-.06, .04]], .05); part(g, M.black, .056, .14, .022, 0, .005, -.37); ring(g, M.poly, .026, .005, Math.PI, 0, .042, .03); part(g, M.dark, .008, .024, .008, 0, .034, .025, .35); },
+  sniper: g => { prof(g, M.green, [[-.1, .04], [.2, .04], [.2, .106], [-.08, .106], [-.1, .09]], .056); tube(g, M.dark, .018, .014, .5, 0, .078, .45); part(g, M.dark, .036, .032, .055, 0, .078, .72); for (const sd of [-1, 1]) part(g, M.black, .005, .014, .03, sd * .02, .078, .72); muzzle(g, .009, .078, .748);
+    prof(g, M.green, [[-.1, .1], [-.43, .09], [-.43, -.05], [-.375, -.05], [-.26, 0], [-.21, 0], [-.15, .04], [-.1, .04]], .05); prof(g, M.green, [[-.17, .1], [-.36, .093], [-.36, .125], [-.2, .125]], .03); part(g, M.black, .056, .14, .02, 0, .02, -.44);
+    tube(g, M.dark, .021, .021, .26, 0, .165, .06, 16); tube(g, M.dark, .022, .032, .06, 0, .165, .21, 16); tube(g, M.dark, .026, .021, .05, 0, .165, -.09, 16); tube(g, M.cyan, .027, .027, .004, 0, .165, .242, 16); tube(g, M.cyan, .02, .02, .004, 0, .165, -.116, 16);
+    for (const z of [-.01, .13]) part(g, M.dark, .02, .05, .025, 0, .13, z); tube(g, M.mid, .012, .012, .025, 0, .19, .06, 10).rotation.set(0, 0, 0); geoAdd(g, new THREE.CylinderGeometry(.012, .012, .025, 10), M.mid, .03, .165, .06, 0, 0, Math.PI / 2);
+    rod(g, M.steel, [.028, .09, -.04], [.06, .09, -.04], .006); blob(g, M.steel, .012, .066, .09, -.04); prof(g, M.dark, [[.05, .04], [.09, .04], [.09, -.02], [.05, -.02]], .03);
+    for (const sd of [-1, 1]) rod(g, M.dark, [sd * .01, .06, .4], [sd * .04, -.06, .48], .006); ring(g, M.poly, .026, .005, Math.PI, 0, .042, .03); },
   giant: g => { tube(g, M.gold, .06, .075, .62, 0, .08, .34); tube(g, M.dark, .05, .05, .04, 0, .08, .66); part(g, M.dark, .11, .14, .28, 0, .07, -.04); for (const z of [.15, .35, .52]) tube(g, M.red, .085, .085, .03, 0, .08, z); grips(g); },
-  bayonet: g => { part(g, M.wood, .055, .07, .5, 0, .06, .12); tube(g, M.dark, .015, .015, .3, 0, .09, .48); part(g, M.wood, .05, .11, .2, 0, .02, -.2, .2); part(g, M.steel, .012, .04, .3, 0, .06, .74); },
+  bayonet: g => { prof(g, M.wood, [[-.38, .07], [.38, .086], [.38, .052], [-.04, .04], [-.2, -.05], [-.38, -.05]], .05); tube(g, M.dark, .015, .015, .22, 0, .092, .48); muzzle(g, .009, .092, .592); for (const z of [.05, .3]) tube(g, M.dark, .03, .03, .02, 0, .07, z, 14);
+    rod(g, M.steel, [.026, .095, -.02], [.06, .085, -.02], .006); blob(g, M.steel, .012, .064, .085, -.02); part(g, M.dark, .016, .014, .03, 0, .107, .55); ring(g, M.dark, .024, .005, Math.PI, 0, .042, .0);
+    prof(g, M.steel, [[.56, .052], [.78, .058], [.86, .075], [.78, .084], [.56, .084]], .007, 0, 0, 0, .002); tube(g, M.dark, .016, .016, .04, 0, .068, .55); },
   laser: g => { part(g, M.white, .07, .1, .3, 0, .07, .08); tube(g, M.red, .022, .022, .2, 0, .08, .32); for (const z of [.26, .33, .4]) tube(g, M.white, .045, .045, .015, 0, .08, z); grips(g); },
   rocket: g => { tube(g, M.green, .075, .075, .8, 0, .12, .12); tube(g, M.dark, .1, .08, .08, 0, .12, .54); tube(g, M.dark, .08, .1, .08, 0, .12, -.3); grips(g); },
   cannon: g => { tube(g, M.blue, .09, .07, .4, 0, .06, .2); blob(g, M.cyan, .075, 0, .06, .42); for (const z of [.08, .2, .32]) tube(g, M.white, .1, .1, .03, 0, .06, z); part(g, M.white, .1, .12, .12, 0, .05, -.04); grips(g); },
@@ -1491,15 +1548,17 @@ const MODELS = {
   ice: g => { part(g, M.white, .075, .11, .32, 0, .07, .08); geoAdd(g, new THREE.ConeGeometry(.05, .2, 6), M.cyan, 0, .08, .34, Math.PI / 2); blob(g, M.cyan, .055, 0, .15, .04); grips(g); },
   flame: g => { tube(g, M.red, .07, .07, .26, 0, -.04, .02); tube(g, M.dark, .022, .028, .5, 0, .08, .3); part(g, M.mid, .06, .07, .22, 0, .08, .04); grips(g); },
   portal: g => { blob(g, M.white, .1, 0, .08, .02); tube(g, M.dark, .05, .06, .22, 0, .08, .18); for (const a of [.5, 2.6, 4.7]) part(g, M.white, .025, .025, .14, Math.cos(a) * .07, .08 + Math.sin(a) * .07, .32); blob(g, M.cyan, .035, 0, .08, .3); grips(g); },
-  knife: g => { part(g, M.wood, .035, .035, .12, 0, 0, 0); part(g, M.dark, .08, .03, .02, 0, 0, .065); part(g, M.steel, .012, .045, .26, 0, 0, .2); },
-  katana: g => { tube(g, M.dark, .018, .018, .22, 0, 0, 0); tube(g, M.gold, .05, .05, .015, 0, 0, .115); part(g, M.steel, .01, .035, .4, 0, 0, .32); part(g, M.steel, .01, .035, .34, 0, .02, .68, -.1); },
+  knife: g => { prof(g, M.poly, [[-.075, -.018], [.045, -.016], [.045, .016], [-.075, .018], [-.085, 0]], .028); for (let i = 0; i < 3; i++) part(g, M.black, .032, .006, .006, 0, -.018, -.04 + i * .025); part(g, M.dark, .07, .03, .016, 0, 0, .055);
+    prof(g, M.steel, [[.06, -.016], [.24, -.014], [.32, .012], [.29, .022], [.06, .022]], .005, 0, 0, 0, .0015); part(g, M.dark, .007, .004, .2, 0, .02, .17); },
+  katana: g => { tube(g, M.black, .018, .019, .22, 0, 0, 0); for (let i = 0; i < 7; i++) part(g, M.white, .04, .012, .012, 0, 0, -.09 + i * .03, 0, 0, Math.PI / 4); tube(g, M.gold, .02, .02, .02, 0, 0, -.115); tube(g, M.gold, .052, .052, .012, 0, 0, .118, 20); part(g, M.gold, .014, .036, .03, 0, 0, .138);
+    prof(g, M.steel, curveBlade(.125, .76, .034, .026, .07), .006, 0, 0, 0, .0015); },
   bat: g => { tube(g, M.dark, .018, .02, .16, 0, 0, 0); tube(g, M.wood, .02, .048, .5, 0, 0, .33); blob(g, M.wood, .048, 0, 0, .58); },
   claws: g => { part(g, M.yellow, .11, .05, .07, 0, .02, .02); for (const x of [-.035, 0, .035]) part(g, M.steel, .009, .022, .34, x, .02, .22); },
   saw: g => { part(g, M.orange, .12, .13, .22, 0, .05, .04); part(g, M.dark, .03, .03, .2, 0, .15, .06); part(g, M.steel, .02, .09, .46, 0, .04, .36); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) part(g, M.dark, .026, .02, .02, 0, .04 + s * .052, .17 + i * .048); },
   duck: g => { blob(g, M.yellow, .09, 0, .03, .08).scale.set(1, .85, 1.25); blob(g, M.yellow, .062, 0, .13, .15); part(g, M.orange, .05, .018, .05, 0, .125, .22); for (const s of [-1, 1]) blob(g, M.dark, .011, s * .035, .15, .2); part(g, M.yellow, .03, .04, .06, 0, .07, -.03, .6); },
   shield: g => { part(g, M.blue, .52, .72, .035, 0, .06, .1); for (const s of [-1, 1]) { part(g, M.steel, .04, .74, .05, s * .25, .06, .1); part(g, M.steel, .52, .04, .05, 0, .06 + s * .35, .1); } blob(g, M.gold, .07, 0, .06, .12); },
   shuriken: g => { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; geoAdd(g, new THREE.ConeGeometry(.035, .12, 4), M.steel, Math.sin(a) * .07, .03, .06 + Math.cos(a) * .07, Math.PI / 2, 0, -a); } geoAdd(g, new THREE.CylinderGeometry(.04, .04, .015, 12), M.dark, 0, .03, .06); },
-  axe: g => { part(g, M.wood, .03, .36, .035, 0, .1, .02); part(g, M.steel, .022, .12, .13, 0, .24, .09); part(g, M.steel, .012, .17, .04, 0, .24, .16); part(g, M.dark, .03, .06, .05, 0, .24, -.01); },
+  axe: g => { prof(g, M.wood, [[-.017, -.09], [.017, -.09], [.02, .3], [-.013, .3]].map(([a, b]) => [b, a]).map(([y, z]) => [z, y]), .032); prof(g, M.steel, [[-.03, .2], [.04, .21], [.1, .17], [.165, .155], [.178, .24], [.165, .33], [.1, .315], [.04, .275], [-.03, .28]], .022); part(g, M.dark, .036, .07, .05, 0, .24, -.015); tube(g, M.dark, .022, .022, .03, 0, -.08, 0); },
   bomb: g => { blob(g, M.dark, .13, 0, .06, 0); part(g, M.mid, .07, .05, .07, 0, .19, 0); part(g, M.wood, .02, .09, .02, .01, .245, 0, .3); part(g, M.red, .045, .045, .045, .01, .295, .015); },
   molotov: g => { geoAdd(g, new THREE.CylinderGeometry(.055, .06, .2, 14), M.orange, 0, .05, 0); geoAdd(g, new THREE.CylinderGeometry(.02, .05, .1, 12), M.orange, 0, .2, 0); part(g, M.white, .03, .09, .03, 0, .28, 0, .2); },
   flash: g => { geoAdd(g, new THREE.CylinderGeometry(.05, .05, .18, 14), M.steel, 0, .05, 0); geoAdd(g, new THREE.CylinderGeometry(.052, .052, .04, 14), M.yellow, 0, .05, 0); part(g, M.dark, .05, .04, .05, 0, .16, 0); },
@@ -1512,7 +1571,9 @@ const MODELS = {
   summon: g => { tube(g, M.wood, .02, .026, .9, 0, .02, .15); blob(g, M.white, .085, 0, .04, .66); for (const s of [-1, 1]) blob(g, M.dark, .014, s * .03, .06, .735); for (const a of [.6, 2.5]) part(g, M.green, .02, .16, .02, Math.cos(a) * .09, .12, .6, 0, 0, Math.cos(a) * -.5); },
   sleep: g => { part(g, M.purple, .05, .075, .3, 0, .07, .08); tube(g, M.white, .018, .018, .24, 0, .08, .34); blob(g, M.cyan, .05, 0, .15, .02); grips(g); },
   hole: g => { tube(g, M.dark, .08, .1, .4, 0, .08, .16); blob(g, M.dark, .09, 0, .08, .4); for (const z of [.06, .2, .34]) geoAdd(g, new THREE.TorusGeometry(.115, .014, 8, 22), M.purple, 0, .08, z); grips(g); },
-  blood: g => { tube(g, M.dark, .02, .02, .2, 0, 0, 0); part(g, M.gold, .22, .04, .04, 0, 0, .12); blob(g, M.red, .035, 0, 0, .12); part(g, M.red, .016, .085, .5, 0, 0, .39); part(g, M.dark, .02, .03, .46, 0, 0, .37); geoAdd(g, new THREE.ConeGeometry(.043, .14, 4), M.red, 0, 0, .7, Math.PI / 2).scale.x = .25; },
+  blood: g => { tube(g, M.black, .02, .02, .2, 0, 0, 0); for (let i = 0; i < 5; i++) part(g, M.red, .044, .01, .01, 0, 0, -.08 + i * .04, 0, 0, Math.PI / 4); blob(g, M.gold, .03, 0, 0, -.11);
+    prof(g, M.gold, [[.095, -.125], [.128, -.115], [.122, 0], [.128, .115], [.095, .125], [.11, 0]], .03); blob(g, M.red, .03, 0, 0, .115);
+    prof(g, M.red, [[.13, -.042], [.58, -.034], [.69, 0], [.58, .034], [.13, .042]], .012, 0, 0, 0, .003); prof(g, M.dark, [[.16, -.008], [.55, -.006], [.55, .006], [.16, .008]], .02, 0, 0, 0, 0); },
   card: g => { part(g, M.white, .25, .36, .012, 0, .12, .03); part(g, M.red, .2, .3, .016, 0, .12, .03); },
   card0: g => { cardFace(g); part(g, M.dark, .085, .085, .022, 0, .14, .03, 0, 0, Math.PI / 4); for (const s of [-1, 1]) blob(g, M.dark, .038, s * .036, .11, .03).scale.z = .32; part(g, M.dark, .018, .07, .02, 0, .07, .03); },
   card1: g => { cardFace(g); part(g, M.red, .085, .085, .022, 0, .105, .03, 0, 0, Math.PI / 4); for (const s of [-1, 1]) blob(g, M.red, .043, s * .031, .136, .03).scale.z = .3; },
@@ -1524,10 +1585,18 @@ const MODELS = {
   glove: g => { blob(g, M.red, .085, 0, .01, .03).scale.set(1, .9, 1.18); blob(g, M.red, .04, .07, .015, .02); tube(g, M.white, .062, .066, .07, 0, .01, -.07); },
   snowball: g => { blob(g, M.white, .075, 0, .05, 0); blob(g, M.white, .03, .05, .09, .02); },
   mallet: g => { tube(g, M.wood, .028, .028, 1.05, 0, 0, .45); part(g, M.mid, .5, .3, .3, 0, 0, 1.02); for (const s of [-1, 1]) part(g, M.dark, .05, .32, .32, s * .2, 0, 1.02); tube(g, M.dark, .036, .036, .16, 0, 0, -.02); },
-  crossbow: g => { part(g, M.wood, .06, .07, .5, 0, .05, .12); part(g, M.dark, .03, .02, .46, 0, .095, .2); for (const s of [-1, 1]) part(g, M.dark, .33, .03, .035, s * .15, .095, .39, 0, s * .32, 0); part(g, M.white, .56, .006, .006, 0, .1, .3); tube(g, M.wood, .011, .011, .34, 0, .115, .28, 6); part(g, M.steel, .03, .03, .05, 0, .115, .46); grips(g); },
-  revolver: g => { tube(g, M.steel, .019, .019, .56, 0, .085, .4); part(g, M.dark, .05, .085, .15, 0, .07, .04); tube(g, M.mid, .045, .045, .09, 0, .07, .08, 10); part(g, M.wood, .045, .15, .06, 0, -.02, -.05, .35); part(g, M.dark, .016, .045, .03, 0, .125, -.03); part(g, M.dark, .008, .022, .02, 0, .11, .66); },
-  glaive: g => { tube(g, M.wood, .022, .022, 1.35, 0, 0, .45); part(g, M.gold, .055, .055, .07, 0, 0, 1.13); part(g, M.steel, .012, .13, .4, 0, .05, 1.34, -.12); part(g, M.steel, .012, .09, .2, 0, .12, 1.55, -.55); part(g, M.dark, .012, .03, .3, 0, -.03, 1.3); },
-  spear: g => { tube(g, M.wood, .02, .02, 1.75, 0, 0, .55); tube(g, M.red, .03, .03, .07, 0, 0, 1.42); geoAdd(g, new THREE.ConeGeometry(.045, .26, 4), M.steel, 0, 0, 1.58, Math.PI / 2); },
+  crossbow: g => { prof(g, M.wood, [[-.2, .02], [.38, .05], [.38, .09], [-.14, .09], [-.2, .075]], .056); prof(g, M.wood, [[-.07, .04], [-.03, .04], [-.045, -.08], [-.085, -.08]], .044); part(g, M.dark, .024, .012, .46, 0, .1, .16);
+    const R = .3, A = 1.1, lb = new THREE.TorusGeometry(R, .013, 6, 22, A); lb.rotateZ(Math.PI / 2 - A / 2); lb.rotateX(Math.PI / 2); geoAdd(g, lb, M.dark, 0, .1, .4 - R);
+    const tx = R * Math.sin(A / 2), tz = .4 - R + R * Math.cos(A / 2); for (const sd of [-1, 1]) rod(g, M.white, [sd * tx, .1, tz], [0, .1, .16], .003, 5);
+    rod(g, M.wood, [0, .115, .12], [0, .115, .45], .008); prof(g, M.steel, [[.45, .105], [.5, .115], [.45, .125]], .004); part(g, M.dark, .07, .04, .03, 0, .09, .4); ring(g, M.dark, .026, .005, Math.PI, 0, .045, .0); },
+  revolver: g => { tube(g, M.steel, .018, .018, .52, 0, .088, .4); part(g, M.steel, .012, .014, .52, 0, .106, .4); tube(g, M.steel, .007, .007, .1, 0, .055, .16); muzzle(g, .009, .088, .663); part(g, M.dark, .007, .018, .012, 0, .118, .64);
+    tube(g, M.mid, .046, .046, .085, 0, .07, .08, 18); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; part(g, M.black, .01, .006, .07, Math.cos(a) * .044, .07 + Math.sin(a) * .044, .08, 0, 0, a); }
+    prof(g, M.dark, [[-.05, .03], [.135, .03], [.135, .114], [-.02, .114], [-.05, .092]], .04); prof(g, M.dark, [[-.06, .1], [-.035, .1], [-.03, .13], [-.06, .135]], .012);
+    prof(g, M.wood, [[-.05, .036], [-.006, .03], [-.032, -.1], [-.08, -.112], [-.088, -.088], [-.07, 0]], .046); ring(g, M.dark, .027, .005, Math.PI, 0, .032, .015); part(g, M.dark, .008, .026, .008, 0, .025, .01, .35); },
+  glaive: g => { tube(g, M.wood, .022, .022, 1.35, 0, 0, .45); for (const z of [-.15, .3, .75]) tube(g, M.dark, .026, .026, .03, 0, 0, z); tube(g, M.gold, .03, .03, .08, 0, 0, 1.13); for (let i = 0; i < 5; i++) rod(g, M.red, [0, -.02, 1.1], [(i - 2) * .02, -.16, 1.06 + i * .01], .008);
+    prof(g, M.steel, [[1.12, -.03], [1.3, -.03], [1.5, -.012], [1.64, .05], [1.71, .15], [1.58, .1], [1.42, .08], [1.25, .062], [1.12, .05]], .01, 0, 0, 0, .002); prof(g, M.dark, [[1.15, .02], [1.42, .03], [1.42, .042], [1.15, .034]], .016, 0, 0, 0, 0); },
+  spear: g => { tube(g, M.wood, .02, .02, 1.75, 0, 0, .55); tube(g, M.dark, .026, .02, .1, 0, 0, 1.44); for (let i = 0; i < 6; i++) rod(g, M.red, [0, 0, 1.4], [Math.sin(i) * .04, -.15 - (i % 2) * .03, 1.36 + Math.cos(i) * .02], .009);
+    prof(g, M.steel, [[1.48, 0], [1.54, -.048], [1.64, -.038], [1.78, 0], [1.64, .038], [1.54, .048]], .012, 0, 0, 0, .002); prof(g, M.dark, [[1.5, -.004], [1.72, -.002], [1.72, .002], [1.5, .004]], .018, 0, 0, 0, 0); },
   pencil: g => { geoAdd(g, new THREE.CylinderGeometry(.09, .09, 1.25, 6), M.yellow, 0, 0, .52, Math.PI / 2); geoAdd(g, new THREE.ConeGeometry(.09, .28, 6), M.wood, 0, 0, 1.28, Math.PI / 2); geoAdd(g, new THREE.ConeGeometry(.034, .1, 6), M.dark, 0, 0, 1.38, Math.PI / 2); tube(g, M.steel, .095, .095, .09, 0, 0, -.14); tube(g, M.pink, .09, .09, .13, 0, 0, -.25); },
   yoyo: g => { for (const z of [-.028, .028]) geoAdd(g, new THREE.CylinderGeometry(.075, .075, .04, 22), M.red, 0, .05, z, Math.PI / 2); tube(g, M.white, .022, .022, .1, 0, .05, 0); },
   lance: g => { tube(g, M.wood, .03, .03, .3, 0, 0, -.02); geoAdd(g, new THREE.ConeGeometry(.13, .14, 18, 1, true), M.gold, 0, 0, .2, Math.PI / 2); for (let i = 0; i < 4; i++) geoAdd(g, new THREE.CylinderGeometry(.075 - i * .017, .092 - i * .017, .36, 16), i % 2 ? M.white : M.blue, 0, 0, .44 + i * .36, Math.PI / 2); geoAdd(g, new THREE.ConeGeometry(.024, .2, 12), M.steel, 0, 0, 1.94, Math.PI / 2); },
@@ -3166,7 +3235,7 @@ const curve = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0])
 const hands = (() => {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .01, 10); sc.add(new THREE.HemisphereLight(0xffffff, 0xb4b8c4, .85)); const l = new THREE.DirectionalLight(0xffffff, .3); l.position.set(1, 3, 2); sc.add(l);
   const cyl = new THREE.CylinderGeometry(.052, .07, 1, 20), ball = new THREE.SphereGeometry(.062, 22, 16), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
-  const skin = clayMat.clone(), metal = gunMat.clone();   // 빛이 다른 장면과 재질을 같이 쓰면 매 프레임 다시 준비하느라 느리다
+  const skin = clayMat.clone(), metal = gunMetal.clone(), paint = gunPaint.clone();   // 빛이 다른 장면과 재질을 같이 쓰면 매 프레임 다시 준비하느라 느리다
   const arm = () => { const a = new THREE.Mesh(cyl, skin), h = new THREE.Mesh(ball, skin); sc.add(a, h); return { a, h, p: null }; };
   const L = arm(), R = arm(), held = new THREE.Group(), held2 = new THREE.Group(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,220,140,.9)'); g.addColorStop(1, 'rgba(255,160,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(255,245,200,.95)'; for (let i = 0; i < 3; i++) { x.save(); x.translate(32, 32); x.rotate(i * Math.PI / 3); x.beginPath(); x.moveTo(-31, 0); x.lineTo(0, -4); x.lineTo(31, 0); x.lineTo(0, 4); x.fill(); x.restore(); } return new THREE.CanvasTexture(c); })(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sc.add(held, held2, glow);   // 총구 불꽃
   let shown = '', bob = 0, equip = 0, sx = 0, sy = 0, ly = 0, lp = 0, sp = 0, hop = 0, who0 = null;
@@ -3174,7 +3243,7 @@ const hands = (() => {
   return { draw(dt, m = me) {
     const w = game.name === 'build' ? 'hammer' : m.weapon, g0 = WEAPONS[w] || {}, gun = aims(w), thrown = !!g0.hand, now = performance.now(), climb = m.climb > .5;
     const face = w === 'card' ? (m === me ? 'card' + game.suit : 'card') : w;
-    if (shown !== face) { if (!(w === 'card' && shown.startsWith('card'))) equip = 1; else equip = .45; shown = face; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children[0].material = metal; g.rotation.y = Math.PI; g.scale.setScalar(w === 'mallet' || w === 'pencil' || w === 'glaive' || w === 'spear' || w === 'lance' ? .58 : w === 'fan' ? .8 : w === 'yoyo' ? .5 : w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; q.add(g); } } }    bob += dt * (m === me ? Math.hypot(game.body.vx, game.body.vz) : m.amp * 4.5) * 1.7; const a = m.ground ? m.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * (m.hit < 1 ? 45 : 24));
+    if (shown !== face) { if (!(w === 'card' && shown.startsWith('card'))) equip = 1; else equip = .45; shown = face; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children.forEach(c => c.material = c.userData.metal ? metal : paint); g.rotation.y = Math.PI; g.scale.setScalar(w === 'mallet' || w === 'pencil' || w === 'glaive' || w === 'spear' || w === 'lance' ? .58 : w === 'fan' ? .8 : w === 'yoyo' ? .5 : w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; q.add(g); } } }    bob += dt * (m === me ? Math.hypot(game.body.vx, game.body.vz) : m.amp * 4.5) * 1.7; const a = m.ground ? m.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * (m.hit < 1 ? 45 : 24));
     // 시점을 돌리면 손이 살짝 늦게 따라오고, 뛰고 내려설 때 위아래로 쏠린다
     const yw = m === me ? yaw : m.yaw, pt = m === me ? game.pitch : m.pitch; if (who0 !== m) { who0 = m; ly = yw; lp = pt; } const ease = 1 - Math.exp(-dt * 14), lim = v => Math.max(-.07, Math.min(.07, v)), still = 1 - scope * .85;
     if (dt > 0) { sx += (lim(angle(yw - ly) / dt * .009) - sx) * ease; sy += (lim((pt - lp) / dt * .009) - sy) * ease; } ly = yw; lp = pt; hop += (Math.max(-.07, Math.min(.06, -m.vy * .007)) * (m.ground ? 0 : 1) - .07 * Math.sin(Math.PI * m.land) - hop) * ease;
