@@ -2061,6 +2061,8 @@ const xmas = (() => {
   const CH = 'CCCCFCDGCCCCFCGC', ROOT = { C: 36, F: 41, D: 38, G: 43 }, TRI = { C: [60, 64, 67], F: [65, 69, 72], D: [62, 66, 69], G: [67, 71, 74] };
   const notesIn = (b, n = 64) => SONG.filter(q => q[0] >= b % n && q[0] < b % n + 1).map(([s, m, d]) => [s - b % n, m, d]);
   // 산타가 지나갈 때: 종소리 캐롤 (빠른 4박, 썰매 방울)
+  // 산타 웃음: 호, 호, 호오~ (숨 섞인 ㅎ 다음 굵은 '오'), 조금 있다 한 번 더
+  function hoho() { sound.music((tone, hiss, held, voice) => { for (const [a, f0, f1, d, v] of [[0, 128, 114, .3, .6], [.34, 124, 110, .3, .6], [.68, 122, 88, .8, .65], [2.1, 132, 116, .28, .5], [2.42, 126, 92, .7, .55]]) { hiss('bandpass', 1500, 900, 1.1, .1, .4, a, .01); voice(f0, f1, d, v, a + .06); } }, .9); }
   function carol(b, L) {
     if (b >= 32) return; const ch = CH[Math.floor(b / 4)];
     sound.music((tone, hiss, held) => {
@@ -2115,8 +2117,7 @@ const xmas = (() => {
           fly.g.children.forEach(c => { if (c.userData.i !== undefined) c.position.y = .3 + Math.abs(Math.sin(fly.t * 8 + c.userData.i)) * .25; }); if (Math.random() < dt * 30) fx.burst(x, fly.g.position.y, z, Math.random() < .5 ? '#fff6c0' : '#ffffff', 1, .1, 1); }
       }
       if (fly || this.song) {   // 캐롤은 썰매가 사라져도 한 소절 끝까지
-        if (fly) this.song = this.song && this.song.f === fly ? this.song : { f: fly, t: 0, step: -1 }; const s = this.song; s.t += dt; const b = Math.floor(s.t * 150 / 60);
-        if (b !== s.step) { s.step = b; if (b < 32 && !party) carol(b, 60 / 150); } if (b >= 32 || party) this.song = null;
+        if (fly && (!this.song || this.song.f !== fly)) { this.song = { f: fly }; if (!party) hoho(); }   // 산타가 오면 호호호~ 웃는다
       }
       if (!party) return;
       const p = party; p.t += dt; if (p.t > p.life) { scene.remove(p.g); party = null; return; }
@@ -2277,6 +2278,11 @@ const sound = (() => {
   // 잡음을 걸러 만든 소리. rise 가 길면 '휙' 하고 커졌다 작아진다
   function hiss(type, f0, f1, q, dur, vol, at = 0, rise = .001) { const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f).connect(shape(vol, dur, at, rise)); s.start(t, Math.random() * .4); s.stop(t + dur); }
   // 음악용: 소리가 박자 내내 이어지는 음 (det = 살짝 어긋나게 해서 두껍게)
+  // 사람 목소리 비슷하게: 굵은 톱니파를 입 모양(포먼트) 필터 셋에 통과시킨다. 기본은 '오' 소리
+  function voice(f0, f1, dur, vol, at = 0, fm = [[420, 6, 1], [760, 8, .55], [2450, 10, .12]]) { const t = ac.currentTime + at, o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain(), mix = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); lfo.frequency.value = 5.5; lg.gain.value = f0 * .03; lfo.connect(lg).connect(o.frequency);
+    for (const [f, q, k] of fm) { const b = ac.createBiquadFilter(), bg = ac.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k * 5; o.connect(b).connect(bg).connect(mix); }
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .035); g.gain.setValueAtTime(vol, t + dur * .55); g.gain.exponentialRampToValueAtTime(.0001, t + dur); mix.connect(g).connect(bus); o.start(t); lfo.start(t); o.stop(t + dur + .05); lfo.stop(t + dur + .05); }
   function held(f, dur, vol, type = 'sawtooth', at = 0, det = 0, cut = 3200) { const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = det; fl.type = 'lowpass'; fl.frequency.value = cut; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + Math.max(.02, dur - .06)); g.gain.linearRampToValueAtTime(.0001, t + dur); o.connect(fl).connect(g).connect(bus); o.start(t); o.stop(t + dur + .02); }
   const gun = (crack, body, thump, len, p) => { hiss('highpass', 2500, 1500, .5, .03, crack); hiss('lowpass', 5200 * p, 500, .8, len * .45, body); tone(210 * p, 42, len * .5, thump); tone(95 * p, 34, len * .7, thump * .7); hiss('lowpass', 900, 140, .4, len, body * .4, .02); };
   const click = (at, f = 2600, v = .3) => { hiss('bandpass', f, f * .7, 5, .035, v * 2, at); tone(f * .32, f * .2, .03, v * .35, 'square', at); };
@@ -2323,7 +2329,7 @@ const sound = (() => {
       setTimeout(() => { g.disconnect(); w.disconnect(); }, 1600);
     },
     // 한 박자 분량의 음을 미리 걸어 둔다 (캐롤·파티 음악)
-    music(fn, vol = .6) { if (!ac || ac.state !== 'running') return; const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = vol; w.gain.value = .12; g.connect(out); g.connect(w).connect(hall); fn(tone, hiss, held); setTimeout(() => { g.disconnect(); w.disconnect(); }, 5000); },
+    music(fn, vol = .6) { if (!ac || ac.state !== 'running') return; const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = vol; w.gain.value = .12; g.connect(out); g.connect(w).connect(hall); fn(tone, hiss, held, voice); setTimeout(() => { g.disconnect(); w.disconnect(); }, 5000); },
     peak() { if (!ac) return null; const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); return { state: ac.state, peak: Math.max(...b.map(Math.abs)) }; }
   };
 })();
