@@ -276,10 +276,10 @@ function attach(wss, over) {
   }
 
   // ---------- 잡기 · 공격 ----------
-  function around(r, p, reach, cone, ok) {
+  function around(r, p, reach, cone, ok, tall = 1.1) {
     const list = [];
     for (const o of ok ? r.players.values() : [...r.players.values(), ...r.pets]) {
-      if (o === p || o.by === p || !o.alive || Math.abs(o.y - p.y) > 1.1 || (ok && !ok(o))) continue;
+      if (o === p || o.by === p || !o.alive || Math.abs(o.y - p.y) > tall || (ok && !ok(o))) continue;
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
       if (d >= reach || (d > .2 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d < cone)) continue;
       if (d > .3 && World.ray(r.space, [p.x, p.y + World.gunAt(p) - .1, p.z], [dx / d, 0, dz / d], d).n) continue;   // 벽 너머는 안 닿는다
@@ -401,7 +401,7 @@ function attach(wss, over) {
       all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt, hit = g.dmg * (g.sharpen && W[w].ammo ? 1 + g.sharpen * Math.max(0, Math.min(1, 1 - p.ammo / W[w].ammo)) : 1);   // 캔디케인은 닳을수록 세다
       setTimeout(() => {
         if (p.room !== r || p.heldBy || !p.alive) return;
-        const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .5); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
+        const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .35, null, 1.6); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
         for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
             const was = o.hp; hurt(r, o, hit, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }

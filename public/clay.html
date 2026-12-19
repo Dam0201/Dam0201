@@ -180,14 +180,14 @@ const SOUND_FILES = { santa: "SUQzAwAAAAAAWlRFTkMAAAA7AAAB//5TAHcAaQB0AGMAaAAgAF
 // move 들고 있을 때 빠르기, charge 다 모으는 시간, spin 돌기 시작하는 시간, pose 'aim' 총처럼 겨누는 자세
 const WEAPONS = {
   fist: { name: '맨손', dmg: 8, gap: 360, melee: 1.15, push: 5.5, wall: 12 },
-  knife: { n: 5, name: '칼', dmg: 45, gap: 380, melee: 1.8, push: 2.5, wall: 34, tip: '빠르고 아픈 근접 무기' },
-  katana: { n: 4, name: '일본도', dmg: 60, gap: 560, melee: 2.5, push: 2, wall: 50, tip: '길고 한 방이 아픈 칼' },
-  bat: { n: 4, name: '야구 방망이', dmg: 32, gap: 750, melee: 2.3, sweep: true, push: 15, wall: 60, tip: '앞에 있는 모두를 멀리 날려요. 맵 밖으로도!' },
-  claws: { n: 4, name: '울버린 발톱', dmg: 20, gap: 170, melee: 1.7, auto: true, wall: 22, climb: 1.8, two: true, tip: '누르고 있으면 마구 할퀴고, 벽도 빨리 타요' },
-  saw: { n: 4, name: '전기톱', dmg: 13, gap: 90, melee: 1.9, auto: true, fuel: true, ammo: 110, unit: '내구도', wall: 34, move: .9, pose: 'aim', tip: '대고 있으면 계속 갈려요. 건설물도 금방 부숴요' },
-  duck: { n: 3, name: '러버덕', dmg: 3, gap: 45, melee: 1.5, auto: true, wall: 2, tip: '약하지만 엄청나게 빨라요. 꽥꽥꽥꽥' },
-  shield: { n: 4, name: '방패', dmg: 15, gap: 700, melee: 1.6, push: 13, wall: 30, ammo: 180, unit: '내구도', guard: true, move: .85, pose: 'aim', tip: '앞에서 오는 공격을 막아요. 좌클릭은 방패치기' },
-  bayonet: { n: 4, name: '총검', dmg: 32, gap: 420, ammo: 12, spread: .006, alt: { dmg: 55, gap: 600, melee: 2.4, push: 3, wall: 40 }, tip: '좌클릭 사격, 우클릭 찌르기' },
+  knife: { n: 5, name: '칼', dmg: 50, gap: 380, melee: 2.3, move: 1.15, push: 2.5, wall: 34, tip: '빠르고 아픈 근접 무기' },
+  katana: { n: 4, name: '일본도', dmg: 70, gap: 560, melee: 3, move: 1.1, push: 2, wall: 50, tip: '길고 한 방이 아픈 칼' },
+  bat: { n: 4, name: '야구 방망이', dmg: 40, gap: 750, melee: 2.8, move: 1.05, sweep: true, push: 15, wall: 60, tip: '앞에 있는 모두를 멀리 날려요. 맵 밖으로도!' },
+  claws: { n: 4, name: '울버린 발톱', dmg: 24, gap: 170, melee: 2.1, move: 1.15, auto: true, wall: 22, climb: 1.8, two: true, tip: '누르고 있으면 마구 할퀴고, 벽도 빨리 타요' },
+  saw: { n: 4, name: '전기톱', dmg: 15, gap: 90, melee: 2.3, auto: true, fuel: true, ammo: 110, unit: '내구도', wall: 34, move: .9, pose: 'aim', tip: '대고 있으면 계속 갈려요. 건설물도 금방 부숴요' },
+  duck: { n: 3, name: '러버덕', dmg: 4, gap: 45, melee: 1.9, move: 1.1, auto: true, wall: 2, tip: '약하지만 엄청나게 빨라요. 꽥꽥꽥꽥' },
+  shield: { n: 4, name: '방패', dmg: 20, gap: 700, melee: 2, push: 13, wall: 30, ammo: 180, unit: '내구도', guard: true, move: .85, pose: 'aim', tip: '앞에서 오는 공격을 막아요. 좌클릭은 방패치기' },
+  bayonet: { n: 4, name: '총검', dmg: 32, gap: 420, ammo: 12, spread: .006, alt: { dmg: 62, gap: 600, melee: 2.9, push: 3, wall: 40 }, tip: '좌클릭 사격, 우클릭 찌르기' },
   pistol: { n: 5, name: '권총', dmg: 24, gap: 220, ammo: 14, spread: .008, tip: '무난하고 정확해요' },
   dual: { n: 4, name: '쌍권총', dmg: 17, gap: 115, ammo: 28, spread: .025, two: true, auto: true, tip: '두 손으로 번갈아 쏴요' },
   smg: { n: 5, name: '기관총', dmg: 11, gap: 90, ammo: 40, spread: .03, auto: true, tip: '누르고 있으면 계속 나가요' },
@@ -217,22 +217,22 @@ const WEAPONS = {
   summon: { n: 3, name: '소환술 지팡이', dmg: 9, gap: 1200, ammo: 3, summon: { hp: 45, ms: 20000, max: 3 }, tip: '꼬마 점토인간을 불러요. 알아서 쫓아가 싸워요' },
   sleep: { n: 3, name: '수면총', dmg: 5, gap: 900, ammo: 6, spread: .004, sleep: 4000, tip: '맞으면 4초 동안 잠들어요. 때리면 깨요' },
   hole: { n: 1.5, name: '블랙홀', dmg: 15, gap: 1000, ammo: 1, proj: { speed: 16, grav: 0 }, field: { kind: 'hole', ms: 6000, r: 9 }, open: 1500, tip: '딱 한 발! 주변을 모두 빨아들여요. 나도 조심' },
-  blood: { n: 3, name: '피바라기', dmg: 38, gap: 480, melee: 2.2, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
+  blood: { n: 3, name: '피바라기', dmg: 46, gap: 480, melee: 2.7, move: 1.1, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
   card: { n: 5, name: '트럼프 카드', dmg: 20, gap: 420, ammo: 13, hand: true, spread: .006, tip: '던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방',
     suits: [{ mark: '♠ 강타', dmg: 55, n: 5 }, { mark: '♥ 회복', dmg: 25, mend: 35, n: 5 }, { mark: '♦ 폭발', dmg: 55, boom: { radius: 3.2, smash: 2, push: 8 }, n: 5 }, { mark: '♣ 얼음', dmg: 15, freeze: 1400, n: 5 }, { mark: '★ 조커', dmg: 150, n: 1 }] },
   paint: { n: 4, name: '페인트탄', dmg: 9, gap: 240, ammo: 18, spread: .014, auto: true, paint: 5000, tip: '맞은 사람의 화면에 페인트가 튀어요. 여러 번 맞힐수록 안 보여요' },
   // 새 무기
-  cane: { n: 4, name: '캔디케인', dmg: 16, gap: 460, melee: 2, push: 3, wall: 30, ammo: 30, unit: '내구도', fuel: true, sharpen: 2.5, tip: '휘두를수록 부서지며 날카로워져요. 데미지가 점점 세져요' },
-  glove: { n: 4, name: '글러브', dmg: 22, gap: 360, melee: 1.2, push: 7.5, wall: 20, two: true, tip: '주먹과 똑같지만 훨씬 아파요' },
+  cane: { n: 4, name: '캔디케인', dmg: 22, gap: 460, melee: 2.5, move: 1.1, push: 3, wall: 30, ammo: 30, unit: '내구도', fuel: true, sharpen: 2.5, tip: '휘두를수록 부서지며 날카로워져요. 데미지가 점점 세져요' },
+  glove: { n: 4, name: '글러브', dmg: 28, gap: 360, melee: 1.6, move: 1.15, push: 7.5, wall: 20, two: true, tip: '주먹과 똑같지만 훨씬 아파요' },
   snowball: { n: 4, name: '눈덩이', dmg: 4, gap: 350, ammo: 10, hand: true, proj: { speed: 24, lift: 2, grav: 12 }, knock: 20, tip: '약하지만 맞으면 엄청 멀리 날아가요' },
-  mallet: { n: 3, name: '거대 해머', dmg: 70, gap: 1400, melee: 2.7, sweep: true, push: 10, wall: 400, crush: 2.2, move: .8, tip: '느리지만 앞의 모두를 내리쳐요. 건설물은 둘레까지 한 번에 철거' },
+  mallet: { n: 3, name: '거대 해머', dmg: 85, gap: 1400, melee: 3.2, sweep: true, push: 10, wall: 400, crush: 2.2, move: .8, tip: '느리지만 앞의 모두를 내리쳐요. 건설물은 둘레까지 한 번에 철거' },
   crossbow: { n: 4, name: '석궁', dmg: 55, gap: 950, ammo: 10, spread: 0, knock: 6, tip: '맞으면 조금 밀려나요' },
   revolver: { n: 4, name: '롱배럴 리볼버', dmg: 30, gap: 300, ammo: 12, spread: .002, tip: '총신이 길어서 아주 멀리까지 정확해요' },
-  glaive: { n: 4, name: '언월도', dmg: 40, gap: 760, melee: 3.3, sweep: true, push: 6, wall: 45, tip: '긴 날로 크게 휘둘러 앞의 모두를 베요' },
-  spear: { n: 4, name: '창', dmg: 48, gap: 620, melee: 3.8, push: 4, wall: 40, tip: '멀리까지 찔러요' },
-  pencil: { n: 3, name: '초거대 연필', dmg: 72, gap: 1150, melee: 2.6, push: 3, wall: 90, move: .9, tip: '사람만 한 연필로 내려찍어요' },
+  glaive: { n: 4, name: '언월도', dmg: 55, gap: 760, melee: 4.6, sweep: true, push: 6, wall: 45, tip: '긴 날로 크게 휘둘러 앞의 모두를 베요' },
+  spear: { n: 4, name: '창', dmg: 60, gap: 620, melee: 5.2, push: 4, wall: 40, tip: '멀리까지 찔러요' },
+  pencil: { n: 3, name: '초거대 연필', dmg: 85, gap: 1150, melee: 3.1, push: 3, wall: 90, move: .9, tip: '사람만 한 연필로 내려찍어요' },
   yoyo: { n: 4, name: '요요', dmg: 20, gap: 950, swing: true, proj: { speed: 22, grav: 0, lift: 0 }, yoyo: 10, tip: '던지면 끝까지 갔다가 다시 손으로 돌아와요. 가고 올 때 다 맞아요' },
-  lance: { n: 3, name: '랜스', dmg: 24, gap: 300, melee: 2.5, push: 9, wall: 40, rush: { ms: 1000, cd: 5000 }, tip: '좌클릭을 꾹 누르면 1초 동안 돌진하며 들이받아요 (돌진은 5초에 한 번)' },
+  lance: { n: 3, name: '랜스', dmg: 30, gap: 300, melee: 3, push: 9, wall: 40, rush: { ms: 1000, cd: 5000 }, tip: '좌클릭을 꾹 누르면 1초 동안 돌진하며 들이받아요 (돌진은 5초에 한 번)' },
   fan: { n: 3, name: '부채', dmg: 8, gap: 1600, ammo: 5, swing: true, proj: { speed: 8, grav: 0, lift: 0 }, twister: { ms: 3200, r: 1.4, lift: 13 }, tip: '부채질로 토네이도를 날려요. 휘말리면 하늘로 붕' },
   gauntlet: { n: 1.5, name: '건틀릿', dmg: 0, gap: 2500, ammo: 1, snap: true, pose: 'fist', tip: '손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!' },
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
@@ -1011,10 +1011,10 @@ function attach(wss, over) {
   }
 
   // ---------- 잡기 · 공격 ----------
-  function around(r, p, reach, cone, ok) {
+  function around(r, p, reach, cone, ok, tall = 1.1) {
     const list = [];
     for (const o of ok ? r.players.values() : [...r.players.values(), ...r.pets]) {
-      if (o === p || o.by === p || !o.alive || Math.abs(o.y - p.y) > 1.1 || (ok && !ok(o))) continue;
+      if (o === p || o.by === p || !o.alive || Math.abs(o.y - p.y) > tall || (ok && !ok(o))) continue;
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
       if (d >= reach || (d > .2 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d < cone)) continue;
       if (d > .3 && World.ray(r.space, [p.x, p.y + World.gunAt(p) - .1, p.z], [dx / d, 0, dz / d], d).n) continue;   // 벽 너머는 안 닿는다
@@ -1136,7 +1136,7 @@ function attach(wss, over) {
       all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt, hit = g.dmg * (g.sharpen && W[w].ammo ? 1 + g.sharpen * Math.max(0, Math.min(1, 1 - p.ammo / W[w].ammo)) : 1);   // 캔디케인은 닳을수록 세다
       setTimeout(() => {
         if (p.room !== r || p.heldBy || !p.alive) return;
-        const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .5); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
+        const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .35, null, 1.6); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
         for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.push > 10 ? 3.5 : 0); if (!block) {
             const was = o.hp; hurt(r, o, hit, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
@@ -2447,7 +2447,7 @@ function removeMan(m) { scene.remove(m.group); if (m.hatMesh) m.hatMesh.traverse
 const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
 const turn = (m, to, rate) => { m.yaw += angle(to - m.yaw) * (1 - Math.exp(-DT * rate)); };
 // 휘두르는 모양: 베기, 크게 돌려 치기, 던지기 (나머지는 찌르기)
-const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => !!SWING[w] && SWING[w] !== 'throw' && w !== 'fan';
+const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && w !== 'fan';
 const swingTime = w => { const g = WEAPONS[w] || {}; return g.hand ? .34 : g.melee && !g.pose ? Math.max(.16, Math.min(.46, g.gap * .00075)) : HIT; };
 // 휘두르는 손이 지나는 길: 시작 → 끝, 가운데에서 앞으로 부푼다 (바깥쪽, 위, 앞)
 const PATH = { slash: [[.34, .36, -.08], [-.2, -.3, .3], [.02, .04, .26]], wide: [[.46, .02, -.16], [-.34, -.04, .16], [0, 0, .36]], throw: [[.27, .36, -.2], [.06, -.12, .42], [0, .16, .1]], card: [[-.12, .02, .16], [.46, .02, .34], [0, .04, .16]] };
@@ -3543,7 +3543,7 @@ const curve = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0])
 // ---------- 1인칭 손 (벽에 파묻히지 않게 따로 겹쳐 그린다) ----------
 const hands = (() => {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .01, 10); sc.add(new THREE.HemisphereLight(0xffffff, 0xb4b8c4, .85)); const l = new THREE.DirectionalLight(0xffffff, .3); l.position.set(1, 3, 2); sc.add(l);
-  const cyl = new THREE.CylinderGeometry(.052, .07, 1, 20), ball = new THREE.SphereGeometry(.062, 22, 16), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+  const cyl = new THREE.CylinderGeometry(.052, .07, 1, 20), ball = new THREE.SphereGeometry(.062, 22, 16), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), pole = new THREE.Euler();   // 창·언월도는 앞손이 자루를 따라 앞쪽을 잡는다
   const skin = clayMat.clone(), metal = gunMetal.clone(), paint = gunPaint.clone();   // 빛이 다른 장면과 재질을 같이 쓰면 매 프레임 다시 준비하느라 느리다
   const arm = () => { const a = new THREE.Mesh(cyl, skin), h = new THREE.Mesh(ball, skin); sc.add(a, h); return { a, h, p: null }; };
   const L = arm(), R = arm(), held = new THREE.Group(), held2 = new THREE.Group(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,220,140,.9)'); g.addColorStop(1, 'rgba(255,160,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(255,245,200,.95)'; for (let i = 0; i < 3; i++) { x.save(); x.translate(32, 32); x.rotate(i * Math.PI / 3); x.beginPath(); x.moveTo(-31, 0); x.lineTo(0, -4); x.lineTo(31, 0); x.lineTo(0, 4); x.fill(); x.restore(); } return new THREE.CanvasTexture(c); })(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sc.add(held, held2, glow);   // 총구 불꽃
@@ -3564,7 +3564,7 @@ const hands = (() => {
       st = styleOf(w); const [p, e] = curve(MOVE[st], m.hit < 1 ? m.hit : 0), left = m.hitSide < 0 && (st === 'punch' || st === 'claw');
       if (st === 'punch' || st === 'claw') { const back = m.hit < 1 ? Math.sin(Math.PI * m.hit) * .04 : 0; r = left ? [.25, -.2 + back * .5, -.5 + back] : p; q = left ? [-p[0], p[1], p[2]] : [-.25, -.22 + back * .5, -.48 + back]; rot = left ? [.25, 0, 0] : e; rot2 = left ? [e[0], -e[1], -e[2]] : [.25, 0, 0]; }
       else { r = p; rot = e; if (w === 'lance' || w === 'spear') { rot = [e[0] + .08, e[1] + .12, e[2]]; if (w === 'lance') r = [p[0] + .02, p[1] - .04, p[2] + .08]; } const wb = m.hit < 1 ? Math.sin(Math.PI * Math.min(1, m.hit / .46)) : 0;
-        q = both(w) ? [r[0] - .07, r[1] - .08, r[2] + .07] : st === 'throw' ? [lerp(-.34, -.2, wb), lerp(-.48, -.2, wb), lerp(-.4, -.64, wb)] : st === 'card' ? [-.22, -.3, -.46] : [-.34, -.48, -.4]; }
+        q = w === 'glaive' || w === 'spear' ? (v.set(0, 0, -.3).applyEuler(pole.set(...rot)), [r[0] + v.x, r[1] + v.y, r[2] + v.z]) : both(w) ? [r[0] - .07, r[1] - .08, r[2] + .07] : st === 'throw' ? [lerp(-.34, -.2, wb), lerp(-.48, -.2, wb), lerp(-.4, -.64, wb)] : st === 'card' ? [-.22, -.3, -.46] : [-.34, -.48, -.4]; }
       hide = m.hit < 1 && (st === 'card' ? m.hit > .4 && m.hit < .8 : st === 'throw' ? m.hit > .46 && m.hit < .82 : false);
     }
     if (m.hold > .3) { r = [.2, -.14, -.66]; q = [-.2, -.14, -.66]; }
