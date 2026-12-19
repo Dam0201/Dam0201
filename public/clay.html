@@ -38,6 +38,9 @@ button.pill:hover{background:#fff}
 #foot{position:absolute;left:0;right:0;bottom:40px;display:flex;flex-direction:column;align-items:center;gap:8px}
 #note{min-height:1.4em;font-size:15px;font-weight:700;text-shadow:0 0 6px #fff,0 0 3px #fff}#note.bad{color:#c9382b}
 #slots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#slots button{border:1px solid #c6c9d1;border-radius:8px;background:rgba(255,255,255,.82);padding:8px 13px;font-size:14px;color:#444}#slots .on{background:#2f3036;color:#fff;border-color:#2f3036;font-weight:700}#slots .none{opacity:.5}
+#slots button.pic,.touch #slots button.pic{position:relative;width:62px;height:62px;padding:0;overflow:hidden;background:rgba(255,255,255,.55)}#slots button.pic img{width:100%;height:100%;display:block;pointer-events:none}
+#slots button.pic i{position:absolute;left:5px;top:3px;font-style:normal;font-size:12px;font-weight:800;color:#333;text-shadow:0 0 3px #fff,0 0 2px #fff}
+#slots button.pic.on{background:rgba(255,255,255,.9);border:3px solid #2f3036;transform:translateY(-4px)}#slots button.pic.on i{color:#000}
 #take{font-weight:700;background:#e0962e;border:0;border-radius:8px;padding:9px 16px;color:#241600}
 #life{position:absolute;left:18px;bottom:40px;width:200px}#hp{font-size:30px;font-weight:700;line-height:1}#bar{height:10px;border-radius:5px;background:rgba(0,0,0,.16);overflow:hidden;margin-top:5px}#fill{height:100%;background:#3f9e62;border-radius:5px}#fill.low{background:#d0382b}
 #ammo{position:absolute;right:18px;bottom:30px;width:210px;box-sizing:border-box;padding:10px 14px 12px;border-radius:12px;background:rgba(32,34,42,.82);color:#fff;font-variant-numeric:tabular-nums}#ammoW{font-size:15px;font-weight:700;opacity:.85}#ammoL{display:flex;align-items:baseline;gap:7px}#ammoN{font-size:52px;font-weight:700;line-height:1.05}#ammoK{font-size:16px;font-weight:700;opacity:.75;white-space:nowrap}
@@ -1836,6 +1839,7 @@ const cars = (() => {
   return {
     set(list) { const now = performance.now(), seen = new Set(); for (const [id, x, z, dx, dz, on] of list) { seen.add(id); let s = state.get(id); if (!s || (!s.on && on)) { s = { x, z, yaw: Math.atan2(dx, dz) }; state.set(id, s); } Object.assign(s, { sx: x, sz: z, dx, dz, on: !!on, t: now }); } for (const id of [...state.keys()]) if (!seen.has(id)) state.delete(id); },
     clear() { state.clear(); },
+    model() { const g = new THREE.Group(); for (const k in G) g.add(new THREE.Mesh(G[k], k === 'lamp' ? new THREE.MeshBasicMaterial({ color: C[k] }) : new THREE.MeshLambertMaterial({ color: C[k] === null ? paint[0] : C[k] }))); return g; },   // 건설 칸 그림용
     draw(dt) {
       const now = performance.now(); let n = 0;
       for (const [id, s] of state) {
@@ -3517,6 +3521,33 @@ const menu = (() => {
   $('menu').addEventListener('mousedown', e => { if (cap) { e.preventDefault(); capture('Mouse' + e.button); return; } if (e.target.id === 'menu') toggle(false); }, true);
   return { get open() { return open; }, get capturing() { return !!cap; }, capture, toggle, render: () => { if (page !== 'keys') render(); } };
 })();
+// ---------- 건설 칸 그림: 실제 블럭을 멀리 아래에 하나 세워 작은 카메라로 찍는다 ----------
+const thumbs = (() => {
+  const S = 112, Y = -500, rt = new THREE.WebGLRenderTarget(S, S), cam = new THREE.PerspectiveCamera(30, 1, .05, 40), px = new Uint8Array(S * S * 4), cache = {};
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), img = g.createImageData(S, S), dir = new THREE.Vector3(1, .85, 1.45).normalize(), cc = new THREE.Color();
+  function shot(b) {   // b = [x0,y0,z0,x1,y1,z1]
+    const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 * 1.02, d = r / Math.sin(15 * Math.PI / 180);
+    cam.position.set(c[0] + dir.x * d, c[1] + dir.y * d, c[2] + dir.z * d); cam.lookAt(c[0], c[1], c[2]); cam.near = Math.max(.05, d - r * 3); cam.far = d + r * 3; cam.updateProjectionMatrix();
+    const bg = scene.background, fog = scene.fog, ca = renderer.getClearAlpha(); renderer.getClearColor(cc);
+    scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px);
+    renderer.setRenderTarget(null); scene.background = bg; scene.fog = fog; renderer.setClearColor(cc, ca);
+    for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4); g.putImageData(img, 0, 0); return cv.toDataURL();
+  }
+  return {
+    piece(k) {
+      const key = k + ':' + (net.id % 8); if (cache[key]) return cache[key];
+      if (World.PIECES[k].car) { const c = cars.model(); c.position.set(0, Y, 0); c.rotation.y = -.5; scene.add(c); cache[key] = shot([-1, Y, -1.5, 1, Y + 1.35, 1.5]); scene.remove(c); return cache[key]; }
+      const id = 1e9 + k; blocks.add([id, k, 0, Y, 0, 0, net.id || 0, 100]); blocks.draw(); const o = blocks.space.objs.get(id);
+      const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const q of o.boxes) for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); }
+      if (World.PIECES[k].look) { const w = Math.max(b[3] - b[0], b[5] - b[2]); b[4] = Math.max(b[4], b[1] + w * .6); }   // 나무처럼 부딪히는 칸보다 큰 모양
+      cache[key] = shot(b); blocks.remove(id); blocks.draw(); return cache[key];
+    },
+    hammer() {
+      if (cache.hammer) return cache.hammer; const h = gunModel('hammer'); h.scale.setScalar(2.4); h.rotation.set(0, -.6, -.55); h.position.set(0, Y, 0); scene.add(h);
+      cache.hammer = shot([-.3, Y + .05, -.3, .3, Y + .85, .3]); scene.remove(h); return cache.hammer;
+    }
+  };
+})();
 // ---------- 시작 화면의 점토인간 ----------
 const hero = (() => {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 60), v = new THREE.Vector2();
@@ -3604,7 +3635,7 @@ const ui = (() => {
   const cache = {}, text = (id, t) => { if (cache[id] !== t) { cache[id] = t; $(id).textContent = t; } }, show = (id, v) => { if (cache['#' + id] !== !!v) { cache['#' + id] = !!v; $(id).hidden = !v; } };
   const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   let bigT = 0, hurtT = 0, markT = 0, bar = '', pips = null;
-  for (let i = 0; i < 9; i++) { const b = document.createElement('button'); b.addEventListener('click', () => { choose(i + 1); b.blur(); }); $('slots').append(b); }
+  for (let i = 0; i < 10; i++) { const b = document.createElement('button'); b.addEventListener('click', () => { choose(i + 1); b.blur(); }); $('slots').append(b); }
   for (const b of [$('menuOpen'), $('menuOpen2')]) b.addEventListener('click', () => { b.blur(); menu.toggle(true); });
   $('go').addEventListener('click', () => { $('go').blur(); net.send({ t: 'start' }); lock(); });
   $('take').addEventListener('click', () => net.send({ t: 'take' }));
@@ -3672,7 +3703,9 @@ const ui = (() => {
       // 아래쪽 칸: 건설 조각 또는 무기
       const list = !play ? [] : n === 'build' ? [...World.kinds(space).map(k => World.PIECES[k].name), '부수기'] : n === 'fight' || n === 'ready' ? [game.w ? WEAPONS[game.w].name : '', '맨손'] : [];
       const cur = n === 'build' ? game.piece : game.slot - 1, key = list.join() + cur + list.length;
-      if (key !== bar) { bar = key; [...$('slots').children].forEach((b, i) => { b.hidden = i >= list.length; b.className = (i === cur ? 'on' : '') + (list[i] ? '' : ' none'); b.textContent = list[i] ? `${i + 1} ${list[i]}` : `${i + 1} 없음`; }); }
+      if (key !== bar) { bar = key; const ks = n === 'build' ? World.kinds(space) : null; [...$('slots').children].forEach((b, i) => { b.hidden = i >= list.length; b.className = (i === cur ? 'on' : '') + (list[i] ? '' : ' none') + (ks ? ' pic' : '');
+        if (ks && i < list.length) { b.textContent = ''; const im = document.createElement('img'); im.src = i < ks.length ? thumbs.piece(ks[i]) : thumbs.hammer(); im.alt = list[i]; const no = document.createElement('i'); no.textContent = i + 1; b.append(im, no); b.title = list[i]; }
+        else { b.textContent = list[i] ? `${i + 1} ${list[i]}` : `${i + 1} 없음`; b.title = ''; } }); }
       // 무기 줍기 안내
       let near = null; if (play && n === 'fight' && game.w) for (const i of items.map.values()) if (i.w !== 'potion' && i.w !== 'shroom' && i.w !== game.w && Math.hypot(i.x - me.x, i.z - me.z) < 1.5 && Math.abs(i.y - me.y) < 1.2) near = i;
       show('take', near); if (near) text('take', `E ${WEAPONS[near.w].name}(으)로 바꾸기`);
