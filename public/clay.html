@@ -14,8 +14,8 @@ button{font:inherit;cursor:pointer}
 button.pill:hover{background:#fff}
 #tools{position:fixed;right:14px;top:12px;display:flex;gap:8px}
 #roomCode{position:fixed;left:50%;top:74px;transform:translateX(-50%);font-size:17px;font-weight:800;color:#2a2c33;text-shadow:0 0 6px #fff,0 0 3px #fff;letter-spacing:.02em}#roomCode[hidden]{display:none}
-#menuBtn{position:fixed;left:22px;top:42%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer}#menuBtn[hidden]{display:none}
-#menuBtn svg{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 2px #fff);transition:transform .12s}#menuBtn:hover svg{transform:scale(1.07)}#menuBtnT{font-size:17px;font-weight:800;color:#2a2c33;text-shadow:0 0 6px #fff,0 0 3px #fff}
+#menuBtn{position:fixed;left:26px;top:32%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer}#menuBtn[hidden]{display:none}
+#menuBtn svg{transition:transform .12s}#menuBtn:hover svg{transform:scale(1.07)}#menuBtnT{font-size:21px;font-weight:800;color:#2a2c33}
 #info{position:fixed;left:14px;top:12px;display:flex;gap:8px;align-items:center;font-size:14px}
 #top{position:absolute;left:50%;top:12px;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #phase{font-size:16px;font-weight:700}
@@ -121,7 +121,7 @@ button.pill:hover{background:#fff}
 <div id="stick"><div id="knob"></div></div><div id="jump">점프</div><div id="duck">앉기</div><div id="hit">공격</div><div id="grab">잡기</div>
 <div id="info" hidden><span id="where" class="pill"></span><button id="copy" class="pill">초대 링크 복사</button><button id="menuOpen" class="pill">메뉴</button><button id="exit" class="pill">나가기</button></div>
 <div id="roomCode" hidden></div>
-<button id="menuBtn" hidden aria-label="메뉴"><svg viewBox="6 8 36 32" width="78" height="69"><g fill="#1f2126"><rect x="9" y="12" width="5" height="5" rx="1"/><rect x="17" y="12" width="22" height="5" rx="1"/><rect x="9" y="21.5" width="5" height="5" rx="1"/><rect x="17" y="21.5" width="22" height="5" rx="1"/><rect x="9" y="31" width="5" height="5" rx="1"/><rect x="17" y="31" width="22" height="5" rx="1"/></g></svg><span id="menuBtnT"></span></button>
+<button id="menuBtn" hidden aria-label="메뉴"><svg viewBox="6 8 36 32" width="110" height="98"><g fill="#1f2126"><rect x="9" y="12" width="5" height="5" rx="1"/><rect x="17" y="12" width="22" height="5" rx="1"/><rect x="9" y="21.5" width="5" height="5" rx="1"/><rect x="17" y="21.5" width="22" height="5" rx="1"/><rect x="9" y="31" width="5" height="5" rx="1"/><rect x="17" y="31" width="22" height="5" rx="1"/></g></svg><span id="menuBtnT"></span></button>
 <div id="menu" hidden><div id="menuBox"></div></div>
 <div id="held" hidden></div><div id="buff" hidden><b id="buffT"></b><i><s id="buffBar"></s></i></div><div id="speed"></div>
 <div id="start"><h1 id="logo">THE GREAT CLAY MAN</h1>
