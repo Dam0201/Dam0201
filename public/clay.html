@@ -73,7 +73,10 @@ button.pill:hover{background:#fff}
 .card h1{font-size:23px;text-align:center}.card p{font-size:14px;line-height:1.55;text-align:center;color:#555;margin-bottom:4px;word-break:keep-all}
 .card input{font:inherit;font-size:16px;padding:11px 13px;border:1px solid #ccc;border-radius:10px;width:100%;min-width:0;user-select:text;-webkit-user-select:text}
 .card button{font-size:16px;font-weight:700;padding:12px;border:0;border-radius:10px;background:#2f3036;color:#fff;white-space:nowrap}
-.card button.sub{background:#e6e7eb;color:#333}
+.card button.sub{background:#e6e7eb;color:#333}.card button.hot{background:#2f9e5c;color:#fff}
+#tut{position:fixed;left:14px;top:56px;width:min(340px,calc(100vw - 28px));background:rgba(255,255,255,.93);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;box-shadow:0 6px 24px rgba(0,0,0,.16);transition:background .2s;z-index:5}
+#tut[hidden]{display:none}#tut.ok{background:#c9f2d6}#tut small{font-size:12px;color:#2f9e5c;font-weight:700}#tut b{font-size:18px;line-height:1.35;word-break:keep-all}#tut span{font-size:13px;color:#555;word-break:keep-all}
+#tutB{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}#tutB button{border:0;border-radius:8px;background:#eef0f3;padding:5px 9px;font:inherit;font-size:12px;font-weight:700;color:#444;cursor:pointer}
 #multi{display:contents}.row{display:flex;gap:8px}#code{text-transform:uppercase}
 #home{text-align:center;font-size:14px;color:#555}
 #msg{min-height:1.3em;font-size:14px;text-align:center;color:#b23b3b}
@@ -103,6 +106,7 @@ button.pill:hover{background:#fff}
 <button id="make">방 만들기</button>
 <div class="row"><input id="code" maxlength="4" placeholder="방 코드" aria-label="방 코드" autocomplete="off"><button id="join" class="sub">참가</button></div>
 </div>
+<button id="tutBtn" class="sub">튜토리얼 (처음이라면 여기부터)</button>
 <button id="solo" class="sub">혼자 연습 (봇과 대결)</button>
 <div id="msg" role="status"></div>
 <a id="home" href="./" hidden>← 게임방으로</a>
@@ -725,7 +729,7 @@ function attach(wss, over) {
     const name = String(m.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 10);
     if (!name) return send(p, { t: 'no', why: '이름을 적어 주세요.' });
     let r;
-    if (m.code === null || m.code === undefined) r = makeRoom(makeCode());
+    if (m.code === null || m.code === undefined) { r = makeRoom(makeCode()); if (m.tut) { r.tut = true; Object.assign(r.set, { min: 2, build: 0, zoneAt: 1e12, fall: 0, dropEvery: 6000 }); } }   // 튜토리얼: 건설 시간 제한 없음, 허수아비 봇 하나
     else {
       const code = String(m.code).toUpperCase(); r = rooms.get(code);
       // 서버가 잠깐 끊겼다 돌아온 경우엔 쓰던 코드로 방을 다시 연다
@@ -771,6 +775,7 @@ function attach(wss, over) {
     } else if (r.phase === 'ready') {
       r.started = now; r.nextDrop = now + r.set.dropEvery; r.zoneHit = now;
       setPhase(r, 'fight', 0); for (let i = 0; i < r.players.size + 6; i++) dropRandom(r);
+      if (r.tut) for (const h of humans(r)) drop(r, 'pistol', h.x + Math.sin(h.yaw) * 2.5, h.y + 3, h.z + Math.cos(h.yaw) * 2.5, W.pistol.ammo || 0);   // 튜토리얼: 눈앞에 권총
     } else if (r.phase === 'end') {
       for (const p of people(r)) if (p.bot) { r.players.delete(p.id); all(r, { t: 'out', id: p.id }); }
       r.space.clear(); r.items.clear(); r.winner = null; r.zone = World.edge(r.space);
@@ -1155,6 +1160,7 @@ function attach(wss, over) {
   function think(r, p, now) {
     const b = p.body, a = p.ai; if (!p.alive || r.phase === 'ready' || r.phase === 'end') return;
     if (now < p.ice) { b.vx = b.vz = 0; return; }
+    if (r.tut) { const h = humans(r)[0]; b.vx = b.vz = 0; if (h) p.yaw = Math.atan2(h.x - p.x, h.z - p.z); return; }   // 튜토리얼 허수아비: 가만히 서서 바라보기만
     if (p.heldBy) { Object.assign(b, { x: p.x, y: p.y, z: p.z, vy: 0, climb: null }); return; }
     if (now > a.t || Math.hypot(a.x - p.x, a.z - p.z) < .8) { const L = Math.min(World.edge(r.space) - 3, Math.max(1, r.zone - 2)); a.t = now + 3500; for (let k = 0; k < 8; k++) { [a.x, a.z] = World.randomIn(r.space, L); if (World.floorAt(r.space, a.x, a.z, 20) > -1) break; } }
     let tx = a.x, tz = a.z, foe = null, run = false; const g0 = W[held(p)], range = g0.cone || (g0.melee ? 0 : g0.hand ? 12 : 24);
@@ -1213,6 +1219,7 @@ function attach(wss, over) {
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
       else if (m.t === 'kick') { const h = humans(r)[0], q = r.players.get(m.id); if (h === p && q && q !== p && !q.bot) { send(q, { t: 'no', why: '방장이 방에서 내보냈어요' }); leave(q); } }
+      else if (m.t === 'next') { if (r.tut && r.phase === 'build') advance(r, now); }   // 튜토리얼: 건설을 다 배우면 전투로
       else if (m.t === 'start') { const h = humans(r)[0]; if (h === p) start(r); }
     });
     ws.on('close', () => leave(p)); ws.on('error', () => {});
@@ -2261,12 +2268,12 @@ const zoneRound = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 72, 1, tru
 
 // ---------- 소리 (파일 없이 그 자리에서 만들어 낸다) ----------
 const sound = (() => {
-  let ac = null, out, hall, noise, meter, muted = false, bus;
+  let ac = null, out, hall, noise, meter, muted = false, bus, vm = 1, vs = 1, vu = 1;   // 전체 · 효과음 · 음악과 목소리
   function wake() {
     if (ac) { if (ac.state !== 'running') ac.resume(); return; }
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      out = ac.createGain(); out.gain.value = muted ? 0 : .76;
+      out = ac.createGain(); out.gain.value = muted ? 0 : .76 * vm;
       const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 6; c.attack.value = .002; c.release.value = .12;
       meter = ac.createAnalyser(); meter.fftSize = 2048; const last = ac.createGain(); last.gain.value = .85; out.connect(c).connect(last).connect(meter).connect(ac.destination);
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -2320,22 +2327,23 @@ const sound = (() => {
   const SAME = { yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
   const at = new THREE.Vector3(), LOUD = { pistol: 1, smg: 1, shotgun: 1, sniper: 1, boom: .3, giant: .3, rocket: 1, rifle: 1, heavy: 1, minigun: 1, dual: 1, bayonet: 1, vector: 1, laser: 1, cannon: 1, bang: 1 };
   return {
-    wake, toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : .76; return muted; },
+    wake, toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : .76 * vm; return muted; },
+    level(m, s, u) { vm = m; vs = s; vu = u; if (out) out.gain.value = muted ? 0 : .76 * vm; },
     // 자리를 주면 멀수록 작게, 왼쪽·오른쪽에서 나게 들린다
     play(n, x, y, z) {
       if (n === 'hand') n = 'bomb'; n = SAME[n] || n; if (!ac || ac.state !== 'running' || !list[n]) return;
       let v = 1, pan = 0;
       if (x !== undefined) { at.set(x, y, z); const d = camera.position.distanceTo(at); v = 1 / (1 + Math.max(0, d - 1.6) * (LOUD[n] === .3 ? .03 : LOUD[n] ? .1 : .3)); if (v < .06) return; at.applyMatrix4(camera.matrixWorldInverse); pan = d > 1.8 ? Math.max(-.8, Math.min(.8, at.x / d)) : 0; }
-      const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = v * .7; w.gain.value = list[n][0];
+      const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = v * .7 * vs; w.gain.value = list[n][0];
       if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out);
       g.connect(w).connect(hall); list[n][1](.93 + Math.random() * .14);
       setTimeout(() => { g.disconnect(); w.disconnect(); }, 1600);
     },
     // 한 박자 분량의 음을 미리 걸어 둔다 (캐롤·파티 음악)
     // 녹음 파일 재생 (처음 한 번만 풀어 둔다)
-    clip(name, vol = 1) { if (!ac || ac.state !== 'running' || typeof SOUND_FILES === 'undefined' || !SOUND_FILES[name]) return; const go = buf => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = vol; s.connect(g).connect(out); s.start(); };
+    clip(name, vol = 1) { if (!ac || ac.state !== 'running' || typeof SOUND_FILES === 'undefined' || !SOUND_FILES[name]) return; const go = buf => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = vol * vu; s.connect(g).connect(out); s.start(); };
       if (clipBuf[name]) return go(clipBuf[name]); const bin = atob(SOUND_FILES[name]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ac.decodeAudioData(u.buffer, buf => { clipBuf[name] = buf; go(buf); }, () => {}); },
-    music(fn, vol = .6) { if (!ac || ac.state !== 'running') return; const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = vol; w.gain.value = .12; g.connect(out); g.connect(w).connect(hall); fn(tone, hiss, held, voice); setTimeout(() => { g.disconnect(); w.disconnect(); }, 5000); },
+    music(fn, vol = .6) { if (!ac || ac.state !== 'running') return; const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = vol * vu; w.gain.value = .12; g.connect(out); g.connect(w).connect(hall); fn(tone, hiss, held, voice); setTimeout(() => { g.disconnect(); w.disconnect(); }, 5000); },
     peak() { if (!ac) return null; const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); return { state: ac.state, peak: Math.max(...b.map(Math.abs)) }; }
   };
 })();
@@ -2708,7 +2716,7 @@ const net = (() => {
       const none = () => { $('multi').style.display = 'none'; $('msg').style.color = '#666'; ui.say('이 주소에서는 혼자 연습만 할 수 있어요.'); };
       try { const s = new WebSocket(addr); let ok = false; s.onopen = () => { ok = true; s.close(); }; s.onclose = () => { if (!ok) none(); }; } catch (e) { none(); }
     },
-    join(nm, c, alone) { name = nm; want = true; retry = 0; code = ''; local = !!alone; ui.held('접속하는 중…'); connect({ t: 'join', name, code: c }); },
+    join(nm, c, alone, tut) { name = nm; want = true; retry = 0; code = ''; local = !!alone; ui.held('접속하는 중…'); connect({ t: 'join', name, code: c, tut: !!tut }); },
     leave() { want = false; if (ws) ws.close(); back(''); try { history.replaceState(null, '', location.pathname); } catch (e) {} },
     tick() {
       ++beat; if (id && beat % 120 === 0) send({ t: 'ping', c: performance.now() });
@@ -3101,7 +3109,7 @@ function kickCam(g, w) { const s = g.kick ? .11 : g.pellets ? .075 : w === 'snip
 // ---------- 조작 ----------
 const keys = {}, view = $('view'), stick = { x: 0, y: 0 };
 let drag = false, fireHeld = false, altHeld = false, touchJump = false, touchDuck = false;
-const look = (dx, dy) => { const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)); yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k)); };
+const look = (dx, dy) => { const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)) * (1 + scope * (opt.ads / 100 - 1)); yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k * (opt.inv ? -1 : 1))); tut.look(Math.abs(dx * k) + Math.abs(dy * k)); };
 function choose(n) {
   if (game.name === 'build') { if (n >= 1 && n <= hammer() + 1) { if (game.piece === n - 1 && TOUCH) game.rot++; if (game.piece !== n - 1) sound.play('tap'); game.piece = n - 1; } }
   else if (n !== game.slot && n <= 2) { game.slot = n; game.charge = 0; if (game.name === 'fight') sound.play(n === 1 && game.w ? 'cock' : 'tap'); }
@@ -3130,7 +3138,7 @@ function down(code) {
   const acts = actsOf(code);
   if (acts.includes('menu')) { menu.toggle(); return; }
   if (menu.open) return;
-  keys[code] = true;
+  keys[code] = true; for (const a of acts) tut.see(a);
   for (const a of acts) {
     if (a === 'fire') press(); else if (a === 'alt') alt();
     else if (a[0] === 's' && a.length === 2) choose(+a[1]);
@@ -3171,6 +3179,15 @@ const lock = async () => { try { await view.requestPointerLock({ unadjustedMovem
 // 마우스 감도 ([ ] 키나 위쪽 버튼)
 const sens = { v: 100, show() { $('sens').textContent = `감도 ${this.v}% [ ]`; }, set(v) { this.v = Math.max(20, Math.min(300, v)); try { localStorage.setItem('clay-sens', this.v); } catch (e) {} this.show(); } };
 try { sens.v = Math.max(20, Math.min(300, +localStorage.getItem('clay-sens') || 100)); } catch (e) {} sens.show();
+// 개인 설정: 시야각, 조준할 때 감도, 마우스 상하 반전, 볼륨 (이 기기에 저장)
+const opt = (() => {
+  const D = { fov: 78, ads: 100, inv: false, vol: 100, sfx: 100, mus: 100 }, o = Object.assign({}, D);
+  try { const s = JSON.parse(localStorage.getItem('clay-opt') || '{}'); for (const k in D) if (typeof s[k] === typeof D[k]) o[k] = s[k]; } catch (e) {}
+  const apply = () => sound.level(o.vol / 100, o.sfx / 100, o.mus / 100);
+  o.set = (k, v) => { o[k] = v; try { const w = {}; for (const q in D) w[q] = o[q]; localStorage.setItem('clay-opt', JSON.stringify(w)); } catch (e) {} apply(); };
+  o.reset = () => { for (const k in D) o.set(k, D[k]); sens.set(100); };
+  apply(); return o;
+})();
 $('sens').addEventListener('click', () => { $('sens').blur(); sens.set(sens.v >= 200 ? 40 : sens.v + 20); });
 function press() {
   if (!me.alive) { const l = [...net.others()].filter(o => o.man.alive).map(o => o.id); game.watch = l[(l.indexOf(game.watch) + 1) % l.length] || 0; return; }
@@ -3390,13 +3407,13 @@ function draw(dt) {
     const sw = who.hit < 1 ? styleOf(game.name === 'build' && who === me ? 'hammer' : who.weapon) : '', t = who.hit, bmp = sw ? Math.sin(Math.PI * Math.max(0, Math.min(1, (t - .22) / .5))) : 0;
     if (bmp) { const s = who.hitSide < 0 ? -1 : 1; if (sw === 'slash') { camera.rotateY(.022 * bmp); camera.rotateZ(.03 * bmp); } else if (sw === 'wide') camera.rotateY(.045 * bmp); else if (sw === 'card') camera.rotateY(-.018 * bmp); else if (sw === 'claw') { camera.rotateY(.02 * bmp * s); camera.rotateZ(.02 * bmp * s); } else camera.rotateX(-(sw === 'hammer' ? .03 : sw === 'throw' ? .025 : .014) * bmp); } }
   const pace = first ? Math.max(0, Math.hypot(game.body.vx, game.body.vz) - World.WALK) / (World.RUN - World.WALK) : 0; fast += (Math.min(game.buff && game.buff.k === 'fast' ? 2.2 : 1.2, pace) - fast) * (1 - Math.exp(-dt * 9));   // 달리면 시야가 넓어진다
-  const fov = lerp(78 + fast * 12, WEAPONS[game.weapon].zoom || 50, scope); if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const fov = lerp(opt.fov + fast * 12, WEAPONS[game.weapon].zoom || 50, scope); if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (first) me.body.mesh.material = unseen; if (first) me.grip.visible = false; me.grip2.visible = !first; for (const q of me.eyes) q.m.visible = !first; me.group.visible = me.alive || me.fallT < 2.4;
   { const round = !!World.MAPS[space.map].round, on = game.name === 'fight' && game.zone < World.edge(space) - .02; zoneMesh.visible = on && !round; zoneRound.visible = on && round; zoneRound.scale.set(Math.max(.01, game.zone), 1, Math.max(.01, game.zone)); } zoneMesh.scale.set(Math.max(.01, game.zone), 1, Math.max(.01, game.zone));
   renderer.render(scene, camera);
   if (first && !(scope > .6 && WEAPONS[game.weapon].zoom)) hands.draw(dt); else if (spy) hands.draw(dt, who);
   [me.x, me.y, me.z] = real;
-  ui.draw(dt);
+  ui.draw(dt); tut.draw(dt);
 }
 
 // ---------- 메뉴 (Tab): 큰 버튼 다섯 개, 누르면 그 안의 설정이 나온다 ----------
@@ -3447,10 +3464,20 @@ const menu = (() => {
     },
     me(box) {
       head(box, '개인 설정');
-      const r = el('div', 'mRow'); r.append(el('label', '', `마우스 감도 ${sens.v}%`)); const sl = el('input', 'mSlide'); Object.assign(sl, { type: 'range', min: 20, max: 300, step: 5, value: sens.v }); sl.addEventListener('input', () => { sens.set(+sl.value); r.firstChild.textContent = `마우스 감도 ${sens.v}%`; }); r.append(sl); box.append(r);
+      const slide = (name, unit, min, max, step, get, set) => { const r = el('div', 'mRow'), l = el('label', '', name + ' ' + get() + unit), sl = el('input', 'mSlide'); Object.assign(sl, { type: 'range', min, max, step, value: get() }); sl.addEventListener('input', () => { set(+sl.value); l.textContent = name + ' ' + get() + unit; }); sl.addEventListener('change', () => sl.blur()); r.append(l, sl); box.append(r); };
+      box.append(el('h3', '', '마우스 · 화면'));
+      slide('마우스 감도', '%', 20, 300, 5, () => sens.v, v => sens.set(v));
+      slide('조준할 때 감도', '%', 20, 200, 5, () => opt.ads, v => opt.set('ads', v));
+      row(box, '마우스 위아래', '', [[false, '그대로'], [true, '반대로']], opt.inv, v => { opt.set('inv', v); render(); });
+      slide('시야각', '°', 60, 110, 1, () => opt.fov, v => opt.set('fov', v));
       row(box, '화질', quality.fps ? `지금 ${quality.fps}fps` : '', [['auto', '자동'], [0, '높음'], [1, '보통'], [2, '낮음'], [3, '최저']], quality.auto ? 'auto' : quality.level, v => { quality.pick(v); render(); });
-      const muted = $('mute').textContent.startsWith('소리 켜기'); row(box, '소리', '', [[false, '켜기'], [true, '끄기']], muted, v => { if (v !== muted) $('mute').click(); render(); });
       row(box, '전체화면', '', [[true, '켜기'], [false, '끄기']], isFull(), v => { if (v !== isFull()) toggleFull(); setTimeout(render, 800); });
+      box.append(el('h3', '', '소리'));
+      const muted = $('mute').textContent.startsWith('소리 켜기'); row(box, '소리', '', [[false, '켜기'], [true, '끄기']], muted, v => { if (v !== muted) $('mute').click(); render(); });
+      slide('전체 볼륨', '%', 0, 100, 5, () => opt.vol, v => opt.set('vol', v));
+      slide('효과음', '%', 0, 100, 5, () => opt.sfx, v => opt.set('sfx', v));
+      slide('음악 · 목소리', '%', 0, 100, 5, () => opt.mus, v => opt.set('mus', v));
+      const bs = el('div', 'mBtns'); bs.append(el('button', 'mBtn', '모두 기본값으로', () => { opt.reset(); render(); })); box.append(bs);
     },
     leave(box) {
       head(box, '방 나가기'); box.append(el('div', 'mAsk', net.local ? '혼자 연습을 끝낼까요?' : '이 방에서 나갈까요? 다시 들어오려면 방 코드가 필요해요.'));
@@ -3473,6 +3500,55 @@ const menu = (() => {
   }
   $('menu').addEventListener('mousedown', e => { if (cap) { e.preventDefault(); capture('Mouse' + e.button); return; } if (e.target.id === 'menu') toggle(false); }, true);
   return { get open() { return open; }, get capturing() { return !!cap; }, capture, toggle, render: () => { if (page !== 'keys') render(); } };
+})();
+// ---------- 튜토리얼: 혼자 들어가서 해 보면 다음 단계로 ----------
+const tut = (() => {
+  let on = false, joined = false, i = 0, look = 0, walk = 0, run = 0, saw = {}, started = false, sentNext = false, last = null, peak = 0, piece = 0, flash = 0, done = false;
+  const K = a => keyOf(a), M = a => K(a).startsWith('마우스'), RO = a => K(a) + (M(a) ? ' 버튼으로' : ' 키로'), UL = a => K(a) + (M(a) ? ' 버튼을' : ' 키를'), box = document.createElement('div'); box.id = 'tut'; box.hidden = true;
+  box.innerHTML = '<small id="tutN"></small><b id="tutT"></b><span id="tutS"></span><div id="tutB"></div>'; document.body.append(box);
+  const S = [
+    { ph: 'build', t: () => '마우스를 움직여 주위를 둘러보세요', ok: () => look > 3 },
+    { ph: 'build', t: () => `${K('fwd')} ${K('left')} ${K('back')} ${RO('right')} 걸어 보세요`, ok: () => walk > 6 },
+    { ph: 'build', t: () => `${RO('jump')} 점프해 보세요`, s: '벽에 붙어서 점프하면 매달려 기어오를 수 있어요', ok: () => saw.jump },
+    { ph: 'build', t: () => `${UL('run')} 누른 채 걸으면 달려요`, ok: () => run > 6 },
+    { ph: 'build', t: () => `${RO('duck')} 앉아 보세요`, s: '달리다가 앉으면 미끄러져요 (슬라이딩)', ok: () => saw.duck },
+    { ph: 'build', t: () => '숫자키나 마우스 휠로 다른 블럭을 골라 보세요', s: '화면 아래 칸이 지을 수 있는 블럭이에요', ok: () => saw.pick },
+    { ph: 'build', t: () => `${RO('rot')} 블럭 방향을 돌려 보세요`, ok: () => saw.rot },
+    { ph: 'build', t: () => `${RO('fire')} 블럭을 3개 지어 보세요`, s: '건설 시간에는 모두 함께 섬 위에 엄폐물과 길을 지어요', ok: () => game.built >= 3 },
+    { ph: 'build', t: () => `지은 블럭을 바라보고 ${RO('smash')} 부숴 보세요`, s: '남이 지은 것도 부술 수 있어요', ok: () => game.built < peak },
+    { ph: 'fight', t: () => '눈앞의 권총 위로 걸어가세요', s: '빈손일 때 무기 위를 지나가면 저절로 주워요', ok: () => !!game.w },
+    { ph: 'fight', t: () => `${RO('alt')} 조준해 보세요`, s: '총은 조준하면 더 정확해요. 근접 무기는 다른 기술이 나가요', ok: () => saw.alt },
+    { ph: 'fight', t: () => `${RO('fire')} 쏴 보세요`, ok: () => saw.fire },
+    { ph: 'fight', t: () => '마우스 휠이나 숫자 1·2로 맨손과 무기를 바꿔 본 뒤, 다시 무기를 드세요', s: '맨손으로는 상대를 붙잡아 던질 수 있어요', ok: () => saw.hand && game.slot === 1 },
+    { ph: 'fight', t: () => '허수아비 봇을 쓰러뜨리세요!', s: `바닥의 다른 무기로 바꾸려면 그 위에서 ${K('take')} 키 · 무기 버리기는 ${K('smash')} 키`, ok: () => game.name === 'end' }
+  ];
+  const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { b.blur(); f(); }); $('tutB').append(b); };
+  function show() {
+    $('tutB').textContent = '';
+    if (done) { $('tutN').textContent = '튜토리얼 끝'; $('tutT').textContent = '잘했어요! 이제 진짜 게임을 해 봐요'; $('tutS').textContent = '친구와 하려면 방 만들기, 혼자라면 봇과 연습할 수 있어요';
+      btn('봇과 연습하기', () => { net.leave(); setTimeout(() => $('solo').click(), 50); }); btn('처음 화면으로', () => net.leave()); return; }
+    const st = S[i], wait = st.ph !== game.name; $('tutN').textContent = `튜토리얼 ${i + 1} / ${S.length}`;
+    $('tutT').textContent = wait ? (game.name === 'ready' ? '건설 끝! 곧 전투가 시작돼요' : '잠시만요…') : st.t(); $('tutS').textContent = wait ? '각자 자리로 옮겨져요' : st.s || '';
+    btn('이 단계 건너뛰기', () => { pass(); }); btn('튜토리얼 그만하기', () => net.leave());
+  }
+  function pass() { i++; flash = .6; sound.play('tap'); saw = {}; look = walk = run = 0; peak = game.built; if (i >= S.length) { done = true; try { localStorage.setItem('clay-tut', '1'); } catch (e) {} $('tutBtn').classList.remove('hot'); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); } show(); }
+  return {
+    get on() { return on; },
+    begin() { on = true; i = 0; look = walk = run = 0; saw = {}; started = sentNext = done = joined = false; last = null; peak = 0; piece = game.piece; box.hidden = true; },
+    look(d) { if (on) look += d; },
+    see(a) { if (!on || done) return; saw[a] = true; },
+    draw(dt) {
+      if (!on) return; if (net.id) joined = true; if (joined && (!net.id || !playing)) { on = false; box.hidden = true; return; } if (!net.id) return;
+      if (game.name === 'lobby' && !started && net.host) { started = true; net.send({ t: 'start' }); }
+      box.hidden = !game.name || game.name === 'lobby' && !done; if (box.hidden) return;
+      const b = game.body; if (last) { const d = Math.hypot(b.x - last[0], b.z - last[1]); if (d < 2) { walk += d; if (on && (keys[binds.run[0]] || keys[binds.run[1]])) run += d; } } last = [b.x, b.z];
+      if (game.piece !== piece) { piece = game.piece; saw.pick = true; } if (game.slot === 2 && game.name === 'fight') saw.hand = true; peak = Math.max(peak, game.built);
+      flash = Math.max(0, flash - dt); box.classList.toggle('ok', flash > 0);
+      if (!done) { const st = S[i]; if (st.ph === game.name && st.ok()) pass(); else if (st.ph === 'fight' && game.name === 'build' && !sentNext) { sentNext = true; net.send({ t: 'next' }); }
+        if (!done && game.name === 'end') { i = S.length - 1; pass(); } }
+      const want = (done ? 'd' : i) + game.name; if (box.dataset.k !== want) { box.dataset.k = want; show(); }
+    }
+  };
 })();
 // ---------- 안내 표시 ----------
 const ui = (() => {
@@ -3527,7 +3603,7 @@ const ui = (() => {
       { const bf = game.buff, left = bf ? Math.max(0, bf.until - performance.now()) : 0; show('buff', left > 0 && me.alive); if (left > 0) { text('buffT', { big: '거대화', small: '소형화', fast: '빨라짐', star: '무적' }[bf.k] + ' ' + Math.ceil(left / 1000) + '초'); $('buffBar').style.width = (left / bf.ms * 100) + '%'; $('buff').className = bf.k; } else if (bf) game.buff = null;
         const fastNow = left > 0 && bf.k === 'fast' && Math.hypot(game.body.vx, game.body.vz) > 5; $('speed').style.opacity = fastNow ? Math.min(.8, (Math.hypot(game.body.vx, game.body.vz) - 5) / 8) : 0; }
       text('phase', n === 'build' ? '건설 시간' : n === 'ready' ? '전투 준비' : n === 'fight' ? `남은 사람 ${game.left}명` : n === 'end' ? '게임 끝' : '대기실');
-      show('clock', n === 'build' || n === 'ready'); text('clock', clock(left)); $('clock').classList.toggle('soon', n === 'build' && left < 10000);
+      show('clock', (n === 'build' && game.until) || n === 'ready'); text('clock', clock(left)); $('clock').classList.toggle('soon', n === 'build' && left < 10000);
       if ((n === 'build' || n === 'ready') && left < 3000 && Math.ceil(left / 1000) !== game.beep && left > 0) { game.beep = Math.ceil(left / 1000); sound.play('beep'); }
       const out = n === 'fight' && game.zone < World.edge(space) && World.outside(space, me.x, me.z, game.zone) && me.alive;
       text('zone', out ? '안전 구역 밖이에요! 빨간 벽 안으로 가세요' : n === 'fight' && game.zone < World.edge(space) - .02 ? '안전 구역이 좁아지고 있어요' : ''); $('zone').classList.toggle('out', out);
@@ -3589,6 +3665,8 @@ function online(code) {
 $('make').addEventListener('click', () => online(null));
 $('join').addEventListener('click', () => online($('code').value.trim().toUpperCase()));
 $('solo').addEventListener('click', () => { net.join($('name').value.trim() || '나', null, true); begin(); });
+$('tutBtn').addEventListener('click', () => { tut.begin(); net.join($('name').value.trim() || '나', null, true, true); begin(); });
+if (!store.get('clay-tut')) $('tutBtn').classList.add('hot');
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
 $('copy').addEventListener('click', async () => {
   $('copy').blur(); const url = location.origin + location.pathname + '#' + net.code;

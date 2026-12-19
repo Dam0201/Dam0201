@@ -55,7 +55,7 @@ function attach(wss, over) {
     const name = String(m.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 10);
     if (!name) return send(p, { t: 'no', why: '이름을 적어 주세요.' });
     let r;
-    if (m.code === null || m.code === undefined) r = makeRoom(makeCode());
+    if (m.code === null || m.code === undefined) { r = makeRoom(makeCode()); if (m.tut) { r.tut = true; Object.assign(r.set, { min: 2, build: 0, zoneAt: 1e12, fall: 0, dropEvery: 6000 }); } }   // 튜토리얼: 건설 시간 제한 없음, 허수아비 봇 하나
     else {
       const code = String(m.code).toUpperCase(); r = rooms.get(code);
       // 서버가 잠깐 끊겼다 돌아온 경우엔 쓰던 코드로 방을 다시 연다
@@ -101,6 +101,7 @@ function attach(wss, over) {
     } else if (r.phase === 'ready') {
       r.started = now; r.nextDrop = now + r.set.dropEvery; r.zoneHit = now;
       setPhase(r, 'fight', 0); for (let i = 0; i < r.players.size + 6; i++) dropRandom(r);
+      if (r.tut) for (const h of humans(r)) drop(r, 'pistol', h.x + Math.sin(h.yaw) * 2.5, h.y + 3, h.z + Math.cos(h.yaw) * 2.5, W.pistol.ammo || 0);   // 튜토리얼: 눈앞에 권총
     } else if (r.phase === 'end') {
       for (const p of people(r)) if (p.bot) { r.players.delete(p.id); all(r, { t: 'out', id: p.id }); }
       r.space.clear(); r.items.clear(); r.winner = null; r.zone = World.edge(r.space);
@@ -485,6 +486,7 @@ function attach(wss, over) {
   function think(r, p, now) {
     const b = p.body, a = p.ai; if (!p.alive || r.phase === 'ready' || r.phase === 'end') return;
     if (now < p.ice) { b.vx = b.vz = 0; return; }
+    if (r.tut) { const h = humans(r)[0]; b.vx = b.vz = 0; if (h) p.yaw = Math.atan2(h.x - p.x, h.z - p.z); return; }   // 튜토리얼 허수아비: 가만히 서서 바라보기만
     if (p.heldBy) { Object.assign(b, { x: p.x, y: p.y, z: p.z, vy: 0, climb: null }); return; }
     if (now > a.t || Math.hypot(a.x - p.x, a.z - p.z) < .8) { const L = Math.min(World.edge(r.space) - 3, Math.max(1, r.zone - 2)); a.t = now + 3500; for (let k = 0; k < 8; k++) { [a.x, a.z] = World.randomIn(r.space, L); if (World.floorAt(r.space, a.x, a.z, 20) > -1) break; } }
     let tx = a.x, tz = a.z, foe = null, run = false; const g0 = W[held(p)], range = g0.cone || (g0.melee ? 0 : g0.hand ? 12 : 24);
@@ -543,6 +545,7 @@ function attach(wss, over) {
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
       else if (m.t === 'kick') { const h = humans(r)[0], q = r.players.get(m.id); if (h === p && q && q !== p && !q.bot) { send(q, { t: 'no', why: '방장이 방에서 내보냈어요' }); leave(q); } }
+      else if (m.t === 'next') { if (r.tut && r.phase === 'build') advance(r, now); }   // 튜토리얼: 건설을 다 배우면 전투로
       else if (m.t === 'start') { const h = humans(r)[0]; if (h === p) start(r); }
     });
     ws.on('close', () => leave(p)); ws.on('error', () => {});
