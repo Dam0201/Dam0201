@@ -122,6 +122,21 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 #multi{display:contents}.row{display:flex;gap:8px}#make,#find{flex:1}#code{text-transform:uppercase}
 #home{text-align:center;font-size:14px;color:#555}
 #msg{min-height:1.3em;font-size:14px;text-align:center;color:#b23b3b}
+/* 휴대폰: 판 안에서만 터치 버튼, 작은 화면에 맞춘 크기 */
+#turn{display:none}#rotPhone{display:none;position:fixed;inset:0;z-index:60;background:rgba(30,32,38,.94);align-items:center;justify-content:center}
+@media (orientation:portrait){.touch.live #rotPhone{display:flex}}
+#hud[hidden]~#stick,#hud[hidden]~.tBtn,body.cut #stick,body.cut .tBtn,.shopOn #stick,.shopOn .tBtn{display:none!important}
+.touch .tBtn{position:fixed;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.75);box-shadow:0 2px 10px rgba(0,0,0,.18);-webkit-user-select:none;user-select:none;touch-action:none;z-index:5}
+.touch .tBtn svg{width:52%;height:52%;pointer-events:none}.touch .tBtn.on{background:rgba(255,255,255,.55)}
+.touch #stick{left:22px;bottom:20px;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.6);z-index:5}.touch #knob{background:rgba(255,255,255,.7)}
+.touch #hit{right:18px;bottom:18px;width:86px;height:86px}.touch #jump{right:114px;bottom:12px;width:62px;height:62px}.touch #duck{right:122px;bottom:90px;width:52px;height:52px}
+.touch #grab{right:30px;bottom:116px;width:60px;height:60px}.touch[data-phase=build] #turn{display:flex;right:188px;bottom:100px;width:52px;height:52px}
+.touch #foot{bottom:8px}.touch #slots button.pic{width:42px;height:42px}.touch #slots{gap:4px}
+.touch #side{left:12px;top:10px;flex-direction:row;gap:16px}.touch #side svg{width:46px;height:41px}.touch .sideT{font-size:12px}
+.touch #wait{transform:translateX(-50%) scale(.72);transform-origin:top center}.touch #goldTop{font-size:16px;top:10px;right:12px;padding:5px 11px;gap:6px}
+.touch #shop{left:10px;top:8px;transform:none;width:min(380px,54vw);max-height:calc(100vh - 16px);overflow:auto;padding:12px 14px}
+.touch #where,.touch #copy,.touch #exit{display:none!important}.touch #hint{font-size:15px;top:58%}
+@media (max-height:520px){#logo{top:3vh;font-size:clamp(26px,5.6vw,50px)}#mainMenu,#browse,#create{top:57%}#mainMenu{gap:9px}#mainMenu button{font-size:19px;padding:11px 18px}#browse,#create{max-height:calc(100vh - 72px);overflow:auto}#bigT{font-size:clamp(28px,6vw,44px)}#bigS{font-size:14px}#clock{font-size:26px}}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
@@ -136,7 +151,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 <div id="help"></div>
 </div>
 <div id="tools" hidden><button id="sens" class="pill"></button><button id="gfx" class="pill">화질</button><button id="mute" class="pill">소리 끄기</button><button id="full" class="pill">전체화면</button></div>
-<div id="stick"><div id="knob"></div></div><div id="jump">점프</div><div id="duck">앉기</div><div id="hit">공격</div><div id="grab">잡기</div>
+<div id="stick"><div id="knob"></div></div><div id="jump" class="tBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></div><div id="duck" class="tBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></div><div id="hit" class="tBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg></div><div id="grab" class="tBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5"/></svg></div><div id="turn" class="tBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 3.5v4.6h-4.6"/></svg></div><div id="rotPhone"><svg viewBox="0 0 64 64" width="120" height="120" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="22" y="8" width="20" height="34" rx="3.5"/><path d="M14 46a20 12 0 0 0 36 0"/><path d="M50 40v6.5h-6.5"/></svg></div>
 <div id="info" hidden><span id="where" class="pill"></span><button id="copy" class="pill">초대 링크 복사</button><button id="menuOpen" class="pill">메뉴</button><button id="exit" class="pill">나가기</button></div>
 <div class="card" id="shop" hidden>
 <div class="bHead"><h1 id="shopH">상점</h1><button id="sClose" class="sub">← 뒤로</button></div>
@@ -1399,7 +1414,7 @@ const quality = (() => {
     if (sh) { sun.shadow.mapSize.set(sh, sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     renderer.shadowMap.needsUpdate = true; times = []; skip = 40;
   }
-  const was = (load() || 'a0').match(/^([am])([0-3])$/) || [0, 'a', '0']; auto = was[1] === 'a'; set(auto ? Math.max(0, was[2] - 1) : +was[2]);   // 자동이면 지난번보다 한 단계 높게 다시 시도
+  const was = (load() || (matchMedia('(pointer: coarse)').matches ? 'a2' : 'a0')).match(/^([am])([0-3])$/) || [0, 'a', '0']; auto = was[1] === 'a'; set(auto ? Math.max(0, was[2] - 1) : +was[2]);   // 자동이면 지난번보다 한 단계 높게 다시 시도
   return {
     get level() { return level; }, get auto() { return auto; }, get fps() { return fps; },
     pick(v) { before = 0; if (v === 'auto') { auto = true; set(0); } else { auto = false; set(v); } save((auto ? 'a' : 'm') + level); }, get label() { return (auto ? '자동 ' : '') + L[level][0]; },
@@ -3459,8 +3474,12 @@ addEventListener('wheel', e => {
   else choose(3 - game.slot);
 }, { passive: false });
 if (TOUCH) document.body.classList.add('touch');
-const hold = (id, down, up) => { $(id).addEventListener('touchstart', e => { e.preventDefault(); sound.wake(); down(); }, { passive: false }); for (const ev of ['touchend', 'touchcancel']) $(id).addEventListener(ev, up); };
-hold('duck', () => touchDuck = true, () => touchDuck = false); hold('jump', () => touchJump = true, () => touchJump = false); hold('hit', press, () => fireHeld = false); hold('grab', alt, () => altHeld = false);
+// 공격·조준 버튼은 누른 채로 끌면 시점도 돈다
+const drags = new Map(), turnBy = (dx, dy) => look(dx * 2 * sens.v / 100, dy * 2 * sens.v / 100);
+const hold = (id, down, up, drag) => { const el = $(id); el.addEventListener('touchstart', e => { e.preventDefault(); sound.wake(); el.classList.add('on'); if (drag) for (const t of e.changedTouches) drags.set(t.identifier, [t.clientX, t.clientY]); down(); }, { passive: false }); for (const ev of ['touchend', 'touchcancel']) el.addEventListener(ev, () => { el.classList.remove('on'); up(); }); };
+hold('duck', () => touchDuck = true, () => touchDuck = false); hold('jump', () => touchJump = true, () => touchJump = false); hold('hit', press, () => fireHeld = false, true); hold('grab', alt, () => altHeld = false, true); hold('turn', () => { if (game.name === 'build') game.rot++; }, () => {});
+// 휴대폰은 처음 만질 때 전체화면 + 가로로
+if (TOUCH) { let tried = false; addEventListener('touchend', () => { if (tried || !playing) return; tried = true; if (!isFull()) enterFull(); attempt(() => screen.orientation.lock('landscape').catch(() => {})); }); }
 let sid = null, lid = null, lx = 0, ly = 0;
 const moveStick = t => {
   const r = $('stick').getBoundingClientRect();
@@ -3471,11 +3490,12 @@ $('stick').addEventListener('touchstart', e => { e.preventDefault(); sid = e.cha
 view.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: false });
 addEventListener('touchmove', e => { for (const t of e.changedTouches) {
   if (t.identifier === sid) moveStick(t);
-  if (t.identifier === lid) { look((t.clientX - lx) * 2, (t.clientY - ly) * 2); lx = t.clientX; ly = t.clientY; }
+  if (t.identifier === lid) { turnBy(t.clientX - lx, t.clientY - ly); lx = t.clientX; ly = t.clientY; }
+  const d = drags.get(t.identifier); if (d) { turnBy(t.clientX - d[0], t.clientY - d[1]); d[0] = t.clientX; d[1] = t.clientY; }
 } });
 for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { for (const t of e.changedTouches) {
   if (t.identifier === sid) { sid = null; stick.x = stick.y = 0; stick.run = false; $('knob').style.transform = ''; }
-  if (t.identifier === lid) lid = null;
+  if (t.identifier === lid) lid = null; drags.delete(t.identifier);
 } });
 
 // ---------- 한 칸 진행 (1/60초) ----------
@@ -3831,8 +3851,8 @@ const shop = (() => {
   $('sBuy').addEventListener('click', () => { $('sBuy').blur(); if (looks.buy(tab, sel)) { looks.put(tab, sel); sound.play('snap'); } render(); });
   const self = {
     get on() { return on; }, get mode() { return mode; },
-    open(m) { if (menu.open) menu.toggle(false); on = true; mode = m; $('shopH').textContent = m === 'buy' ? '상점' : '꾸미기'; $('shop').hidden = false; tab = 'hat'; sel = null; for (const k in keys) keys[k] = false; fireHeld = altHeld = false; if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); render(); },
-    close() { if (!on) return; on = false; $('shop').hidden = true; sel = null; hero.sit(); hero.wear(looks.wear); },
+    open(m) { if (menu.open) menu.toggle(false); on = true; document.body.classList.add('shopOn'); mode = m; $('shopH').textContent = m === 'buy' ? '상점' : '꾸미기'; $('shop').hidden = false; tab = 'hat'; sel = null; for (const k in keys) keys[k] = false; fireHeld = altHeld = false; if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); render(); },
+    close() { if (!on) return; on = false; document.body.classList.remove('shopOn'); $('shop').hidden = true; sel = null; hero.sit(); hero.wear(looks.wear); },
   };
   $('shopBtn').addEventListener('click', () => { $('shopBtn').blur(); self.open('buy'); });
   $('wearBtn').addEventListener('click', () => { $('wearBtn').blur(); self.open('wear'); });
@@ -3888,7 +3908,7 @@ const hint = (() => {
         }
         return;
       }
-      for (const h of H) if (!seen[h.id] && h.when()) { show(h); break; }
+      for (const h of H) if (!seen[h.id] && !(TOUCH && /[{[]/.test(h.text)) && h.when()) { show(h); break; }   // 휴대폰엔 키 안내가 필요 없다
     }
   };
 })();
@@ -3929,7 +3949,7 @@ const ui = (() => {
     feed(t, mine) { const d = document.createElement('div'); d.textContent = t; if (mine) d.className = 'mine'; $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000); },
     room() {
       menu.render();
-      const on = !!net.id && playing; show('info', on && game.name !== 'lobby');   // 대기실에서는 방 코드는 가운데 위, 메뉴는 왼쪽 가운데 text('where', net.local ? '혼자 연습' : `방 ${net.code} · ${net.count}명`);
+      const on = !!net.id && playing; show('info', on && game.name !== 'lobby'); document.body.classList.toggle('live', on); if (document.body.dataset.phase !== game.name) document.body.dataset.phase = game.name || '';   // 대기실에서는 방 코드는 가운데 위, 메뉴는 왼쪽 가운데 text('where', net.local ? '혼자 연습' : `방 ${net.code} · ${net.count}명`);
       show('lobby', false); show('help', false); $('tools').hidden = true; show('copy', false); $('exit').hidden = true;
       if (game.name === 'lobby') {
         text('who', [net.nameOf(net.id) + ' (나)', ...[...net.others()].map(o => o.name)].join(', '));
@@ -3941,7 +3961,7 @@ const ui = (() => {
       const n = game.name, on = !!net.id && playing, now = performance.now(), left = game.until - now, play = on && me.alive;
       show('hud', on); if (!on) { show('side', false); show('roomCode', false); show('goldTop', false); return; }
       { const lobby = n === 'lobby', host = net.host, max = (net.limits.set || {}).max || net.limits.max || 8; show('wait', lobby); show('phase', !lobby);
-        if (lobby) { text('waitT', host ? '시작하기' : '대기중'); text('waitN', `${net.count} / ${max}`); $('wait').className = host && !menu.open ? 'go' : ''; text('roomCode', `방 코드: ${net.code}`); text('menuBtnT', `메뉴(${keyOf('menu')})`); text('shopT', `상점(${keyOf('shop')})`); text('wearT', `꾸미기(${keyOf('wear')})`); }
+        if (lobby) { text('waitT', host ? '시작하기' : '대기중'); text('waitN', `${net.count} / ${max}`); $('wait').className = host && !menu.open ? 'go' : ''; text('roomCode', `방 코드: ${net.code}`); text('menuBtnT', TOUCH ? '메뉴' : `메뉴(${keyOf('menu')})`); text('shopT', TOUCH ? '상점' : `상점(${keyOf('shop')})`); text('wearT', TOUCH ? '꾸미기' : `꾸미기(${keyOf('wear')})`); }
         show('roomCode', lobby && !net.local && !!net.code); show('side', lobby && !menu.open && !shop.on); show('goldTop', lobby); }
       { const bf = game.buff, left = bf ? Math.max(0, bf.until - performance.now()) : 0; show('buff', left > 0 && me.alive); if (left > 0) { text('buffT', { big: '거대화', small: '소형화', fast: '빨라짐', star: '무적' }[bf.k] + ' ' + Math.ceil(left / 1000) + '초'); $('buffBar').style.width = (left / bf.ms * 100) + '%'; $('buff').className = bf.k; } else if (bf) game.buff = null;
         const fastNow = left > 0 && bf.k === 'fast' && Math.hypot(game.body.vx, game.body.vz) > 5; $('speed').style.opacity = fastNow ? Math.min(.8, (Math.hypot(game.body.vx, game.body.vz) - 5) / 8) : 0; }
