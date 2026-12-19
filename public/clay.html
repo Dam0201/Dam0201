@@ -146,7 +146,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 </div>
 <div id="goldTop" hidden><i class="coin"></i><span id="goldN">0</span></div>
 <div id="bars"></div><div id="winT" hidden>WIN!</div><div id="goldPop" hidden></div>
-<div id="side" hidden><button id="menuBtn" class="sideB" aria-label="메뉴"><svg viewBox="6 8 36 32" width="110" height="98"><g fill="#1f2126"><rect x="9" y="12" width="5" height="5" rx="1"/><rect x="17" y="12" width="22" height="5" rx="1"/><rect x="9" y="21.5" width="5" height="5" rx="1"/><rect x="17" y="21.5" width="22" height="5" rx="1"/><rect x="9" y="31" width="5" height="5" rx="1"/><rect x="17" y="31" width="22" height="5" rx="1"/></g></svg><span id="menuBtnT" class="sideT"></span></button><button id="shopBtn" class="sideB" aria-label="상점"><svg viewBox="6 8 36 32" width="110" height="98"><path d="M17.5 17v-3a6.5 6.5 0 0 1 13 0v3" fill="none" stroke="#1f2126" stroke-width="3.2"/><path d="M10 17h28l-2 19.5a2.5 2.5 0 0 1-2.5 2.2h-19a2.5 2.5 0 0 1-2.5-2.2z" fill="#1f2126"/></svg><span class="sideT">상점</span></button><button id="wearBtn" class="sideB" aria-label="꾸미기"><svg viewBox="6 8 36 32" width="110" height="98"><path d="M18 10l-10 5.5 3.6 7.2 4.4-2.2V39h16V20.5l4.4 2.2 3.6-7.2L30 10c-1.2 3.2-3.4 4.6-6 4.6s-4.8-1.4-6-4.6z" fill="#1f2126"/></svg><span class="sideT">꾸미기</span></button></div>
+<div id="side" hidden><button id="menuBtn" class="sideB" aria-label="메뉴"><svg viewBox="6 8 36 32" width="110" height="98"><g fill="#1f2126"><rect x="9" y="12" width="5" height="5" rx="1"/><rect x="17" y="12" width="22" height="5" rx="1"/><rect x="9" y="21.5" width="5" height="5" rx="1"/><rect x="17" y="21.5" width="22" height="5" rx="1"/><rect x="9" y="31" width="5" height="5" rx="1"/><rect x="17" y="31" width="22" height="5" rx="1"/></g></svg><span id="menuBtnT" class="sideT"></span></button><button id="shopBtn" class="sideB" aria-label="상점"><svg viewBox="6 8 36 32" width="110" height="98"><path d="M18.5 19.5v-2.5a5.5 5.5 0 0 1 11 0v2.5" fill="none" stroke="#1f2126" stroke-width="3"/><path d="M10.5 19h27l-1.8 17.8a2.4 2.4 0 0 1-2.4 2.1H14.7a2.4 2.4 0 0 1-2.4-2.1z" fill="#1f2126"/></svg><span class="sideT" id="shopT">상점</span></button><button id="wearBtn" class="sideB" aria-label="꾸미기"><svg viewBox="6 8 36 32" width="110" height="98"><path d="M18 10l-10 5.5 3.6 7.2 4.4-2.2V39h16V20.5l4.4 2.2 3.6-7.2L30 10c-1.2 3.2-3.4 4.6-6 4.6s-4.8-1.4-6-4.6z" fill="#1f2126"/></svg><span class="sideT" id="wearT">꾸미기</span></button></div>
 <div id="menu" hidden><div id="menuBox"></div></div>
 <div id="held" hidden></div><div id="buff" hidden><b id="buffT"></b><i><s id="buffBar"></s></i></div><div id="speed"></div>
 <div id="start"><h1 id="logo">THE GREAT CLAY MAN</h1>
@@ -3318,7 +3318,7 @@ const BIND = [
   ['fire', '공격 · 짓기', 'Mouse0', ''], ['alt', '조준(총) · 잡기 · 찌르기', 'Mouse2', ''],
   ['take', '바닥 무기 바꿔 들기', 'KeyE', ''], ['rot', '블럭 돌리기', 'KeyR', ''], ['smash', '블럭 부수기 · 무기 버리기', 'KeyQ', ''], ['view', '1인칭 / 3인칭', 'KeyV', ''],
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ['s' + n, n + '번 칸 고르기', 'Digit' + n, '']),
-  ['menu', '메뉴 열기·닫기', 'Tab', ''], ['start', '게임 시작', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
+  ['menu', '메뉴 열기·닫기', 'Tab', ''], ['shop', '상점 열기·닫기', 'KeyB', ''], ['wear', '꾸미기 열기·닫기', 'KeyN', ''], ['start', '게임 시작', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
 ];
 const binds = {};
 const resetBinds = () => { for (const [a, , x, y] of BIND) binds[a] = [x, y]; };
@@ -3333,6 +3333,7 @@ const keyOf = a => keyName(binds[a][0] || binds[a][1]);
 function down(code) {
   const acts = actsOf(code);
   if (acts.includes('menu')) { shop.close(); menu.toggle(); return; }
+  for (const k of ['shop', 'wear']) if (acts.includes(k) && game.name === 'lobby' && net.id && playing && !menu.open) { if (shop.on && shop.mode === (k === 'shop' ? 'buy' : 'wear')) shop.close(); else shop.open(k === 'shop' ? 'buy' : 'wear'); return; }
   if (menu.open || shop.on) return;
   keys[code] = true; for (const a of acts) hint.see(a);
   for (const a of acts) {
@@ -3820,7 +3821,7 @@ const shop = (() => {
   }
   $('sBuy').addEventListener('click', () => { $('sBuy').blur(); if (looks.buy(tab, sel)) { looks.put(tab, sel); sound.play('snap'); } render(); });
   const self = {
-    get on() { return on; },
+    get on() { return on; }, get mode() { return mode; },
     open(m) { if (menu.open) menu.toggle(false); on = true; mode = m; $('shopH').textContent = m === 'buy' ? '상점' : '꾸미기'; $('shop').hidden = false; tab = 'hat'; sel = null; for (const k in keys) keys[k] = false; fireHeld = altHeld = false; if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); render(); },
     close() { if (!on) return; on = false; $('shop').hidden = true; sel = null; hero.sit(); hero.wear(looks.wear); },
   };
@@ -3931,7 +3932,7 @@ const ui = (() => {
       const n = game.name, on = !!net.id && playing, now = performance.now(), left = game.until - now, play = on && me.alive;
       show('hud', on); if (!on) { show('side', false); show('roomCode', false); show('goldTop', false); return; }
       { const lobby = n === 'lobby', host = net.host, max = (net.limits.set || {}).max || net.limits.max || 8; show('wait', lobby); show('phase', !lobby);
-        if (lobby) { text('waitT', host ? '시작하기' : '대기중'); text('waitN', `${net.count} / ${max}`); $('wait').className = host && !menu.open ? 'go' : ''; text('roomCode', `방 코드: ${net.code}`); text('menuBtnT', `메뉴(${keyOf('menu')})`); }
+        if (lobby) { text('waitT', host ? '시작하기' : '대기중'); text('waitN', `${net.count} / ${max}`); $('wait').className = host && !menu.open ? 'go' : ''; text('roomCode', `방 코드: ${net.code}`); text('menuBtnT', `메뉴(${keyOf('menu')})`); text('shopT', `상점(${keyOf('shop')})`); text('wearT', `꾸미기(${keyOf('wear')})`); }
         show('roomCode', lobby && !net.local && !!net.code); show('side', lobby && !menu.open && !shop.on); show('goldTop', lobby); }
       { const bf = game.buff, left = bf ? Math.max(0, bf.until - performance.now()) : 0; show('buff', left > 0 && me.alive); if (left > 0) { text('buffT', { big: '거대화', small: '소형화', fast: '빨라짐', star: '무적' }[bf.k] + ' ' + Math.ceil(left / 1000) + '초'); $('buffBar').style.width = (left / bf.ms * 100) + '%'; $('buff').className = bf.k; } else if (bf) game.buff = null;
         const fastNow = left > 0 && bf.k === 'fast' && Math.hypot(game.body.vx, game.body.vz) > 5; $('speed').style.opacity = fastNow ? Math.min(.8, (Math.hypot(game.body.vx, game.body.vz) - 5) / 8) : 0; }
