@@ -1857,22 +1857,28 @@ const wild = (() => {
   for (const k in G) { G[k] = bake(G[k]); if (!/^(lane|glow|bush)$/.test(k)) facet(G[k], k.length * 7 + k.charCodeAt(0)); const grassy = k === 'bush', m = new THREE.InstancedMesh(G[k], k === 'lane' || k === 'glow' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial(grassy ? { color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true } : k === 'pipe' || k.startsWith('ig') ? { color: 0xffffff, side: THREE.DoubleSide, vertexColors: true } : { color: 0xffffff, vertexColors: true }), N);
     if (k === 'igdome' || k === 'igtunnel') m.material.map = brickTex;
     if (k.startsWith('ice')) m.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0x9fc4d8, transparent: true, opacity: .86, vertexColors: true }); m.castShadow = m.receiveShadow = !k.startsWith('ig'); if (k.startsWith('ig')) m.castShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); m.count = 0; mesh[k] = m; scene.add(m); }   // 얼음은 반짝이고 살짝 비친다
-  mesh.pit.material.side = THREE.BackSide; mesh.pit.castShadow = false; mesh.cane.material.map = stripes; mesh.cane.material.needsUpdate = true; mesh.choc.material = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 80, specular: 0x8a5a3a }); mesh.choc.castShadow = false;
+  mesh.pit.material.side = THREE.BackSide; mesh.pit.castShadow = false;
+  // 호수끼리 겹치면 다른 호수 안으로 들어간 벽은 지워서 하나의 웅덩이처럼 이어 보이게 한다
+  const LN = 96, pitAt = Array.from({ length: LN }, () => new THREE.Vector2(1e5, 1e5)), pitU = { uL: { value: pitAt }, uN: { value: 0 } }; let pitN = 0;
+  mesh.pit.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, pitU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPW;\nvarying vec2 vPC;').replace('#include <project_vertex>', 'vPW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xz; vPC = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xz;\n#include <project_vertex>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPW;\nvarying vec2 vPC;\nuniform vec2 uL[' + LN + '];\nuniform int uN;').replace('void main() {', 'void main() {\n  for (int i = 0; i < ' + LN + '; i++) { if (i >= uN) break; vec2 c = uL[i]; if (distance(c, vPC) > .01 && distance(c, vPW) < ' + (World.LAKE.r - .02).toFixed(3) + ') discard; }'); }; mesh.cane.material.map = stripes; mesh.cane.material.needsUpdate = true; mesh.choc.material = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 80, specular: 0x8a5a3a }); mesh.choc.castShadow = false;
   mesh.jelly.material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 110, specular: 0xffffff, transparent: true, opacity: .8, vertexColors: true, flatShading: true }); mesh.jelly.castShadow = true;
   for (const k of ['cfluff', 'cfluff2']) mesh[k].material.emissive = new THREE.Color(0x2a1a22);
   for (const l in LOOK) for (const p of LOOK[l]) if (p[1] !== 'jelly') p[1] = new THREE.Color(p[1]);
   const n = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   return {
-    begin() { for (const k in mesh) n[k] = 0; },
+    begin() { for (const k in mesh) n[k] = 0; pitN = 0; },
     // o 하나를 그린다. q = 튀어나오는 크기, j = 떨림, light = 밝기(닳을수록 어둡다)
     put(o, q, j, light, sq = 0) {
       const look = LOOK[World.PIECES[o.k].look], h = (o.id * 7919 % 97) / 97; if (!look) return;
       q4.setFromAxisAngle(up, o.r * Math.PI / 2 + (o.k === 7 ? h * 6.28 : 0)); m4.compose(v3.set(o.x + j, o.y, o.z + j), q4, s3.set(q * (1 + sq * .5), q * (1 - sq), q * (1 + sq * .5)));
+      if (look[0][0] === 'pit' && pitN < LN) pitAt[pitN++].set(o.x, o.z);
       for (const [g, c] of look) { const m = mesh[g]; if (n[g] >= N) continue; m.setMatrixAt(n[g], m4); m.setColorAt(n[g], (c === 'jelly' ? col.copy(JELLY[o.id % JELLY.length]) : col.copy(c)).multiplyScalar(light * (.92 + h * .16))); n[g]++; }
     },
     // 내가 수풀 속에 있으면 수풀이 비쳐 보인다
     see(inside) { const m = mesh.bush.material, o = inside ? .38 : 1; if (m.opacity !== o) { m.opacity = o; m.depthWrite = !inside; } },
-    end() { for (const k in mesh) { const m = mesh[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+    end() { pitU.uN.value = pitN; for (const k in mesh) { const m = mesh[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
   };
 })();
 // 달리는 자동차: 서버가 알려 준 자리에서 조금 앞을 내다보고 부드럽게 그린다
