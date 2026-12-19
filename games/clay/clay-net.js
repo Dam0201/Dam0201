@@ -550,6 +550,7 @@ function attach(wss, over) {
   });
 
   // 섬에서 떨어지면 다치고, 떨어진 곳 근처로 돌아온다. 방금 민 사람이 있으면 그 사람 공이다
+  const DROWN_MS = 6000;
   function fell(r, p, now) {
     release(p, now); const L = Math.max(1, Math.min(World.edge(r.space) - 2, r.phase === 'fight' ? r.zone - 1 : 99)), [x, z] = World.clampIn(r.space, p.x, p.z, L), by = p.by && now - p.by.t < 6000 && r.players.has(p.by.by.id) ? p.by.by : null;
     p.ice = 0; p.nap = false; if (r.set.fall > 0) hurt(r, p, r.set.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') { const s = World.safeSpot(r.space, x, z, L); put(p, s.x, s.y + .05, s.z, Math.atan2(-s.x, -s.z)); } else p.y = -9;   // 가속패드 함정에 다시 떨어지지 않게
@@ -617,7 +618,7 @@ function attach(wss, over) {
         if (o) { release(o, now); p.holding = o; o.heldBy = p; p.until = now + GRAB.time; }
       }
     }
-    for (const p of people(r)) if ((p.y < -9 || World.drowned(r.space, p)) && !p.heldBy) fell(r, p, now);
+    for (const p of people(r)) { const dr = World.drowned(r.space, p); if (!dr) p.uw = 0; else if (!p.uw) p.uw = now; if ((p.y < -9 || (dr && now - p.uw > DROWN_MS)) && !p.heldBy) { p.uw = 0; fell(r, p, now); } }   // 초코 속에 머리까지 오래 잠기면
     for (const p of people(r)) if (p.holding) { const f = World.front(r.space, p); p.holding.x = f.x; p.holding.y = f.y; p.holding.z = f.z; }
     const list = people(r), cars = r.phase === 'lobby' ? [] : drive(r, now);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
