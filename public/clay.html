@@ -3542,9 +3542,11 @@ const thumbs = (() => {
       if (World.PIECES[k].look) { const w = Math.max(b[3] - b[0], b[5] - b[2]); b[4] = Math.max(b[4], b[1] + w * .6); }   // 나무처럼 부딪히는 칸보다 큰 모양
       cache[key] = shot(b); blocks.remove(id); blocks.draw(); return cache[key];
     },
-    hammer() {
-      if (cache.hammer) return cache.hammer; const h = gunModel('hammer'); h.scale.setScalar(2.4); h.rotation.set(0, -.6, -.55); h.position.set(0, Y, 0); scene.add(h);
-      cache.hammer = shot([-.3, Y + .05, -.3, .3, Y + .85, .3]); scene.remove(h); return cache.hammer;
+    hammer() {   // 부수기: 빨간 X
+      if (cache.hammer) return cache.hammer; const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+      x.lineCap = 'round'; x.lineWidth = 22; x.strokeStyle = '#7a1010'; const X = () => { x.beginPath(); x.moveTo(30, 30); x.lineTo(S - 30, S - 30); x.moveTo(S - 30, 30); x.lineTo(30, S - 30); x.stroke(); };
+      x.translate(0, 4); X(); x.translate(0, -4); x.lineWidth = 18; x.strokeStyle = '#e53935'; X();
+      cache.hammer = c.toDataURL(); return cache.hammer;
     }
   };
 })();
