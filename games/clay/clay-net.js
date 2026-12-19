@@ -26,7 +26,7 @@ function attach(wss, over) {
   const send = (p, o) => { if (p.ws && p.ws.readyState === 1) p.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
   const all = (r, o, but) => { const s = JSON.stringify(o); for (const p of r.players.values()) if (p !== but) send(p, s); };
   const card = p => [p.id, p.name, p.x, p.y, p.z, p.yaw, p.bot ? 1 : 0, p.alive ? 1 : 0, p.wear || null];
-  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: Math.random() < .5 ? lookAt(World.LOOKS.top) : '', win: lookAt(World.LOOKS.win) });
+  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: '', win: lookAt(World.LOOKS.win) });
   const people = r => [...r.players.values()], alive = r => people(r).filter(p => p.alive), humans = r => people(r).filter(p => !p.bot);
   const makeCode = () => { let c; do { c = Array.from({ length: 4 }, () => pick(CHARS)).join(''); } while (rooms.has(c)); return c; };
   const bcard = o => o.cut && o.cut.size ? [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp, [...o.cut]] : [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp];
@@ -532,6 +532,7 @@ function attach(wss, over) {
       let m; try { m = JSON.parse(raw); } catch (e) { return; }
       if (!m || typeof m !== 'object') return;
       if (m.t === 'join') return join(p, m);
+      if (m.t === 'wear') { const r = p.room; if (r && r.phase === 'lobby') { p.wear = World.wearOf(m.wear); all(r, { t: 'wear', id: p.id, wear: p.wear }, p); } return; }
       if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.space.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
       const r = p.room; if (!r) return;
       if (m.t === 'p') {
