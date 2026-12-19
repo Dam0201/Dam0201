@@ -29,6 +29,10 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 #sList .iName{display:flex;align-items:center;gap:7px}#sList .sw{display:inline-block;width:16px;height:16px;border-radius:5px;border:1px solid rgba(0,0,0,.2)}
 #sList small{display:flex;align-items:center;gap:5px;font-size:14px;color:#555;font-weight:800;min-height:17px}#sList small.no{color:#c0392b}#sList small.ok{color:#2f9e5c}
 #sBuy{background:#2f9e5c;display:flex;align-items:center;justify-content:center;gap:7px;font-size:18px}#sBuy[hidden]{display:none}#sBuy:disabled{opacity:.45}
+body.acting #cross{display:none}
+#wheel{position:fixed;left:50%;top:50%;width:340px;height:340px;margin:-170px 0 0 -170px;z-index:7;pointer-events:none;animation:wheelIn .14s ease-out}#wheel[hidden]{display:none}#wheel svg{width:100%;height:100%;overflow:visible}
+@keyframes wheelIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+#wheel .seg{fill:rgba(22,24,30,.78);stroke:#c9a45c;stroke-width:3;transition:fill .08s}#wheel .seg.on{fill:rgba(47,158,92,.9)}#wheel text{font-size:50px;text-anchor:middle;dominant-baseline:central;transition:font-size .08s}#wheel text.on{font-size:62px}
 #roomCode{font-size:16px;font-weight:700;opacity:.92;letter-spacing:.02em}#roomCode[hidden]{display:none}
 #side{position:fixed;left:26px;top:calc(32% - 64px);display:flex;flex-direction:column;gap:22px}#side[hidden]{display:none}
 .sideB{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer;font:inherit}
@@ -145,7 +149,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 <button id="sBuy" hidden></button>
 </div>
 <div id="goldTop" hidden><i class="coin"></i><span id="goldN">0</span></div>
-<div id="bars"></div><div id="winT" hidden>WIN!</div><div id="goldPop" hidden></div>
+<div id="wheel" hidden></div><div id="bars"></div><div id="winT" hidden>WIN!</div><div id="goldPop" hidden></div>
 <div id="side" hidden><button id="menuBtn" class="sideB" aria-label="메뉴"><svg viewBox="6 8 36 32" width="110" height="98"><g fill="#1f2126"><rect x="9" y="12" width="5" height="5" rx="1"/><rect x="17" y="12" width="22" height="5" rx="1"/><rect x="9" y="21.5" width="5" height="5" rx="1"/><rect x="17" y="21.5" width="22" height="5" rx="1"/><rect x="9" y="31" width="5" height="5" rx="1"/><rect x="17" y="31" width="22" height="5" rx="1"/></g></svg><span id="menuBtnT" class="sideT"></span></button><button id="shopBtn" class="sideB" aria-label="상점"><svg viewBox="6 8 36 32" width="110" height="98"><path d="M18.5 19.5v-2.5a5.5 5.5 0 0 1 11 0v2.5" fill="none" stroke="#1f2126" stroke-width="3"/><path d="M10.5 19h27l-1.8 17.8a2.4 2.4 0 0 1-2.4 2.1H14.7a2.4 2.4 0 0 1-2.4-2.1z" fill="#1f2126"/></svg><span class="sideT" id="shopT">상점</span></button><button id="wearBtn" class="sideB" aria-label="꾸미기"><svg viewBox="6 8 36 32" width="110" height="98"><path d="M18 10l-10 5.5 3.6 7.2 4.4-2.2V39h16V20.5l4.4 2.2 3.6-7.2L30 10c-1.2 3.2-3.4 4.6-6 4.6s-4.8-1.4-6-4.6z" fill="#1f2126"/></svg><span class="sideT" id="wearT">꾸미기</span></button></div>
 <div id="menu" hidden><div id="menuBox"></div></div>
 <div id="held" hidden></div><div id="buff" hidden><b id="buffT"></b><i><s id="buffBar"></s></i></div><div id="speed"></div>
@@ -727,8 +731,9 @@ const World = (() => {
     top: [],
     win: [['cheer', '만세', 0], ['wave', '손 흔들기', 100], ['flex', '근육 자랑', 150], ['spin', '빙글빙글', 150], ['dance', '춤', 200], ['flip', '공중제비', 300]],
   };
+  const EMOTES = [['thumb', '👍'], ['bow', '🙇'], ['clap', '👏'], ['laugh', '😂'], ['cry', '😭'], ['angry', '😡']];   // R 감정 표현 (위에서부터 시계 방향)
   const wearOf = w => { const o = {}; for (const k of ['hat', 'top', 'win']) { const v = w && w[k]; o[k] = LOOKS[k].some(e => e[0] === v) ? v : k === 'win' ? 'cheer' : ''; } return o; };
-  return { LOOKS, wearOf, SEA, LAKE, SWIM, liquidAt, lakeStrips, rayLake, cakeVoid, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
+  return { LOOKS, EMOTES, wearOf, SEA, LAKE, SWIM, liquidAt, lakeStrips, rayLake, cakeVoid, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
 
@@ -1267,6 +1272,7 @@ function attach(wss, over) {
       let m; try { m = JSON.parse(raw); } catch (e) { return; }
       if (!m || typeof m !== 'object') return;
       if (m.t === 'join') return join(p, m);
+      if (m.t === 'emo') { const r = p.room; if (r && p.alive && r.phase !== 'end' && World.EMOTES.some(e => e[0] === m.k) && now - (p.emoT || 0) > 1200) { p.emoT = now; all(r, { t: 'emo', id: p.id, k: m.k }, p); } return; }
       if (m.t === 'wear') { const r = p.room; if (r && r.phase === 'lobby') { p.wear = World.wearOf(m.wear); all(r, { t: 'wear', id: p.id, wear: p.wear }, p); } return; }
       if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.space.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
       const r = p.room; if (!r) return;
@@ -2486,7 +2492,7 @@ function animate(m, v) {
   m.dead += ((m.alive ? 0 : 1) - m.dead) * (1 - Math.exp(-DT * 9));
   m.hold += ((m.reach ? 1 : 0) - m.hold) * (1 - Math.exp(-DT * 18));
   m.flinch = Math.max(0, m.flinch - DT / .3);
-  if (m.emote) m.emote.t += DT;
+  if (m.emote) { m.emote.t += DT; if (m.emote.temp && (m.emote.t > m.emote.temp || v > .9 || !m.alive || m.climbing)) m.emote = null; }
   pose(m);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2680,6 +2686,18 @@ function emotePose(m) {
     const c = .5 + .5 * Math.sin(t * 7); hip = .64 - .02 * c; lean = -.02; foot = () => [.2, .095, .02]; arm = () => [.4, .03, -.02, .3, .27 + .03 * c, .04 - .02 * c];
   } else if (e.k === 'spin') {
     const j = .08 * Math.abs(Math.sin(t * 4)); e.rot = t * 8; hip += j; arm = () => [.42, .02, 0, .66, .06, 0]; foot = s => s > 0 ? [.1, .32 + j, .12] : [.09, .095 + j, 0];
+  } else if (e.k === 'thumb') {
+    lean = .03; arm = s => s > 0 ? [.24, -.05, .16, .17, .05 + .02 * Math.sin(t * 6), .42] : REST;
+  } else if (e.k === 'bow') {
+    const b = Math.sin(Math.min(1, t / .5) * Math.PI / 2) * (t > 1.8 ? Math.max(0, 1 - (t - 1.8) / .5) : 1); lean = .34 * b; arm = () => [.2, -.24, -.02 + .1 * b, .12, -.47, .06 + .2 * b];
+  } else if (e.k === 'clap') {
+    const c = Math.abs(Math.sin(t * 9)); lean = .03; arm = () => [.25, -.16, .14, .03 + .08 * c, -.13, .3];
+  } else if (e.k === 'laugh') {
+    const c = Math.sin(t * 17); hip += .012 * c; lean = -.08 + .03 * c; tilt = .02 * c; arm = () => [.3, -.2, .04, .13, -.33, .17];
+  } else if (e.k === 'cry') {
+    lean = .1; tilt = .012 * Math.sin(t * 22); hip -= .03; arm = () => [.22, -.08, .2, .07, .36, .2 + lean * .5];
+  } else if (e.k === 'angry') {
+    const st = Math.sin(t * 9); lean = .07; foot = s => [.12, .095 + .1 * Math.max(0, s > 0 ? st : -st), .02]; arm = () => [.33, -.14, -.06, .24 + .02 * Math.sin(t * 30), -.32, .1];
   } else if (e.k === 'dance') {
     const b = t * 5.5, u = .5 + .5 * Math.sin(b * .5); sway = Math.sin(b) * .07; hip = .74 - .03 * Math.abs(Math.cos(b)); lean = .04; tilt = sway * .6;
     foot = s => [.12, .095 + .1 * Math.max(0, Math.sin(b + (s > 0 ? 0 : Math.PI))), 0];
@@ -2824,6 +2842,7 @@ const net = (() => {
     },
     stat(m) { ui.stat(m, id); },
     gold(m) { looks.earn(m.n); },
+    emo(m) { const o = list.get(m.id); if (o) emo.play(o.man, m.k); },
     wear(m) { const o = list.get(m.id); if (o) { dress(o.man, m.wear); o.wear = o.man.wear; } },
     die(m) {
       const v = manOf(m.id); if (v) { v.alive = false; sound.play('die', v.x, v.y, v.z); }
@@ -3305,7 +3324,7 @@ function kickCam(g, w) { const s = g.kick ? .11 : g.pellets ? .075 : w === 'snip
 // ---------- 조작 ----------
 const keys = {}, view = $('view'), stick = { x: 0, y: 0 };
 let drag = false, fireHeld = false, altHeld = false, touchJump = false, touchDuck = false;
-const look = (dx, dy) => { if (win.on) return; const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)) * (1 + scope * (opt.ads / 100 - 1)); yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k * (opt.inv ? -1 : 1))); };
+const look = (dx, dy) => { if (win.on) return; if (emo.open) { emo.move(dx, dy); return; } const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)) * (1 + scope * (opt.ads / 100 - 1)); yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k * (opt.inv ? -1 : 1))); };
 function choose(n) {
   if (game.name === 'build') { if (n >= 1 && n <= hammer() + 1) { if (game.piece === n - 1 && TOUCH) game.rot++; if (game.piece !== n - 1) sound.play('tap'); game.piece = n - 1; } }
   else if (n !== game.slot && n <= 2) { game.slot = n; game.charge = 0; if (game.name === 'fight') sound.play(n === 1 && game.w ? 'cock' : 'tap'); }
@@ -3318,7 +3337,7 @@ const BIND = [
   ['fire', '공격 · 짓기', 'Mouse0', ''], ['alt', '조준(총) · 잡기 · 찌르기', 'Mouse2', ''],
   ['take', '바닥 무기 바꿔 들기', 'KeyE', ''], ['rot', '블럭 돌리기', 'KeyR', ''], ['smash', '블럭 부수기 · 무기 버리기', 'KeyQ', ''], ['view', '1인칭 / 3인칭', 'KeyV', ''],
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ['s' + n, n + '번 칸 고르기', 'Digit' + n, '']),
-  ['menu', '메뉴 열기·닫기', 'Tab', ''], ['shop', '상점 열기·닫기', 'KeyB', ''], ['wear', '꾸미기 열기·닫기', 'KeyN', ''], ['start', '게임 시작', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
+  ['emote', '감정 표현', 'KeyR', ''], ['menu', '메뉴 열기·닫기', 'Tab', ''], ['shop', '상점 열기·닫기', 'KeyB', ''], ['wear', '꾸미기 열기·닫기', 'KeyN', ''], ['start', '게임 시작', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
 ];
 const binds = {};
 const resetBinds = () => { for (const [a, , x, y] of BIND) binds[a] = [x, y]; };
@@ -3342,10 +3361,11 @@ function down(code) {
     else if (a === 'full') toggleFull(); else if (a === 'view') zoom = zoom ? 0 : 3; else if (a === 'rot') game.rot++;
     else if (a === 'smash') { if (game.name === 'build') smash(); else if (game.name === 'fight' && game.w) net.send({ t: 'drop' }); } else if (a === 'take') net.send({ t: 'take' }); else if (a === 'mute') $('mute').click();
     else if (a === 'start') { if (game.name === 'lobby' && net.host) net.send({ t: 'start' }); }
+    else if (a === 'emote') emo.press();
     else if (a === 'sensDown') sens.set(sens.v - 10); else if (a === 'sensUp') sens.set(sens.v + 10);
   }
 }
-function up(code) { keys[code] = false; if (fireHeld && !on('fire')) fireHeld = false; if (altHeld && !on('alt')) altHeld = false; }
+function up(code) { if (actsOf(code).includes('emote')) emo.release(); keys[code] = false; if (fireHeld && !on('fire')) fireHeld = false; if (altHeld && !on('alt')) altHeld = false; }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (menu.capturing) { e.preventDefault(); menu.capture(e.code); return; }
@@ -3360,7 +3380,7 @@ addEventListener('keydown', e => {
 // Ctrl+W(탭 닫기)는 페이지가 막을 수 없어서, 앉아 있는 중이면 한 번 물어보게 한다
 addEventListener('beforeunload', e => { if (playing && (keys.ControlLeft || keys.ControlRight)) { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('keyup', e => up(e.code));
-const letGo = () => { for (const k in keys) keys[k] = false; drag = fireHeld = altHeld = false; };
+const letGo = () => { emo.cancel(); for (const k in keys) keys[k] = false; drag = fireHeld = altHeld = false; };
 addEventListener('blur', letGo);
 const attempt = async f => { try { await f(); } catch (e) {} };
 const root = document.documentElement, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -3582,13 +3602,13 @@ function draw(dt) {
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
   const real = [me.x, me.y, me.z], far = Math.hypot(me.x - prev.x, me.y - prev.y, me.z - prev.z) > 1, k = far ? 1 : Math.min(1, acc / DT);
-  const mine = !win.on && me.alive && zoomNow === 0 && playing; me.body.CELL = mine ? .055 : .032;   // 1인칭에선 그림자만 보이므로 성기게
+  const mine = !win.on && !(me.emote && me.emote.temp) && me.alive && zoomNow === 0 && playing; me.body.CELL = mine ? .055 : .032;   // 1인칭에선 그림자만 보이므로 성기게
   if (!mine || (odd = !odd)) refresh(me);
   me.x = lerp(prev.x, me.x, k); me.y = lerp(prev.y, me.y, k); me.z = lerp(prev.z, me.z, k);
   place(me, dt); net.draw(dt); if (win.on) for (const o of net.others()) o.man.tag.visible = false;
   const other = !me.alive && net.manOf(game.watch), who = other && other.alive ? other : me, spy = !win.on && who !== me && game.spy;
   if (!me.alive && who === me) { const o = [...net.others()].find(o => o.man.alive); if (o && me.dead > .97) game.watch = o.id; }
-  const first = !win.on && me.alive && zoomNow === 0 && playing, dist = (me.alive ? (playing ? zoomNow : 4.5) : 3.6) * Math.max(.7, (who0() || me).size || 1);
+  const acting = !win.on && !!(me.emote && me.emote.temp), first = !win.on && !acting && me.alive && zoomNow === 0 && playing, dist = (me.alive ? (playing ? zoomNow : 4.5) : 3.6) * Math.max(.7, (who0() || me).size || 1);
   const d = spy ? World.dir(who.yaw, who.pitch) : World.dir(yaw, game.pitch), eyeY = who === me || spy ? (eyeNow += (World.eye(who) - eyeNow) * (1 - Math.exp(-dt * 20))) : World.eye(who), e = [who.x, who.y + eyeY, who.z];
   if (first) camera.position.set(e[0], e[1] - .1 * Math.sin(Math.PI * me.land) * (me.land < 1 ? 1 : 0), e[2]);
   else if (spy) { camera.position.set(...e); who.group.visible = false; }     // 그 사람의 눈으로
@@ -3597,7 +3617,7 @@ function draw(dt) {
     const side = Math.min(.5, dist * .3), to = [-d[0] * dist - Math.cos(yaw) * side, -d[1] * dist + .12, -d[2] * dist + Math.sin(yaw) * side], l = Math.hypot(...to), n = to.map(v => v / l), t = Math.max(.1, World.ray(space, e, n, l + .2).t - .2);
     camera.position.set(e[0] + n[0] * t, e[1] + n[1] * t, e[2] + n[2] * t);
   }
-  const c = camera.position; camera.lookAt(c.x + d[0], c.y + d[1], c.z + d[2]); if (win.on) win.cam(dt);
+  const c = camera.position; camera.lookAt(c.x + d[0], c.y + d[1], c.z + d[2]); if (win.on) win.cam(dt); else if (acting) emo.cam(); if (acting !== emo.was) { emo.was = acting; document.body.classList.toggle('acting', acting); }
   // 옆걸음과 슬라이딩 때 화면이 아주 조금 기운다
   { const b = game.body, side = first ? b.vx * Math.cos(yaw) - b.vz * Math.sin(yaw) : 0; tilt += (side * .0032 + (first && b.sl > 0 ? .05 : 0) - tilt) * (1 - Math.exp(-dt * 9)); if (Math.abs(tilt) > .0005) camera.rotateZ(tilt * (1 - scope)); } if (shake > .02) camera.rotateZ(Math.sin(performance.now() * .05) * shake * .025);
   camK += (camKT - camK) * (1 - Math.exp(-dt * 45)); camKT *= Math.exp(-dt * 10); camR *= Math.exp(-dt * 11); camY *= Math.exp(-dt * 11);
@@ -3612,7 +3632,7 @@ function draw(dt) {
   if (!playing) me.group.visible = false; renderer.render(scene, camera); if (!playing || shop.on) hero.draw(dt);
   if (first && !(scope > .6 && WEAPONS[game.weapon].zoom)) hands.draw(dt); else if (spy) hands.draw(dt, who);
   [me.x, me.y, me.z] = real;
-  ui.draw(dt); hint.draw(dt);
+  ui.draw(dt); hint.draw(dt); emo.draw(dt);
 }
 
 // ---------- 메뉴 (Tab): 큰 버튼 다섯 개, 누르면 그 안의 설정이 나온다 ----------
@@ -3798,6 +3818,54 @@ const win = (() => {
       if (t > 3.3 && $('winT').hidden) { $('winT').hidden = false; sound.play('go'); }
     },
   };
+})();
+// ---------- 감정 표현: R 을 누른 채 마우스로 고르고, 떼면 한다 (모두에게 보인다) ----------
+const emo = (() => {
+  let open = false, armT = 0, vx = 0, vy = 0, sel = -1, held = false, last = 0;
+  const N = World.EMOTES.length, R1 = 165, R0 = 62, el = $('wheel'), NS = 'http://www.w3.org/2000/svg';
+  const segs = [], txt = [];
+  { const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-170 -170 340 340');
+    const at = (r, a) => [Math.sin(a) * r, -Math.cos(a) * r].map(v => v.toFixed(1)).join(' ');
+    World.EMOTES.forEach(([, icon], i) => {
+      const a0 = (i - .5) * Math.PI * 2 / N + .03, a1 = (i + .5) * Math.PI * 2 / N - .03, p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', `M${at(R1, a0)} A${R1} ${R1} 0 0 1 ${at(R1, a1)} L${at(R0, a1)} A${R0} ${R0} 0 0 0 ${at(R0, a0)} Z`); p.setAttribute('class', 'seg'); svg.append(p); segs.push(p);
+      const t = document.createElementNS(NS, 'text'), m = i * Math.PI * 2 / N; t.setAttribute('x', (Math.sin(m) * (R0 + R1) / 2).toFixed(1)); t.setAttribute('y', (-Math.cos(m) * (R0 + R1) / 2).toFixed(1)); t.textContent = icon; svg.append(t); txt.push(t);
+    });
+    el.append(svg); }
+  const can = () => playing && !!net.id && me.alive && !menu.open && !shop.on && !win.on && game.name !== 'end';
+  const pick = i => { sel = i; segs.forEach((s, j) => s.classList.toggle('on', j === i)); txt.forEach((s, j) => s.classList.toggle('on', j === i)); };
+  function show() { open = true; vx = vy = 0; pick(-1); el.hidden = false; }
+  function bubble(m, k) {
+    const icon = (World.EMOTES.find(e => e[0] === k) || [])[1]; if (!icon) return;
+    if (m.bub) { m.group.remove(m.bub); m.bub.material.map.dispose(); m.bub.material.dispose(); }
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#2a2c33'; g.lineWidth = 6; g.beginPath(); g.arc(64, 60, 52, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.font = '64px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 64, 64);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); s.renderOrder = 6; s.scale.set(.6, .6, 1); s.position.y = 2.55; m.group.add(s); m.bub = s; m.bubT = 2.6;
+  }
+  const self = {
+    get open() { return open; },
+    press() { if (!can()) return; held = true; armT = performance.now(); if (game.name !== 'build') show(); },
+    release() { held = false; if (!open) return; open = false; el.hidden = true; if (sel >= 0 && can()) self.play(me, World.EMOTES[sel][0], true); },
+    cancel() { held = false; open = false; el.hidden = true; },
+    move(dx, dy) { vx += dx; vy += dy; const l = Math.hypot(vx, vy); if (l > 140) { vx *= 140 / l; vy *= 140 / l; } if (l < 28) return pick(-1); let a = Math.atan2(vx, -vy); if (a < 0) a += Math.PI * 2; pick(Math.round(a / (Math.PI * 2 / N)) % N); },
+    play(m, k, mine) {
+      if (mine) { const t = performance.now(); if (t - last < 1300) return; last = t; net.send({ t: 'emo', k }); }
+      m.emote = { k, t: 0, temp: k === 'bow' ? 2.4 : 2.6 }; bubble(m, k);
+    },
+    // 내 감정 표현은 앞에서 비춘다
+    cam() {
+      const k = me.size || 1, T = [me.x, me.y + 1.05 * k, me.z], v = [Math.sin(me.yaw) * 3.3 * k, .55 * k, Math.cos(me.yaw) * 3.3 * k], L = Math.hypot(v[0], v[1], v[2]), n = v.map(x => x / L);
+      const d = Math.max(.8, Math.min(L, World.ray(space, T, n, L + .4).t - .3)); camera.position.set(T[0] + n[0] * d, T[1] + n[1] * d, T[2] + n[2] * d); camera.lookAt(T[0], T[1], T[2]);
+    },
+    draw(dt) {
+      if (held && !open && game.name === 'build' && performance.now() - armT > 250 && can()) show();
+      if (open && !can()) self.cancel();
+      for (const m of [me, ...[...net.others()].map(o => o.man)]) if (m.bub) { m.bubT -= dt; m.bub.material.opacity = Math.min(1, m.bubT / .3); if (m.bubT <= 0) { m.group.remove(m.bub); m.bub.material.map.dispose(); m.bub.material.dispose(); m.bub = null; } }
+    },
+  };
+  addEventListener('mousemove', e => { if (open && !document.pointerLockElement) { vx = e.clientX - innerWidth / 2; vy = e.clientY - innerHeight / 2; self.move(0, 0); } });   // 마우스가 풀려 있을 땐 커서 위치로
+  return self;
 })();
 // ---------- 상점: 모자, 상의, 승리 모션 ----------
 const shop = (() => {
