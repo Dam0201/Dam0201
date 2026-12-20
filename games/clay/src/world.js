@@ -49,7 +49,7 @@ const World = (() => {
     { name: '젤리', size: [1.5, 1.2, 1.5], jelly: true, look: 'jelly' },                // 36 닿으면 반대쪽으로 튕겨 나간다
     { name: '삼단 케이크', size: [4, 3, 4], cake: true, tiers: [2, 1.4, .8], look: 'cake' },   // 37 둥근 케이크 세 층 (케이크 블럭처럼 뜯긴다)
     { name: '거대 고목', size: [4, 7, 4], oak: true, look: 'oak' },                    // 38 밑동이 뚫려 지나갈 수 있고, 굵은 가지 위에 설 수 있다
-    { name: '눈언덕', size: [4, 1.2, 4], hill: true, look: 'hill' },                   // 39 걸어서 올라가는 완만한 언덕
+    { name: '눈언덕', size: [8, 2.4, 8], hill: true, look: 'hill' },                   // 39 걸어서 올라가는 완만한 언덕
     { name: '금간 얼음', size: [3, .1, 3], lake: true, crack: true, tough: .3, look: 'crack' }   // 40 바닥에만. 밟거나 맞으면 깨지고 차가운 물이 드러난다
   ];
   // 방장이 Tab 메뉴에서 바꾸는 방 설정 (값, 보이는 글)
@@ -164,8 +164,8 @@ const World = (() => {
     if (P.lake) { const m = f([o.x - w / 2, o.y, o.z - d / 2, o.x + w / 2, o.y + h, o.z + d / 2], { lake: true, soft: true, see: true }); if (!P.crack) return [m]; m.water = true; const out = [m];
       if (!o.broken) for (const s of lakeStrips(m)) out.push(f([s[0], o.y - .15, s[1], s[2], o.y, s[3]], { crack: true, ice: true, slick: true }));   // 깨지기 전엔 얼음판이 구멍을 덮는다
       return out; }
-    if (P.oak) { const q = (...a) => turn(o, ...a); return [q(-1, 0, -1, -.5, 2, 1), q(.5, 0, -1, 1, 2, 1), q(-1, 2, -1, 1, 5.2, 1), q(1, 3.6, -.35, 2, 3.9, .35), q(-2, 4.3, -.35, -1, 4.6, .35), f(q(-2, 4.9, -2, 2, 7, 2), { soft: true, see: true })]; }
-    if (P.hill) { const out = []; for (const [R, t] of [[2, .3], [1.5, .6], [1, .9], [.5, 1.2]]) for (let x = -R; x < R - 1e-6; x += .5) { const m = Math.abs(x + .25), hh = Math.sqrt(Math.max(0, R * R - m * m)); if (hh > .05) out.push([o.x + x, o.y, o.z - hh, o.x + x + .5, o.y + t, o.z + hh]); } return out; }   // 부딪히지 않는다. 바닥만 파낸다
+    if (P.oak) { const q = (...a) => turn(o, ...a); return [q(-1.3, 0, -1.2, -.55, 2, 1.2), q(.55, 0, -1.2, 1.3, 2, 1.2), q(-1, 2, -1, 1, 5.2, 1), q(1, 3.6, -.35, 2, 3.9, .35), q(-2, 4.3, -.35, -1, 4.6, .35), f(q(-2, 4.9, -2, 2, 7, 2), { soft: true, see: true })]; }
+    if (P.hill) { const out = []; for (let i = 1; i <= 8; i++) { const t = .3 * i, R = 4.1 * Math.sqrt(1 - t / 2.45); for (let x = -R; x < R - 1e-6; x += .5) { const m = Math.abs(x + .25), hh = Math.sqrt(Math.max(0, R * R - m * m)); if (hh > .05) out.push([o.x + x, o.y, o.z - hh, o.x + x + .5, o.y + t, o.z + hh]); } } return out; }   // 부딪히지 않는다. 바닥만 파낸다
     if (P.cane) return [turn(o, -.14, 0, -.14, .14, 2.75, .14), turn(o, -.14, 2.75, -.14, .14, 3.16, .78), turn(o, -.14, 2.4, .5, .14, 2.75, .78)];
     if (P.cookieMan) { const q = (...a) => turn(o, ...a); return [q(-.75, 0, -.3, -.15, 1.1, .3), q(.15, 0, -.3, .75, 1.1, .3), q(-.7, 1, -.3, .7, 2.1, .3), q(-1.2, 1.5, -.3, -.7, 2.05, .3), q(.7, 1.5, -.3, 1.2, 2.05, .3), q(-.55, 2.1, -.3, .55, 3.2, .3)]; }   // 다리 둘, 몸, 팔 둘, 머리
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
