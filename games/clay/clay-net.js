@@ -222,8 +222,12 @@ function attach(wss, over) {
     const end = how === 'fire' || how === 'heat' ? (mat === 'ice' || mat === 'snow' ? 'melt' : 'burn') : mat === 'ice' ? 'shatter' : '';
     smash(r, id, k === Infinity ? 1e9 : dmg * k, false, end);
   }
+  // 금간 얼음: 깨지면 판이 사라지고 물이 드러난다 (구멍은 그대로 남는다)
+  const crackStage = o => o.hp > o.max * .66 ? 0 : o.hp > o.max * .33 ? 1 : 2;
+  function breakIce(r, o) { if (o.broken) return; o.broken = true; o.hp = 0; r.space.reshape(o); all(r, { t: 'crk', id: o.id }); resettle(r); }
   function smash(r, id, dmg, quiet, how) {
     const o = r.space.objs.get(id); if (!o) return;
+    if (World.PIECES[o.k].crack && r.phase === 'fight') { if (o.broken) return; o.hp -= dmg; return o.hp > 0 ? all(r, { t: 'bh', id, hp: Math.ceil(o.hp) }) : breakIce(r, o); }
     o.hp -= dmg;
     if (o.hp > 0) return all(r, { t: 'bh', id, hp: Math.ceil(o.hp) });
     r.space.remove(id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1);
@@ -360,7 +364,7 @@ function attach(wss, over) {
     }
     const s = B.smash * c, light = m => m === 'ice' || m === 'snow' || m === 'grass', cakeBite = Math.max(.55, s * .6, radius * .25);
     for (const o of [...r.space.objs.values()]) if (World.PIECES[o.k].cake && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < cakeBite)) carve(r, o, World.cakeBall(o, [x, y, z], cakeBite));
-    const gone = [...r.space.objs.values()].filter(o => { if (World.PIECES[o.k].cake) return false; const reach = light(World.PIECES[o.k].mat) ? Math.max(s, radius * .75) : s; return reach > .5 && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < reach); });   // 얼음·눈·풀은 폭발에 약하다
+    const gone = [...r.space.objs.values()].filter(o => { if (World.PIECES[o.k].cake) return false; const reach = light(World.PIECES[o.k].mat) ? Math.max(s, radius * .75) : s; const hit = reach > .5 && o.boxes.some(q => Math.hypot(Math.max(q[0] - x, 0, x - q[3]), Math.max(q[1] - y, 0, y - q[4]), Math.max(q[2] - z, 0, z - q[5])) < reach); if (hit && World.PIECES[o.k].crack) { if (r.phase === 'fight') breakIce(r, o); return false; } return hit; });   // 얼음·눈·풀은 폭발에 약하다
     for (const o of gone) { r.space.remove(o.id); const q = r.players.get(o.by); if (q) q.built = Math.max(0, q.built - 1); }
     if (gone.length) { all(r, { t: 'bxs', ids: gone.map(o => o.id) }); resettle(r); }
     for (const h of hits.sort((p, q) => (p.o === by) - (q.o === by))) {      // 쏜 사람은 마지막에
@@ -593,6 +597,10 @@ function attach(wss, over) {
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
       r.zone = World.edge(r.space) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime));
       if (r.zone < World.edge(r.space) && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (World.outside(r.space, p.x, p.z, r.zone)) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
+      for (const p of alive(r)) {   // 차가운 물에 빠지면 추워서 다친다. 금간 얼음 위에 서 있으면 점점 금이 간다
+        if (World.inWater(r.space, p) && now - (p.coldHit || 0) > 500) { p.coldHit = now; hurt(r, p, World.WATER.dps / 2, null, 'cold'); }
+        if (Math.abs(p.y) < .06) for (const o of [...r.space.objs.values()]) if (World.PIECES[o.k].crack && !o.broken && Math.hypot(p.x - o.x, p.z - o.z) < World.LAKE.r) { const st = crackStage(o); o.hp -= 1; if (o.hp <= 0) breakIce(r, o); else if (crackStage(o) !== st) all(r, { t: 'bh', id: o.id, hp: Math.ceil(o.hp) }); }
+      }
     }
     for (const p of people(r)) {
       const want = p.f & 1 && p.alive && r.phase !== 'ready' && r.phase !== 'end';
