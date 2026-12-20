@@ -5,7 +5,7 @@ const World = (() => {
      ROOM = 24, TALL = 14, DEEP = 2, HALF = .24, H = 1.78, EYE = 1.58, GUN = 1.2, LOW = 1.12;   // GUN = 총알이 나가는 높이, LOW = 앉은 키
   // 앉으면 눈과 총도 내려간다
   const SZ = p => p.big || 1, isLow = p => (p.h || H) < H - .01, eye = p => (isLow(p) ? .92 : EYE) * SZ(p), gunAt = p => (isLow(p) ? .68 : GUN) * SZ(p);   // big = 버섯으로 커지거나 작아진 배율
-  const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .35 };   // 앉아 걷는 속도, 슬라이딩
+  const DUCK = 2.2, SLIDE = { time: .8, fast: 10.5, slow: 3.5, rest: .6 };   // 앉아 걷는 속도, 슬라이딩
   const GRAV = 17, JUMP = 5.7, PAD = 14, BOOST = 14, WALK = 4.2, RUN = 7.6, CLIMB = 4.2, GRID = .5, STEP = .52;
   // 크기는 [가로, 높이, 깊이]
   const PIECES = [
@@ -343,9 +343,9 @@ const World = (() => {
       return;
     }
     // 달리다가 앉으면 미끄러진다. 공중에서 눌렀으면 땅에 닿을 때
-    if (p.ground && p.wantSlide) {
+    if (p.ground && p.wantSlide) {   // 미끄러지는 중에 다시 눌러도 늘어나지 않는다. 끝난 뒤 잠깐 쉬어야 다시
       const v = Math.hypot(p.vx, p.vz); p.wantSlide = false;
-      if (i.run && !i.slow && v > WALK * 1.1 && p.rest <= 0) { p.sl = SLIDE.time; p.sx = p.vx / v; p.sz = p.vz / v; }
+      if (p.sl <= 0 && i.run && !i.slow && v > WALK * 1.1 && p.rest <= 0) { p.sl = SLIDE.time; p.rest = SLIDE.time + SLIDE.rest; p.sx = p.vx / v; p.sz = p.vz / v; }
     }
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다

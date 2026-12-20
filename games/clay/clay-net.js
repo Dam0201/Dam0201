@@ -15,7 +15,7 @@ const RULES = {
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
-const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield'];   // BOTNO = 봇이 안 줍는 것
+const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -34,7 +34,7 @@ function attach(wss, over) {
   const held = p => p.slot === 1 && p.w ? p.w : 'fist', n = v => Math.round(v * 1000) / 1000;
 
   function makeRoom(code) {
-    const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
+    const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], mines: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
     r.set = { pub: true, min: R.min, max: R.max, build: R.build, pieces: R.pieces, dropEvery: R.dropEvery, zoneAt: R.zoneAt, fall: R.fall };   // 방마다 방장이 바꿀 수 있다
     rooms.set(code, r); return r;
   }
@@ -117,7 +117,7 @@ function attach(wss, over) {
   const tally = (m, o, d) => { const k = o ? o.id : 0, e = m.get(k) || [o ? o.name : '', 0]; e[1] += d; m.set(k, e); };
   const top = m => [...m].map(([id, [name, d]]) => [id, name, Math.round(d)]).filter(e => e[2]).sort((a, b) => b[2] - a[2]);
   const stat = p => { if (p.gave) send(p, { t: 'stat', sum: Math.round([...p.gave.values()].reduce((s, e) => s + e[1], 0)), kills: p.kills, gave: top(p.gave), took: top(p.took) }); };
-  const sweep = r => { r.shots = []; r.fields = []; r.gates = []; r.pets = []; };
+  const sweep = r => { r.shots = []; r.mines = []; r.fields = []; r.gates = []; r.pets = []; };
   // 공격이 닿을 수 있는 모두 (내가 부른 꼬마는 뺀다)
   const foes = (r, by) => r.pets.length ? alive(r).concat(r.pets.filter(q => q.alive && q.by !== by)) : alive(r);
   function checkWin(r) {
@@ -192,7 +192,7 @@ function attach(wss, over) {
   // quiet = 건설 시간에 망치로 치운 것 (드럼통도 안 터진다)
   // ---------- 무기와 블럭 재질 ----------
   // 무기가 블럭에 주는 피해 배율. Infinity = 바로 없어짐 (불에 타거나 녹음), 음수 = 그만큼 고쳐짐
-  const HOW = { flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', 'bayonet+': 'blade', hole: 'pull' };
+  const HOW = { greatsword: 'blade', scythe: 'blade', crowbar: 'blunt', lamp: 'blunt', recorder: 'blunt', rock: 'blunt', lasso: 'blunt', flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', 'bayonet+': 'blade', hole: 'pull' };
   const VS = {
     fire: { wood: Infinity, grass: Infinity, shroom: Infinity, ice: Infinity, snow: Infinity, stone: .3, metal: .3 },   // 나무·풀은 타 버리고, 얼음·눈은 녹아 버린다
     heat: { ice: 4, snow: 4, wood: 1.5, grass: 2, metal: .5 },                     // 레이저는 얼음·눈을 빨리 녹인다
@@ -312,6 +312,10 @@ function attach(wss, over) {
       World.fly(b, TICK / 1000);
       const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); let t = h.n ? h.t : null, who = null, head = false;
       for (const o of foes(r, b.by)) if (o !== b.by) { const q = World.rayBody(a, d, o); if (q && q.t < (t === null ? l : t)) { t = q.t; who = o; head = q.head; } }
+      if (g.proj.fat && !who) for (const o of foes(r, b.by)) if (o !== b.by) for (const hy of [.5, 1.3]) {
+        const c = [o.x, o.y + hy * (o.big || 1), o.z], s = Math.max(0, Math.min(l, (c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1] + (c[2] - a[2]) * d[2]));
+        if (Math.hypot(a[0] + d[0] * s - c[0], a[1] + d[1] * s - c[1], a[2] + d[2] * s - c[2]) < g.proj.fat + .3 && s < (t === null ? l : t)) { t = s; who = o; head = false; }
+      }
       if (t === null && b.y > -14 && now < b.end) continue;
       r.shots.splice(r.shots.indexOf(b), 1);
       if (t === null && g.open && b.y > -4) t = l;   // 블랙홀은 어느 만큼 날면 허공에서도 열린다
@@ -350,6 +354,13 @@ function attach(wss, over) {
       return;
     }
     if (g.boom) return explode(r, b.by, b.w, g, [x, y, z], b.c);
+    if (g.trip) { for (const o of alive(r)) if (o !== b.by && Math.hypot(o.x - x, o.y + .9 - y, o.z - z) < g.trip.r) { o.trip = now + g.trip.ms; send(o, { t: 'trip', ms: g.trip.ms }); } return; }
+    if (g.yank && who) {   // 올가미: 끌어당기고, 무기를 빼앗는다
+      const p = b.by; knock(r, who, Math.atan2(p.x - who.x, p.z - who.z), 7, 2.5); hurt(r, who, g.dmg, p, b.w); if (r.phase !== 'fight' || who.pet || !who.w || !p.alive || !r.players.has(p.id)) return;
+      const w = who.w, a = who.ammo; who.w = ''; who.ammo = 0; who.pair = null; who.slot = 2; inv(who);
+      if (!p.w || p.w === b.w) { if (p.w && p.ammo > 0) drop(r, p.w, p.x, p.y + 1, p.z, p.ammo); p.w = w; p.ammo = a; p.pair = null; p.slot = 1; p.suit = pick(DECK); inv(p); } else drop(r, w, p.x, p.y + 1, p.z, a);
+      all(r, { t: 'yank', id: who.id, by: p.id, w }); return;
+    }
     if (who) {
       const dmg = g.dmg * (g.charge ? .2 + .8 * b.c : 1) * (head ? R.head : 1), src = { x: x - b.vx, z: z - b.vz };
       if (!guarded(r, who, src, dmg)) { if (g.knock) knock(r, who, Math.atan2(b.vx, b.vz), g.knock, g.knock * .45); if (g.freeze) freeze(r, who, g.freeze); hurt(r, who, dmg, b.by, b.w, head); }
@@ -386,7 +397,7 @@ function attach(wss, over) {
       all(r, { t: 'punch', id: p.id, w }, p); const yaw = m.yaw, pt = m.pt, hit = g.dmg * (g.sharpen && W[w].ammo ? 1 + g.sharpen * Math.max(0, Math.min(1, 1 - p.ammo / W[w].ammo)) : 1);   // 캔디케인은 닳을수록 세다
       setTimeout(() => {
         if (p.room !== r || p.heldBy || !p.alive) return;
-        const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : .35, null, 1.6); p.yaw = keep; if (!g.sweep) list = list.slice(0, 1);
+        const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : g.narrow || .35, null, 1.6); p.yaw = keep; if (!g.sweep && !g.narrow) list = list.slice(0, 1);
         for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.lift || (g.push > 10 ? 3.5 : 0)); if (!block) {
             const was = o.hp; hurt(r, o, hit, p, w);
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
@@ -402,6 +413,27 @@ function attach(wss, over) {
     }
     const me = from(r, p, m), eye = [me.x, me.y + World.eye(me), me.z], gun = [me.x, me.y + World.gunAt(me), me.z];
     if (g.yoyo && r.shots.some(b => b.by === p && b.w === w)) return;   // 요요는 돌아와야 다시 던진다
+    if (g.meteor) {   // 조준한 곳(없으면 앞쪽 멀리) 바닥으로 운석이 떨어진다
+      const look = World.dir(m.yaw, m.pt), h = World.ray(r.space, eye, look, 70), at = eye.map((q, k) => q + look[k] * (h.n ? h.t : 40));
+      if (!h.n) { const f = World.floorAt(r.space, at[0], at[2], at[1] + .5); at[1] = f > -5 ? f : 0; }
+      all(r, { t: 'meteor', id: p.id, x: n(at[0]), y: n(at[1]), z: n(at[2]), ms: g.meteor }); spend(r, p);
+      setTimeout(() => { if (r.phase !== 'fight') return; all(r, { t: 'end', id: 0, w: 'meteor', x: n(at[0]), y: n(at[1] + .6), z: n(at[2]), c: 1 }); explode(r, r.players.has(p.id) ? p : null, 'meteor', g, [at[0], at[1] + .6, at[2]], 1); }, g.meteor);
+      return;
+    }
+    if (g.mine) {   // 발 앞 바닥에 놓는다 (막혀 있거나 허공이면 발밑)
+      const s = Math.sin(m.yaw), c2 = Math.cos(m.yaw); let x = me.x + s * 1.1, z = me.z + c2 * 1.1, y = World.floorAt(r.space, x, z, me.y + 1);
+      if (y < me.y - 2 || World.ray(r.space, [me.x, me.y + .4, me.z], [s, 0, c2], 1.1).n) { x = me.x; z = me.z; y = World.floorAt(r.space, x, z, me.y + .5); }
+      const q = { id: r.uid++, x, y, z, by: p, arm: now + g.mine.arm }; r.mines.push(q); all(r, { t: 'mine', id: q.id, x: n(x), y: n(y), z: n(z) }); spend(r, p); return;
+    }
+    if (g.wind) {   // 바라보는 쪽으로 바람: 닿는 사람을 계속 민다
+      const look = World.dir(m.yaw, m.pt); all(r, { t: 'gust', id: p.id, yaw: m.yaw, pt: m.pt }, p);
+      for (const o of foes(r, p)) if (o !== p) {
+        const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.wind.range || (d > .6 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .82) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
+        const k = g.wind.push * (1 - .45 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1, x = look[0] / l * k, z = look[2] / l * k;
+        if (o.body) { o.body.kx = x; o.body.kz = z; } else send(o, { t: 'blow', x: n(x), z: n(z) });
+      }
+      return;
+    }
     if (g.proj) {
       const { o, v } = World.launch(r.space, me, m.yaw, m.pt, g, c), id = r.uid++;
       if (g.twister) { const f = World.floorAt(r.space, o[0], o[2], me.y + .6); o[1] = f > -5 ? f : me.y; const l = Math.hypot(v[0], v[2]) || 1; v[0] = v[0] / l * g.proj.speed; v[2] = v[2] / l * g.proj.speed; v[1] = 0; }
@@ -497,7 +529,8 @@ function attach(wss, over) {
     const pit = b.ground && r.space.lakes.length && World.floorAt(r.space, b.x + Math.sin(go) * .9, b.z + Math.cos(go) * .9, b.y + .3) < -1;   // 앞이 초코 호수면 멈추고 다른 데로
     if (pit) { a.t = 0; b.vx = b.vz = 0; return; }
     for (const f of r.fields) if (f.kind === 'hole') World.pull(b, f, TICK / 1000);
-    for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel), s: climbing ? 0 : -Math.sin(rel), yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: (g1.move || 1) * (p.buff && p.buff.k === 'fast' ? FAST : 1) * (r.party ? PARTY.speed : 1), grip: g1.climb }, TICK / 2000);
+    const flip = now < (p.trip || 0) ? -1 : 1;
+    for (let i = 0; i < 2; i++) World.step(r.space, b, { f: climbing ? 1 : Math.cos(rel) * flip, s: climbing ? 0 : -Math.sin(rel) * flip, yaw: climbing ? Math.atan2(...b.climb || [0, 1]) : p.yaw, jump: hop && i === 0 && !climbing, run, mul: (g1.move || 1) * (p.buff && p.buff.k === 'fast' ? FAST : 1) * (r.party ? PARTY.speed : 1), grip: g1.climb }, TICK / 2000);
     a.still = Math.hypot(b.x - ox, b.y - oy, b.z - oz) < .03 ? (a.still || 0) + 1 : 0; if (a.still > 14) { a.t = 0; a.still = 0; }
     p.x = b.x; p.y = b.y; p.z = b.z; p.f = (b.ground ? 2 : 0) | (b.climb ? 4 : 0);
     if (r.phase === 'fight') for (const [o, c] of World.touchCake(r.space, b)) carve(r, o, c);
@@ -550,6 +583,11 @@ function attach(wss, over) {
   }
   // 불길, 화상, 포탈
   function hazards(r, now) {
+    for (const q of [...r.mines]) {
+      if (now < q.arm) continue; const t = [...alive(r), ...r.pets].find(o => Math.hypot(o.x - q.x, o.z - q.z) < .7 && o.y > q.y - .4 && o.y < q.y + .9); if (!t) continue;
+      r.mines.splice(r.mines.indexOf(q), 1); all(r, { t: 'mineX', id: q.id }); all(r, { t: 'end', id: 0, w: 'mine', x: n(q.x), y: n(q.y + .3), z: n(q.z), c: 1 });
+      explode(r, r.players.has(q.by.id) ? q.by : null, 'mine', W.mine, [q.x, q.y + .3, q.z], 1); if (r.phase !== 'fight') return;
+    }
     for (const f of [...r.fields]) {
       if (now > f.until) { r.fields.splice(r.fields.indexOf(f), 1); continue; }
       if (f.kind === 'hole' && now >= f.next) {
