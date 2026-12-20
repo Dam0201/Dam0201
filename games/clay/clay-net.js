@@ -158,7 +158,7 @@ function attach(wss, over) {
   const POOL = Object.keys(W).filter(k => W[k].n > 0 && !W[k].item), POTION = DROPS.filter(k => k === 'potion').length / DROPS.length;
   function nextWeapon(r) {
     if (Math.random() < POTION) return 'potion'; if (!r.pool || !r.pool.length) r.pool = POOL.slice();
-    let s = r.pool.reduce((a, k) => a + W[k].n, 0) * Math.random(), i = 0; for (; i < r.pool.length - 1; i++) { s -= W[r.pool[i]].n; if (s < 0) break; }
+    const i = Math.floor(Math.random() * r.pool.length);   // 모든 무기가 똑같은 확률
     return r.pool.splice(i, 1)[0];
   }
   function dropRandom(r) { const w = nextWeapon(r), L = Math.max(2, r.zone - 1.5), [x, z] = World.randomIn(r.space, Math.min(L, World.edge(r.space) - 1.5)); drop(r, w, x, World.TALL - .3, z, W[w].ammo || 0); }
@@ -274,9 +274,9 @@ function attach(wss, over) {
   }
   // 놓은 뒤 다시 잡으려면 버튼을 뗐다 눌러야 하고, 풀려난 사람은 잠깐 잡히지 않는다
   function release(p, now) { if (p.holding) { p.holding.heldBy = null; p.holding.safe = now + GRAB.safe; p.holding = null; p.mustLetGo = true; } }
-  function knock(r, o, yaw, power, up = 0) {
+  function knock(r, o, yaw, power, up = 0, gust = 0) {
     release(o, Date.now()); if (!o.heldBy && power >= World.SHOVE) o.stun = Date.now() + 250; const x = Math.sin(yaw) * power, z = Math.cos(yaw) * power;
-    if (o.body) { o.body.kx = x; o.body.kz = z; o.body.climb = null; if (up) { o.body.vy = Math.max(o.body.vy, up); o.body.ground = false; } } all(r, { t: 'hit', id: o.id, x, z, y: up });
+    if (o.body) { o.body.kx = x; o.body.kz = z; o.body.climb = null; if (gust) o.body.gust = gust; if (up) { o.body.vy = Math.max(o.body.vy, up); o.body.ground = false; } } all(r, { t: 'hit', id: o.id, x, z, y: up, ...(gust ? { g: gust } : {}) });
   }
   // 방패를 들고 src 쪽을 보고 있으면 막는다
   function guarded(r, o, src, dmg) {
@@ -341,7 +341,7 @@ function attach(wss, over) {
     if (h.n) return unshot(r, b);
     const f = World.floorAt(r.space, b.x, b.z, b.y + .6); if (f > -5 && f > b.y - 1.5) { if (Math.abs(f - b.y) > .02) { b.y = f; b.vy = 0; all(r, { t: 'bend', id: b.id, o: [b.x, b.y, b.z].map(n), v: [b.vx, 0, b.vz].map(n) }); } } else { b.vy -= 18 * dt; if (b.y < -6) return unshot(r, b); }
     b.hit = b.hit || {};
-    for (const o of foes(r, b.by)) if (o !== b.by && Math.hypot(o.x - b.x, o.z - b.z) < T.r && o.y > b.y - 1 && o.y < b.y + 2.6 && (b.hit[o.id] || 0) < now) { b.hit[o.id] = now + 800; if (o.body) o.body.vy = 0; knock(r, o, Math.atan2(b.vx, b.vz), 3, T.lift); hurt(r, o, g.dmg, b.by, b.w); if (r.phase !== 'fight') return; }
+    for (const o of foes(r, b.by)) if (o !== b.by && Math.hypot(o.x - b.x, o.z - b.z) < T.r && o.y > b.y - 1 && o.y < b.y + 2.6 && (b.hit[o.id] || 0) < now) { b.hit[o.id] = now + 800; if (o.body) o.body.vy = 0; knock(r, o, Math.atan2(b.vx, b.vz), T.push || 3, T.lift, 1.3); hurt(r, o, g.dmg, b.by, b.w); if (r.phase !== 'fight') return; }
   }
   function land(r, b, g, [x, y, z], who, head, id) {
     const now = Date.now(); all(r, { t: 'end', id: b.id, w: b.w, x: n(x), y: n(y), z: n(z), c: b.c });
@@ -429,8 +429,8 @@ function attach(wss, over) {
       const look = World.dir(m.yaw, m.pt); all(r, { t: 'gust', id: p.id, yaw: m.yaw, pt: m.pt }, p);
       for (const o of foes(r, p)) if (o !== p) {
         const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.wind.range || (d > .6 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .82) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
-        const k = g.wind.push * (1 - .45 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1, x = look[0] / l * k, z = look[2] / l * k;
-        if (o.body) { o.body.kx = x; o.body.kz = z; } else send(o, { t: 'blow', x: n(x), z: n(z) });
+        const k = g.wind.push * (1 - .3 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1, x = look[0] / l * k, z = look[2] / l * k;
+        if (o.body) { o.body.kx = x; o.body.kz = z; o.body.gust = .3; } else send(o, { t: 'blow', x: n(x), z: n(z) });
       }
       return;
     }
