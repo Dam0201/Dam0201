@@ -44,7 +44,7 @@ function attach(wss, over) {
   // ---------- 사람 ----------
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
   function seat(r, p) { const [x, z] = World.seatsOf(r.space)[p.seat % 8]; put(p, x, 0, z, Math.atan2(-x, -z)); }
-  function reset(p) { Object.assign(p, { hpk: 1, hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, burn: null, pair: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
+  function reset(p) { Object.assign(p, { hpk: 1, hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, chill: 0, chillSent: 0, burn: null, pair: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
   function inv(p) { send(p, { t: 'inv', w: p.w, ammo: Math.ceil(p.ammo), s: p.suit || 0 }); }
   function enter(r, p, name, bot) {
     const taken = new Set(people(r).map(q => q.seat)); let s = 0; while (taken.has(s)) s++;
@@ -682,6 +682,14 @@ function attach(wss, over) {
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
       { const E = World.edge(r.space), m = Math.min(E, R.zoneMin); r.zone = m + (E - m) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime)); }   // 끝까지 좁아져도 가운데 반지름 5m 는 남는다
       if (r.zone < World.edge(r.space) && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (World.outside(r.space, p.x, p.z, r.zone)) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
+      if ((World.MAPS[r.space.map] || {}).cold) {   // 설산: 점점 얼어 다치고, 모닥불 곁에선 녹는다
+        const C = World.COLD, dt = TICK / 1000, fires = [...r.space.objs.values()].filter(o => World.PIECES[o.k].campfire);
+        for (const p of alive(r)) {
+          const warm = fires.some(o => Math.hypot(p.x - o.x, p.z - o.z) < C.warm && Math.abs(p.y - o.y) < 2.5); p.chill = Math.max(0, Math.min(1, (p.chill || 0) + (warm ? -dt / C.thaw : dt / C.full)));
+          if (p.chill > C.from && now - (p.chillHit || 0) >= 500) { p.chillHit = now; hurt(r, p, Math.max(1, Math.round(C.dps * (p.chill - C.from) / (1 - C.from) / 2)), null, 'cold'); }
+          const v = Math.round(p.chill * 20) / 20; if (v !== p.chillSent) { p.chillSent = v; send(p, { t: 'chill', v }); }
+        }
+      }
       for (const p of alive(r)) {   // 차가운 물에 빠지면 추워서 다친다. 금간 얼음 위에 서 있으면 점점 금이 간다
         if (World.inWater(r.space, p) && now - (p.coldHit || 0) > 500) { p.coldHit = now; hurt(r, p, World.WATER.dps / 2, null, 'cold'); }
         if (Math.abs(p.y) < .06) for (const o of [...r.space.objs.values()]) if (World.PIECES[o.k].crack && !o.broken && Math.hypot(p.x - o.x, p.z - o.z) < World.LAKE.r) { const st = crackStage(o); o.hp -= 1; if (o.hp <= 0) breakIce(r, o); else if (crackStage(o) !== st) all(r, { t: 'bh', id: o.id, hp: Math.ceil(o.hp) }); }
