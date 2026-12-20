@@ -965,9 +965,10 @@ function attach(wss, over) {
   const cakeR = dmg => Math.max(.2, Math.min(.55, .18 + dmg / 150));
   function carve(r, o, cells) {
     const got = World.cutCake(r.space, o, cells); if (!got.length) return;
-    if (World.cakeLeft(o) <= 0) { r.space.remove(o.id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1); all(r, { t: 'bx', id: o.id, how: 'cake' }); }
-    else all(r, { t: 'cut', id: o.id, c: got });
-    resettle(r);
+    if (!r.cutQ) r.cutQ = new Map();
+    if (World.cakeLeft(o) <= 0) { r.cutQ.delete(o.id); r.space.remove(o.id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1); all(r, { t: 'bx', id: o.id, how: 'cake' }); }
+    else { const q = r.cutQ.get(o.id); if (q) for (const i of got) q.push(i); else r.cutQ.set(o.id, got); }
+    r.settle = true;
   }
   const vsOf = (w, o) => { const P = World.PIECES[o.k], how = HOW[w] || 'bullet'; if (how === 'fire' && P.barrel) return { how, k: Infinity }; const k = VS[how][P.mat]; return { how, k: k === undefined ? 1 : k }; };
   function hitBlock(r, id, dmg, w, at, rad) {
@@ -1341,6 +1342,8 @@ function attach(wss, over) {
     }
   }
   function tick(r, now) {
+    if (r.cutQ && r.cutQ.size) { for (const [id, c] of r.cutQ) all(r, { t: 'cut', id, c }); r.cutQ.clear(); }   // 이번 틱에 깎인 케이크 칸 (케이크마다 한 번)
+    if (r.settle) { r.settle = false; resettle(r); }
     if (r.until && now >= r.until) advance(r, now);
     if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
     for (const p of people(r)) if (p.bot) think(r, p, now);
@@ -1955,15 +1958,21 @@ const cakes = (() => {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), solo = new Map(), inst = {}, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), n = {};
   const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   // g = 칸 나눔, cut = 없어진 칸, (ox,oy,oz) = 원점으로 삼을 자리
-  function shape(g, cut, f, ox, oy, oz) {
-    const { nx, ny, nz } = g, C = World.CELL, I = (x, y, z) => (y * nz + z) * nx + x, has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz && !(cut && cut.has(I(x, y, z)));
-    const pos = [], col = [], moved = new Map(), [frost, sponge] = FLAV[f], crumb = sponge.clone().multiplyScalar(1.07), c = new THREE.Color(), BEV = .34;
+  // old = 다시 쓸 지난 모양 (자리가 넉넉하면 버퍼를 새로 만들지 않는다)
+  function shape(g, cut, f, ox, oy, oz, old) {
+    const { nx, ny, nz } = g, C = World.CELL, I = (x, y, z) => (y * nz + z) * nx + x, full = new Uint8Array(nx * ny * nz).fill(1); if (cut) for (const i of cut) if (i < full.length) full[i] = 0;
+    const has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz && full[(y * nz + z) * nx + x] === 1;
+    let faces = 0; for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) if (has(x, y, z)) for (const [dx, dy, dz] of DIRS) if (!has(x + dx, y + dy, z + dz)) faces++;
+    const need = faces * 18; let geo = old;
+    if (!geo || geo.userData.cap < need) { if (geo) geo.dispose(); geo = new THREE.BufferGeometry(); const cap = Math.max(18, need); for (const k of ['position', 'color', 'normal']) geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(cap), 3)); geo.userData.cap = cap; geo.userData.fresh = true; }
+    const pos = geo.attributes.position.array, col = geo.attributes.color.array, nor = geo.attributes.normal.array; let wp = 0;
+    const [frost, sponge] = FLAV[f], crumb = sponge.clone().multiplyScalar(1.07), c = new THREE.Color(), BEV = .34;
     const topRow = y => g.tiers ? y % 4 === 3 : y === ny - 1, creamRow = y => g.tiers ? y % 4 === 1 : y % 4 === 2;
     // 꼭짓점을 둘레 칸들에 맞춰 옮긴다: 튀어나온 모서리는 안으로(둥글게), 들어간 모서리는 바깥으로(메워서)
-    const at = p => { const key = p[0] + p[1] * 1024 + p[2] * 1048576; let v = moved.get(key); if (v) return v; let n = 0, s0 = 0, s1 = 0, s2 = 0, e0 = 0, e1 = 0, e2 = 0;
+    const CX = nx + 1, CZ = nz + 1, seen = new Uint8Array(CX * CZ * (ny + 1)), keep = new Array(seen.length), at = p => { const key = (p[1] * CZ + p[2]) * CX + p[0]; if (seen[key]) return keep[key]; let v; let n = 0, s0 = 0, s1 = 0, s2 = 0, e0 = 0, e1 = 0, e2 = 0;
       for (let a = -1; a <= 0; a++) for (let b = -1; b <= 0; b++) for (let d = -1; d <= 0; d++) { if (has(p[0] + a, p[1] + b, p[2] + d)) { n++; s0 += a + .5; s1 += b + .5; s2 += d + .5; } else { e0 += a + .5; e1 += b + .5; e2 += d + .5; } }
       const [d0, d1, d2] = n >= 1 && n <= 3 ? [s0, s1, s2] : n >= 5 && n <= 7 ? [e0, e1, e2] : [0, 0, 0], l = Math.hypot(d0, d1, d2), k = l > 1e-6 ? (n <= 3 ? BEV : BEV * .5) / l : 0;
-      v = [g.x0 - ox + (p[0] + d0 * k) * C, g.y0 - oy + (p[1] + d1 * k) * C, g.z0 - oz + (p[2] + d2 * k) * C]; moved.set(key, v); return v; };
+      v = [g.x0 - ox + (p[0] + d0 * k) * C, g.y0 - oy + (p[1] + d1 * k) * C, g.z0 - oz + (p[2] + d2 * k) * C]; seen[key] = 1; keep[key] = v; return v; };
     for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
       if (!has(x, y, z)) continue;
       for (const [dx, dy, dz] of DIRS) {
@@ -1974,24 +1983,31 @@ const cakes = (() => {
         const a = dx ? 0 : dy ? 1 : 2, u = (a + 1) % 3, w = (a + 2) % 3, base = [x, y, z]; if ((dx || dy || dz) > 0) base[a]++;
         const corner = (s, t) => { const p = base.slice(); p[u] += s; p[w] += t; return p; };
         let quad = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)]; if ((dx || dy || dz) < 0) quad = [quad[0], quad[3], quad[2], quad[1]];
-        for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...at(quad[k])); col.push(c.r, c.g, c.b); }
+        const P = [at(quad[0]), at(quad[1]), at(quad[2]), at(quad[3])];
+        for (const [a0, a1, a2] of [[0, 1, 2], [0, 2, 3]]) {
+          const A = P[a0], B = P[a1], Q = P[a2], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = Q[0] - A[0], vy = Q[1] - A[1], vz = Q[2] - A[2];
+          let mx = uy * vz - uz * vy, my = uz * vx - ux * vz, mz = ux * vy - uy * vx; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
+          for (const V of [A, B, Q]) { pos[wp] = V[0]; pos[wp + 1] = V[1]; pos[wp + 2] = V[2]; col[wp] = c.r; col[wp + 1] = c.g; col[wp + 2] = c.b; nor[wp] = mx; nor[wp + 1] = my; nor[wp + 2] = mz; wp += 3; }
+        }
       }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo;
+    for (const k of ['position', 'color', 'normal']) geo.attributes[k].needsUpdate = true; geo.setDrawRange(0, wp / 3);
+    if (geo.userData.fresh) { geo.userData.fresh = false; geo.computeBoundingSphere(); geo.computeBoundingBox(); } return geo;
   }
-  const flavor = o => o.id % FLAV.length;
+  const flavor = o => o.id % FLAV.length; let spent = 0, late = false, t0 = 0; const busy = () => spent >= 1 && performance.now() - t0 > 2.5;   // 한 프레임에 케이크를 다시 만드는 데 2.5ms 넘게 쓰지 않는다 (남은 건 다음 프레임에)
   // 멀쩡한 케이크는 종류·맛마다 하나로 묶어 그린다
   function bunch(k, f) {
     const key = k + '_' + f; if (inst[key]) return inst[key];
     const g = World.cakeGrid({ k, r: 0, x: 0, y: 0, z: 0 }), m = new THREE.InstancedMesh(shape(g, null, f, 0, 0, 0), mat, 300); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); n[key] = 0; return inst[key] = m;
   }
   return {
-    begin() { for (const k in n) n[k] = 0; for (const s of solo.values()) s.seen = false; },
+    begin() { for (const k in n) n[k] = 0; for (const s of solo.values()) s.seen = false; spent = 0; late = false; t0 = performance.now(); },
+    get late() { return late; },
     put(o, q = 1) {
       const f = flavor(o);
       if (!o.cut || !o.cut.size) { const m = bunch(o.k, f), key = o.k + '_' + f; if (n[key] >= 300) return; q4.setFromAxisAngle(up, o.r * Math.PI / 2); m4.compose(v3.set(o.x, o.y, o.z), q4, s3.set(q, q, q)); m.setMatrixAt(n[key]++, m4); return; }
-      let s = solo.get(o.id); if (s && s.ver !== o.cutVer) { s.mesh.geometry.dispose(); s.mesh.geometry = shape(World.cakeGrid(o), o.cut, f, o.x, o.y, o.z); s.ver = o.cutVer; }
-      if (!s) { const mesh = new THREE.Mesh(shape(World.cakeGrid(o), o.cut, f, o.x, o.y, o.z), mat); mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(o.x, o.y, o.z); scene.add(mesh); s = { mesh, ver: o.cutVer }; solo.set(o.id, s); }
+      let s = solo.get(o.id); if (s && s.ver !== o.cutVer) { if (busy()) late = true; else { spent++; s.mesh.geometry = shape(World.cakeGrid(o), o.cut, f, o.x, o.y, o.z, s.mesh.geometry); s.ver = o.cutVer; } }
+      if (!s) { if (busy()) { late = true; const m = bunch(o.k, f), key = o.k + '_' + f; if (n[key] < 300) { q4.setFromAxisAngle(up, o.r * Math.PI / 2); m4.compose(v3.set(o.x, o.y, o.z), q4, s3.set(q, q, q)); m.setMatrixAt(n[key]++, m4); } return; } spent++; const mesh = new THREE.Mesh(shape(World.cakeGrid(o), o.cut, f, o.x, o.y, o.z), mat); mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(o.x, o.y, o.z); scene.add(mesh); s = { mesh, ver: o.cutVer }; solo.set(o.id, s); }
       s.seen = true;
     },
     end() { for (const k in inst) { const m = inst[k]; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; } for (const [id, s] of solo) if (!s.seen) { scene.remove(s.mesh); s.mesh.geometry.dispose(); solo.delete(id); } },
@@ -2008,7 +2024,7 @@ const blocks = (() => {
   const tint = ['#f3c6bd', '#bfd8ee', '#cde6c2', '#f4e0ac', '#dccbee', '#f6d0e2', '#bfe6e0', '#e6d3bd'].map(h => new THREE.Color(h));
   // 가속패드 화살표
   const arrows = new THREE.InstancedMesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 480), face = new THREE.Matrix4(); arrows.count = 0; arrows.frustumCulled = false; scene.add(arrows);
-  const m4 = new THREE.Matrix4(), col = new THREE.Color(); let dirty = false, ver = 0;
+  const m4 = new THREE.Matrix4(), col = new THREE.Color(); let dirty = false, ver = 0, crumbT = 0, crumbN = 0;
   return {
     space, tint, wild, get ver() { return ver; },
     add([id, k, x, y, z, r, by, hp, cut], pop) { if (!space.objs.has(id)) { space.add({ id, k, x, y, z, r, by, hp, broken: !!World.PIECES[k].crack && hp <= 0, cut: cut ? new Set(cut) : undefined, born: pop ? performance.now() : 0 }); dirty = true; ver++; } },
@@ -2022,7 +2038,7 @@ const blocks = (() => {
       o.cutVer = (o.cutVer || 0) + 1; dirty = true; this.crumbs(o, got); return got;
     },
     crumbs(o, cells) {
-      const [frost, sponge] = cakes.colors(o), every = Math.max(1, Math.ceil(cells.length / 26));
+      const now = performance.now(); if (now - crumbT > 16) { crumbT = now; crumbN = 0; } if (crumbN >= 60) return; const [frost, sponge] = cakes.colors(o), every = Math.max(1, Math.ceil(cells.length / Math.min(26, 60 - crumbN))); crumbN += Math.ceil(cells.length / every);
       cells.forEach((i, k) => { if (k % every) return; const [x, y, z] = World.cakeAt(o, i); fx.crumb(x, y, z, Math.random() < .3 ? frost : sponge, cells.length > 30 ? 2 : 3); });
       const [x, y, z] = World.cakeAt(o, cells[0]); sound.play('squish', x, y, z);
     },
@@ -2042,7 +2058,7 @@ const blocks = (() => {
         inst.setMatrixAt(n, m4); inst.setColorAt(n, (b.pad ? col.setRGB(1, .55, .12) : b.boost ? col.setRGB(.05, .62, .95) : col.copy(tint[o.by % 8])).multiplyScalar(.45 + .55 * Math.max(0, o.hp) / 100)); n++;
         if (b.boost && w < 480) { face.makeRotationY(o.r * Math.PI / 2); face.setPosition(o.x, b[4] + .012, o.z); arrows.setMatrixAt(w++, face); }
       } }
-      wild.end(); cakes.end();
+      wild.end(); cakes.end(); if (cakes.late) dirty = true;
       arrows.count = w; arrows.instanceMatrix.needsUpdate = true;
       inst.count = n; inst.instanceMatrix.updateRange.count = n * 16; if (inst.instanceColor) inst.instanceColor.updateRange.count = n * 3; inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     }
@@ -2089,7 +2105,7 @@ const fx = (() => {
   const pops = Array.from({ length: 24 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: star, color: 0xffd27a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.visible = false; scene.add(sp); return { sp, on: false, t: 0, ms: .07, size: .5 }; });
   const rings = [], ringG = new THREE.RingGeometry(.8, 1, 40), swooshes = [];
   const swooshTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.42, 'rgba(255,255,255,0)'); g.addColorStop(.8, 'rgba(255,255,255,.75)'); g.addColorStop(.9, 'rgba(255,255,255,1)'); g.addColorStop(.97, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-  const SOFT = 360, soft = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial(), SOFT), crumbs = []; soft.frustumCulled = false; soft.setColorAt(0, col); soft.count = 0; scene.add(soft);
+  const SOFT = 360, soft = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial(), SOFT), crumbs = []; let tickN = 0; soft.frustumCulled = false; soft.setColorAt(0, col); soft.count = 0; scene.add(soft);
   const lines = [], lm = new THREE.MeshBasicMaterial({ color: 0xf59a1c }), lg = new THREE.BoxGeometry(.04, .04, 1), SPEED_B = 55, TAIL = 1.3, red = new THREE.MeshBasicMaterial({ color: 0xff2d55 }), beams = []; lg.translate(0, 0, .5);
   return {
     // 케이크 부스러기: 천천히 퐁 떠올랐다가 말랑하게 떨어지며 작아진다
@@ -2117,7 +2133,7 @@ const fx = (() => {
         const a0 = Math.max(0, head - .8 + (1 - fade) * .8) * q.span, a1 = head * q.span; q.m.geometry.dispose(); q.m.geometry = new THREE.RingGeometry(q.r * .3, q.r, 28, 1, -Math.PI / 2 - q.span / 2 + a0, Math.max(.001, a1 - a0)).rotateX(-Math.PI / 2); q.m.material.opacity = .95 * fade; }
       for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; const k = q.t / .45; if (k >= 1) { scene.remove(q.m); q.m.material.dispose(); rings.splice(i, 1); continue; } const s = q.r * (.2 + .8 * Math.sqrt(k)); q.m.scale.set(s, s, s); q.m.material.opacity = .7 * (1 - k); }
       for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]; b.t -= dt; b.m.scale.x = b.m.scale.y = Math.max(.01, b.t * 5); if (b.t <= 0) { scene.remove(b.m); beams.splice(i, 1); } }
-      for (let i = crumbs.length - 1; i >= 0; i--) { const p = crumbs[i]; p.t += dt; if (p.t >= p.life) { crumbs.splice(i, 1); continue; } const d = Math.exp(-dt * 2.2); p.vx *= d; p.vz *= d; p.vy -= 5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const fl = World.floorAt(blocks.space, p.x, p.z, p.y + .3); if (p.y < fl + p.s * .6) { p.y = fl + p.s * .6; p.vy = Math.abs(p.vy) * .25; } }
+      tickN++; for (let i = crumbs.length - 1; i >= 0; i--) { const p = crumbs[i]; p.t += dt; if (p.t >= p.life) { crumbs.splice(i, 1); continue; } const d = Math.exp(-dt * 2.2); p.vx *= d; p.vz *= d; p.vy -= 5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.fl === undefined || (i + tickN) % 5 === 0) p.fl = World.floorAt(blocks.space, p.x, p.z, p.y + .3); const fl = p.fl; if (p.y < fl + p.s * .6) { p.y = fl + p.s * .6; p.vy = Math.abs(p.vy) * .25; } }
       crumbs.forEach((p, i) => { const k = p.t / p.life, s = p.s * (k < .15 ? .4 + k * 4 : k > .7 ? (1 - k) / .3 : 1); m4.makeScale(s, s * .85, s); m4.setPosition(p.x, p.y, p.z); soft.setMatrixAt(i, m4); soft.setColorAt(i, p.c); });
       soft.count = crumbs.length; soft.visible = crumbs.length > 0; soft.instanceMatrix.needsUpdate = true; if (soft.instanceColor) soft.instanceColor.needsUpdate = true;
       if (!list.length && !lines.length) { bits.count = 0; return; }

@@ -209,9 +209,10 @@ function attach(wss, over) {
   const cakeR = dmg => Math.max(.2, Math.min(.55, .18 + dmg / 150));
   function carve(r, o, cells) {
     const got = World.cutCake(r.space, o, cells); if (!got.length) return;
-    if (World.cakeLeft(o) <= 0) { r.space.remove(o.id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1); all(r, { t: 'bx', id: o.id, how: 'cake' }); }
-    else all(r, { t: 'cut', id: o.id, c: got });
-    resettle(r);
+    if (!r.cutQ) r.cutQ = new Map();
+    if (World.cakeLeft(o) <= 0) { r.cutQ.delete(o.id); r.space.remove(o.id); const b = r.players.get(o.by); if (b) b.built = Math.max(0, b.built - 1); all(r, { t: 'bx', id: o.id, how: 'cake' }); }
+    else { const q = r.cutQ.get(o.id); if (q) for (const i of got) q.push(i); else r.cutQ.set(o.id, got); }
+    r.settle = true;
   }
   const vsOf = (w, o) => { const P = World.PIECES[o.k], how = HOW[w] || 'bullet'; if (how === 'fire' && P.barrel) return { how, k: Infinity }; const k = VS[how][P.mat]; return { how, k: k === undefined ? 1 : k }; };
   function hitBlock(r, id, dmg, w, at, rad) {
@@ -585,6 +586,8 @@ function attach(wss, over) {
     }
   }
   function tick(r, now) {
+    if (r.cutQ && r.cutQ.size) { for (const [id, c] of r.cutQ) all(r, { t: 'cut', id, c }); r.cutQ.clear(); }   // 이번 틱에 깎인 케이크 칸 (케이크마다 한 번)
+    if (r.settle) { r.settle = false; resettle(r); }
     if (r.until && now >= r.until) advance(r, now);
     if (r.phase !== 'fight') for (const p of people(r)) if (p.buff) buff(r, p, '');
     for (const p of people(r)) if (p.bot) think(r, p, now);
