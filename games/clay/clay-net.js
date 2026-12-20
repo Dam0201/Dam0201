@@ -10,7 +10,7 @@ const RULES = {
   blockHp: 100, hp: World.HP, head: 1.6,
   dropEvery: 3000, dropMax: 24, fall: 25,   // fall = 섬에서 떨어졌을 때 데미지
            // 무기 떨어지는 간격 / 바닥에 깔리는 최대 개수
-  zoneAt: 75000, zoneTime: 50000, zoneDps: 10   // 이때부터 안전 구역이 좁아진다
+  zoneAt: 75000, zoneTime: 50000, zoneDps: 10, zoneMin: 5   // 이때부터 안전 구역이 좁아진다
 };
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
@@ -595,7 +595,7 @@ function attach(wss, over) {
       flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
       if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
-      r.zone = World.edge(r.space) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime));
+      { const E = World.edge(r.space), m = Math.min(E, R.zoneMin); r.zone = m + (E - m) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime)); }   // 끝까지 좁아져도 가운데 반지름 5m 는 남는다
       if (r.zone < World.edge(r.space) && now - r.zoneHit > 500) { r.zoneHit = now; for (const p of alive(r)) if (World.outside(r.space, p.x, p.z, r.zone)) hurt(r, p, R.zoneDps / 2, null, 'zone'); }
       for (const p of alive(r)) {   // 차가운 물에 빠지면 추워서 다친다. 금간 얼음 위에 서 있으면 점점 금이 간다
         if (World.inWater(r.space, p) && now - (p.coldHit || 0) > 500) { p.coldHit = now; hurt(r, p, World.WATER.dps / 2, null, 'cold'); }
