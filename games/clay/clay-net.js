@@ -610,6 +610,21 @@ function attach(wss, over) {
     release(p, now); const L = Math.max(1, Math.min(World.edge(r.space) - 2, r.phase === 'fight' ? r.zone - 1 : 99)), [x, z] = World.clampIn(r.space, p.x, p.z, L), by = p.by && now - p.by.t < 6000 && r.players.has(p.by.by.id) ? p.by.by : null;
     p.ice = 0; p.nap = false; if (r.set.fall > 0) hurt(r, p, r.set.fall, by, 'fall'); if (p.alive || r.phase !== 'fight') { const s = World.safeSpot(r.space, x, z, L); put(p, s.x, s.y + .05, s.z, Math.atan2(-s.x, -s.z)); } else p.y = -9;   // 가속패드 함정에 다시 떨어지지 않게
   }
+  // 파리지옥: 가까이 온 사람(펫도)에게 고개를 돌리고, 잠깐 뒤 입을 다문다. 그 사이에 빠져나가면 안 물린다
+  function bites(r, now) {
+    if (r.phase !== 'fight') return; const T = World.TRAP;
+    for (const o of r.space.objs.values()) {
+      if (!World.PIECES[o.k].trap || now < (o.bite || 0)) continue;
+      const near = q => q.alive !== false && Math.hypot(q.x - o.x, q.z - o.z) < T.r && q.y > o.y - .8 && q.y < o.y + 2.2, d = q => Math.hypot(q.x - o.x, q.z - o.z);
+      const t = [...alive(r), ...r.pets].filter(near).sort((a, b) => d(a) - d(b))[0]; if (!t) continue;
+      const a = Math.atan2(t.x - o.x, t.z - o.z); o.bite = now + T.gap; all(r, { t: 'bite', id: o.id, a: n(a) });
+      setTimeout(() => {
+        if (r.phase !== 'fight' || !r.space.objs.has(o.id)) return; const by = r.players.get(o.by) || null;
+        for (const q of [...alive(r), ...r.pets]) { if (!near(q)) continue; const b = Math.atan2(q.x - o.x, q.z - o.z), off = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); if (off > 1.2 && d(q) > .9) continue;
+          knock(r, q, b, T.push, T.up); hurt(r, q, T.dmg, by && by !== q ? by : null, 'trap'); if (r.phase !== 'fight') return; }
+      }, T.bite);
+    }
+  }
   // 불길, 화상, 포탈
   function hazards(r, now) {
     for (const q of [...r.mines]) {
@@ -662,7 +677,7 @@ function attach(wss, over) {
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
-      flyShots(r); balls(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
+      flyShots(r); balls(r); if (r.phase === 'fight') { hazards(r, now); bites(r, now); } if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
       if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
       { const E = World.edge(r.space), m = Math.min(E, R.zoneMin); r.zone = m + (E - m) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime)); }   // 끝까지 좁아져도 가운데 반지름 5m 는 남는다
