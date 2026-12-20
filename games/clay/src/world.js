@@ -486,11 +486,12 @@ const World = (() => {
   }
   // 꾸미기: [이름표, 이름, 값]
   const LOOKS = {
-    hat: [['cone', '고깔모자', 100], ['cap', '야구모자', 150], ['beanie', '털모자', 150], ['santa', '산타 모자', 200], ['tophat', '실크햇', 250], ['crown', '왕관', 400]],
+    hat: [['cone', '고깔모자', 200], ['cap', '야구모자', 300], ['beanie', '털모자', 300], ['santa', '산타 모자', 500], ['mohawk', '모히칸', 600], ['tophat', '실크햇', 800], ['alien', '외계인 더듬이', 1000], ['fox', '여우 가면', 1500], ['knight', '기사 투구', 2000], ['crown', '왕관', 2500]],
     top: [],
-    win: [['cheer', '만세', 0], ['wave', '손 흔들기', 100], ['flex', '근육 자랑', 150], ['spin', '빙글빙글', 150], ['dance', '춤', 200], ['flip', '공중제비', 300]],
+    cape: [['red', '빨간 망토', 800], ['dark', '검은 망토', 1000], ['royal', '왕의 망토', 2500], ['wings', '천사 날개', 3000]],
+    win: [['cheer', '만세', 0], ['wave', '손 흔들기', 200], ['flex', '근육 자랑', 400], ['spin', '빙글빙글', 400], ['dance', '춤', 700], ['flip', '공중제비', 1200]],
   };
-  const wearOf = w => { const o = {}; for (const k of ['hat', 'top', 'win']) { const v = w && w[k]; o[k] = LOOKS[k].some(e => e[0] === v) ? v : k === 'win' ? 'cheer' : ''; } return o; };
+  const wearOf = w => { const o = {}; for (const k of ['hat', 'top', 'cape', 'win']) { const v = w && w[k]; o[k] = LOOKS[k].some(e => e[0] === v) ? v : k === 'win' ? 'cheer' : ''; } return o; };
   return { WATER, inWater, LOOKS, wearOf, SEA, LAKE, SWIM, liquidAt, lakeStrips, rayLake, cakeVoid, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;

@@ -26,7 +26,7 @@ function attach(wss, over) {
   const send = (p, o) => { if (p.ws && p.ws.readyState === 1) p.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
   const all = (r, o, but) => { const s = JSON.stringify(o); for (const p of r.players.values()) if (p !== but) send(p, s); };
   const card = p => [p.id, p.name, p.x, p.y, p.z, p.yaw, p.bot ? 1 : 0, p.alive ? 1 : 0, p.wear || null];
-  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: '', win: lookAt(World.LOOKS.win) });
+  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: '', cape: Math.random() < .3 ? lookAt(World.LOOKS.cape) : '', win: lookAt(World.LOOKS.win) });
   const people = r => [...r.players.values()], alive = r => people(r).filter(p => p.alive), humans = r => people(r).filter(p => !p.bot);
   const makeCode = () => { let c; do { c = Array.from({ length: 4 }, () => pick(CHARS)).join(''); } while (rooms.has(c)); return c; };
   const bcard = o => o.cut && o.cut.size ? [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp, [...o.cut]] : [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp];

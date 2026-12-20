@@ -744,11 +744,12 @@ const World = (() => {
   }
   // 꾸미기: [이름표, 이름, 값]
   const LOOKS = {
-    hat: [['cone', '고깔모자', 100], ['cap', '야구모자', 150], ['beanie', '털모자', 150], ['santa', '산타 모자', 200], ['tophat', '실크햇', 250], ['crown', '왕관', 400]],
+    hat: [['cone', '고깔모자', 200], ['cap', '야구모자', 300], ['beanie', '털모자', 300], ['santa', '산타 모자', 500], ['mohawk', '모히칸', 600], ['tophat', '실크햇', 800], ['alien', '외계인 더듬이', 1000], ['fox', '여우 가면', 1500], ['knight', '기사 투구', 2000], ['crown', '왕관', 2500]],
     top: [],
-    win: [['cheer', '만세', 0], ['wave', '손 흔들기', 100], ['flex', '근육 자랑', 150], ['spin', '빙글빙글', 150], ['dance', '춤', 200], ['flip', '공중제비', 300]],
+    cape: [['red', '빨간 망토', 800], ['dark', '검은 망토', 1000], ['royal', '왕의 망토', 2500], ['wings', '천사 날개', 3000]],
+    win: [['cheer', '만세', 0], ['wave', '손 흔들기', 200], ['flex', '근육 자랑', 400], ['spin', '빙글빙글', 400], ['dance', '춤', 700], ['flip', '공중제비', 1200]],
   };
-  const wearOf = w => { const o = {}; for (const k of ['hat', 'top', 'win']) { const v = w && w[k]; o[k] = LOOKS[k].some(e => e[0] === v) ? v : k === 'win' ? 'cheer' : ''; } return o; };
+  const wearOf = w => { const o = {}; for (const k of ['hat', 'top', 'cape', 'win']) { const v = w && w[k]; o[k] = LOOKS[k].some(e => e[0] === v) ? v : k === 'win' ? 'cheer' : ''; } return o; };
   return { WATER, inWater, LOOKS, wearOf, SEA, LAKE, SWIM, liquidAt, lakeStrips, rayLake, cakeVoid, seaOf, drowned, CELL, cakeGrid, cakeAll, cakeLeft, cakeAt, cakeIn, cakeBall, touchCake, cutCake, JELLY, ROOMSET, bushOf, bushHides, safeSpot, CAR, roadAt, drive, carBox, MAPS, kinds, seatsOf, edge, outside, clampIn, randomIn, HP, SHOVE, ROOM, TALL, HALF, H, LOW, EYE, eye, gunAt, isLow, WALK, RUN, GRID, PIECES, FACE, WEAPONS, power, SEATS, dims, boxesOf, snap, whyNot, makeSpace, makeBody, step, slide, stuck, dir, launch, fly, pull, bounce, bodyBox, ray, rayBody, floorAt, front };
 })();
 if (typeof module !== 'undefined') module.exports = World;
@@ -782,7 +783,7 @@ function attach(wss, over) {
   const send = (p, o) => { if (p.ws && p.ws.readyState === 1) p.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
   const all = (r, o, but) => { const s = JSON.stringify(o); for (const p of r.players.values()) if (p !== but) send(p, s); };
   const card = p => [p.id, p.name, p.x, p.y, p.z, p.yaw, p.bot ? 1 : 0, p.alive ? 1 : 0, p.wear || null];
-  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: '', win: lookAt(World.LOOKS.win) });
+  const lookAt = a => a[Math.floor(Math.random() * a.length)][0], botWear = () => ({ hat: Math.random() < .5 ? lookAt(World.LOOKS.hat) : '', top: '', cape: Math.random() < .3 ? lookAt(World.LOOKS.cape) : '', win: lookAt(World.LOOKS.win) });
   const people = r => [...r.players.values()], alive = r => people(r).filter(p => p.alive), humans = r => people(r).filter(p => !p.bot);
   const makeCode = () => { let c; do { c = Array.from({ length: 4 }, () => pick(CHARS)).join(''); } while (rooms.has(c)); return c; };
   const bcard = o => o.cut && o.cut.size ? [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp, [...o.cut]] : [o.id, o.k, o.x, o.y, o.z, o.r, o.by, o.hp];
@@ -2390,7 +2391,7 @@ function makeMan(fine) {
     vy: 0, ly: 0, lyaw: 0, spin: 0, flip: 1, kick: 0, carry: 0, fallT: 0, fallDir: 1, px: 0, pz: 0, roll: 0, hit: 1, hitSide: -1, twist: 0, reach: false, hold: 0, flinch: 0, blink: 1 + Math.random() * 3, sig: null
   };
 }
-function removeMan(m) { scene.remove(m.group); if (m.hatMesh) m.hatMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); m.body.geo.dispose(); if (m.tag) { m.tag.material.map.dispose(); m.tag.material.dispose(); } }
+function removeMan(m) { scene.remove(m.group); for (const q of [m.hatMesh, m.capeMesh]) if (q) q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); m.body.geo.dispose(); if (m.tag) { m.tag.material.map.dispose(); m.tag.material.dispose(); } }
 const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
 const turn = (m, to, rate) => { m.yaw += angle(to - m.yaw) * (1 - Math.exp(-DT * rate)); };
 // 휘두르는 모양: 베기, 크게 돌려 치기, 던지기 (나머지는 찌르기)
@@ -2576,7 +2577,7 @@ function place(m, dt) {
     m.zt += dt * .5; m.zs.forEach((s, i) => { const t = (m.zt + i / 3) % 1; s.position.set(.2 + t * .25, 1.85 + t * .8, 0); s.scale.setScalar(.14 + t * .2); s.material.opacity = Math.sin(Math.PI * t); });
   } else if (m.zs) { for (const s of m.zs) { m.group.remove(s); s.material.dispose(); } m.zs = null; }
   m.blink -= dt; if (m.blink < -.12) m.blink = 2 + Math.random() * 3;
-  const h = m.parts[P.HEAD]; if (m.hatMesh) m.hatMesh.position.set(h[0], h[1], h[2]);
+  const h = m.parts[P.HEAD]; fitWear(m, dt);
   // 위아래를 보면 눈도 따라간다
   const ea = m.alive ? Math.max(-.6, Math.min(.6, m.pitch * .6)) : 0, es = Math.sin(ea), ec = Math.cos(ea);
   for (const e of m.eyes) { e.m.position.set(h[0] - .075 * e.s, h[1] + .02 * ec - .203 * es, h[2] + .203 * ec + .02 * es); e.m.scale.set(1, m.blink < 0 || m.asleep || !m.alive || m.flinch > .2 ? .15 : 1.3, .6); }
@@ -2592,6 +2593,35 @@ function hatModel(k) {
   if (k === 'beanie') { dome(.238, 0x2bb3a3, .07, 1.05); add(new THREE.CylinderGeometry(.24, .242, .075, 9), 0x1f8a7d, 0, .085, 0); add(new THREE.IcosahedronGeometry(.07, 1), 0xf4f4f6, 0, .33, 0); }
   if (k === 'santa') { add(new THREE.CylinderGeometry(.236, .238, .075, 9), 0xf4f4f6, 0, .085, 0); add(new THREE.ConeGeometry(.205, .38, 8), 0xd62f2f, 0, .3, -.03, -.38); add(new THREE.IcosahedronGeometry(.062, 1), 0xf4f4f6, 0, .47, -.1); }
   if (k === 'tophat') { add(new THREE.CylinderGeometry(.25, .25, .022, 10), 0x232327, 0, .16, 0); add(new THREE.CylinderGeometry(.15, .156, .3, 9), 0x232327, 0, .31, 0); add(new THREE.CylinderGeometry(.158, .158, .05, 9), 0xb8262f, 0, .195, 0); }
+  const glow = (geo, c, x, y, z) => { const m = add(geo, c, x, y, z); m.material.emissive.setHex(c); m.material.emissiveIntensity = .7; return m; };
+  if (k === 'mohawk') {   // 머리 한가운데를 앞에서 뒤로 세운 뾰족한 머리
+    for (let i = 0; i < 7; i++) { const a = -.5 + i * .33, r = .19, h = .3 - Math.abs(i - 2.5) * .025; const m = add(new THREE.ConeGeometry(.085, h, 4), i % 2 ? 0x1b1b1f : 0x2a2a30, 0, r * Math.cos(a) + h * .4 * Math.cos(a), r * Math.sin(-a) + h * .4 * Math.sin(-a), -a); m.scale.set(.32, 1, 1); }
+  }
+  if (k === 'alien') {   // 머리띠에 달린 더듬이 두 개, 끝에서 초록 불빛
+    add(new THREE.CylinderGeometry(.224, .224, .045, 10, 1, true), 0x55c24a, 0, .11, -.01, -.12, 0, true);
+    for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(.011, .014, .27, 5), 0x3d9a35, s * .135, .33, -.02, 0, -s * .42); glow(new THREE.IcosahedronGeometry(.045, 1), 0x7dff5c, s * .19, .46, -.02); }
+  }
+  if (k === 'fox') {   // 얼굴을 덮는 하얀 여우 가면
+    add(new THREE.SphereGeometry(.236, 8, 6, 0, Math.PI, .3, 2.3), 0xfaf6ee, 0, .005, 0, 0, 0, true).scale.set(1, 1, 1.04);
+    add(new THREE.ConeGeometry(.085, .15, 6), 0xfaf6ee, 0, -.045, .29, Math.PI / 2);
+    add(new THREE.IcosahedronGeometry(.026, 0), 0x26221f, 0, -.045, .365);
+    for (const s of [-1, 1]) {
+      add(new THREE.ConeGeometry(.075, .17, 4), 0xfaf6ee, s * .12, .25, .06, 0, -s * .3);
+      add(new THREE.ConeGeometry(.042, .11, 4), 0xd8303a, s * .123, .235, .09, 0, -s * .3);
+      add(new THREE.BoxGeometry(.085, .024, .02), 0x1d1a18, s * .078, .035, .232, 0, s * .32);   // 눈구멍
+      add(new THREE.BoxGeometry(.075, .016, .02), 0xd8303a, s * .08, .085, .225, 0, s * .45);    // 붉은 무늬
+      add(new THREE.BoxGeometry(.012, .08, .02), 0xd8303a, s * .028, .155, .2, 0, s * .2);
+    }
+  }
+  if (k === 'knight') {   // 서양 판금 투구: 머리를 다 덮고 눈 높이에 가는 틈, 위에 붉은 깃털 장식
+    const metal = m => { m.material.metalness = .18; m.material.roughness = .45; return m; };
+    metal(add(new THREE.CylinderGeometry(.246, .238, .3, 10, 1, true), 0xd3d8df, 0, .015, 0, 0, 0, true));
+    metal(add(new THREE.SphereGeometry(.246, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xd3d8df, 0, .165, 0)).scale.y = .62;
+    metal(add(new THREE.BoxGeometry(.035, .36, .03), 0xbcc2cb, 0, .1, .238, -.08));
+    add(new THREE.BoxGeometry(.32, .03, .03), 0x15161a, 0, .035, .236);
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) add(new THREE.BoxGeometry(.016, .016, .02), 0x15161a, s * (.06 + i * .035), -.06, .232);
+    for (let i = 0; i < 6; i++) add(new THREE.IcosahedronGeometry(.085 - i * .006, 0), i % 2 ? 0xb8262f : 0xd63a3f, 0, .34 + i * .02 - i * i * .009, .08 - i * .075).scale.set(.55, 1.15, 1.4);
+  }
   if (k === 'crown') {
     add(new THREE.CylinderGeometry(.17, .152, .09, 8, 1, true), 0xf2c230, 0, .185, 0, 0, 0, true);
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; add(new THREE.ConeGeometry(.038, .1, 4), 0xf2c230, Math.sin(a) * .162, .275, Math.cos(a) * .162); }
@@ -2599,10 +2629,54 @@ function hatModel(k) {
   }
   return g;
 }
+// 망토: 가슴 뒤 어깨에 걸쳐 늘어진다. 앞은 +z, 몸 뒤는 -z
+function capeModel(k) {
+  const g = new THREE.Group(), mat = (c, metal) => new THREE.MeshStandardMaterial({ color: c, roughness: metal ? .35 : .8, metalness: metal ? .6 : 0, flatShading: true, side: THREE.DoubleSide });
+  const mesh = (geo, m, x = 0, y = 0, z = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; return o; };
+  if (k === 'wings') {
+    // 날개 한 장: 앞쪽은 둥근 윗날, 뒤쪽은 깃털 끝이 톱니처럼 이어진다 (x = 바깥, y = 위)
+    const wingGeo = (sc, n) => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(.13 * sc, .16 * sc); sh.lineTo(.32 * sc, .27 * sc); sh.lineTo(.52 * sc, .29 * sc); sh.lineTo(.72 * sc, .22 * sc);
+      for (let j = 1; j <= n; j++) { const t = j / n, x = .72 + (.1 - .72) * t, y = .22 + (-.5 - .22) * t + Math.sin(t * Math.PI) * .12, nx = x - .05 - .06 * (1 - t), ny = y + .07; sh.lineTo(nx * sc, ny * sc); sh.lineTo(x * sc, y * sc); }
+      sh.lineTo(.02 * sc, -.12 * sc); sh.lineTo(0, 0); return new THREE.ExtrudeGeometry(sh, { depth: .018, bevelEnabled: false }); };
+    const white = mat(0xfbfaf6), cream = mat(0xece7da); white.emissive.setHex(0x2a2a2a); cream.emissive.setHex(0x1e1e1e);
+    g.userData.wings = [-1, 1].map(s => {
+      const root = new THREE.Group(), flap = new THREE.Group(); root.position.set(s * .06, .06, .02); root.add(flap); g.add(root);
+      const big = wingGeo(1, 8), small = wingGeo(.62, 5); if (s < 0) { big.scale(-1, 1, 1); small.scale(-1, 1, 1); }
+      flap.add(mesh(big, white, 0, 0, -.01), mesh(small, cream, s * .02, .03, .012));
+      return { root, flap, s };
+    });
+    return g;
+  }
+  const C = { red: [0xc62f36, 0x9b2129], dark: [0x2a2a31, 0x7a1f28], royal: [0x7d1636, 0xf2c230] }[k] || [0xc62f36, 0x9b2129];
+  // 위는 어깨 너비, 아래로 갈수록 넓어지고 양옆이 몸 쪽으로 감긴다
+  const L = .82, geo = new THREE.PlaneGeometry(1, 1, 4, 6), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = .5 - p.getY(i), w = .36 + .3 * v; p.setXYZ(i, u * w, -v * L, (2 * u) ** 2 * (.07 + .05 * v) + Math.sin(u * 9 + v * 5) * .012 * v); }
+  geo.computeVertexNormals();
+  const sheet = new THREE.Group(); g.add(sheet); g.userData.sheet = sheet;
+  sheet.add(mesh(geo, mat(C[0])));
+  const hem = mesh(new THREE.BoxGeometry(.67, .03, .03), mat(C[1], k === 'royal'), 0, -L, .07); sheet.add(hem);
+  if (k === 'royal') {   // 왕관과 한 벌: 담비털 깃과 금 테두리
+    const fur = mat(0xf7f3ea), dot = mat(0x1b1b1f);
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - .5) * 2.6, x = Math.sin(a) * .2, z = -Math.cos(a) * .09 + .1; g.add(mesh(new THREE.IcosahedronGeometry(.062, 0), fur, x, .02, z)); if (i % 2) g.add(mesh(new THREE.BoxGeometry(.016, .032, .016), dot, x, .03, z - .055)); }
+    for (const s of [-1, 1]) sheet.add(mesh(new THREE.BoxGeometry(.03, L, .02), mat(C[1], true), s * .27, -L / 2, .08, s * .17));
+  } else g.add(mesh(new THREE.CylinderGeometry(.03, .03, .4, 6), mat(C[1]), 0, .01, .03, Math.PI / 2));   // 어깨 끈
+  return g;
+}
+// 모자·망토를 몸에 맞춰 놓는다 (망토는 움직임에 따라 뒤로 휘날린다)
+function fitWear(m, dt = 1 / 60) {
+  const h = m.parts[P.HEAD]; if (m.hatMesh) m.hatMesh.position.set(h[0], h[1], h[2]);
+  const c = m.capeMesh; if (!c) return; const ch = m.parts[P.CHEST]; c.position.set(ch[0], ch[1] + .08, ch[2] - .13);
+  m.capeT = (m.capeT || 0) + dt; const t = m.capeT, run = m.run || 0, amp = m.amp || 0, air = m.air || 0;
+  if (c.userData.sheet) { const want = .08 + amp * .28 + run * .45 + air * .5 + Math.sin(t * (6 + run * 8)) * (.03 + .05 * amp); c.userData.sheet.rotation.x += (want - c.userData.sheet.rotation.x) * Math.min(1, dt * 10); }
+  if (c.userData.wings) for (const w of c.userData.wings) { const fly = air > .3 ? Math.sin(t * 13) * .55 : Math.sin(t * 2.2) * .07, open = .45 + air * .5 - run * .15; w.root.rotation.y = w.s * (1.05 - open); w.flap.rotation.z = w.s * (fly - .1); }
+}
 function dress(m, w) {
   m.wear = World.wearOf(w);
   if (m.hatMesh) { m.group.remove(m.hatMesh); m.hatMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); m.hatMesh = null; }
-  if (m.wear.hat) { m.hatMesh = hatModel(m.wear.hat); m.group.add(m.hatMesh); const h = m.parts[P.HEAD]; m.hatMesh.position.set(h[0], h[1], h[2]); }
+  if (m.wear.hat) { m.hatMesh = hatModel(m.wear.hat); m.group.add(m.hatMesh); }
+  if (m.capeMesh) { m.group.remove(m.capeMesh); m.capeMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); m.capeMesh = null; }
+  if (m.wear.cape) { m.capeMesh = capeModel(m.wear.cape); m.group.add(m.capeMesh); }
+  fitWear(m, 1);
   if (m.wear.top) { if (!m.topMat) { m.topMat = clayMat.clone(); m.topMat.vertexColors = true; } } else m.topMat = null;
   m.sig = null; m.body.mesh.material = m.topMat || clayMat; sculptMan(m);
 }
@@ -3587,7 +3661,7 @@ function draw(dt) {
     if (bmp) { const s = who.hitSide < 0 ? -1 : 1; if (sw === 'slash') { camera.rotateY(.022 * bmp); camera.rotateZ(.03 * bmp); } else if (sw === 'wide') camera.rotateY(.045 * bmp); else if (sw === 'card') camera.rotateY(-.018 * bmp); else if (sw === 'claw') { camera.rotateY(.02 * bmp * s); camera.rotateZ(.02 * bmp * s); } else camera.rotateX(-(sw === 'hammer' ? .03 : sw === 'throw' ? .025 : .014) * bmp); } }
   const pace = first ? Math.max(0, Math.hypot(game.body.vx, game.body.vz) - World.WALK) / (World.RUN - World.WALK) : 0; fast += (Math.min(game.buff && game.buff.k === 'fast' ? 2.2 : 1.2, pace) - fast) * (1 - Math.exp(-dt * 9));   // 달리면 시야가 넓어진다
   const fov = lerp(opt.fov + fast * 12, WEAPONS[game.weapon].zoom || 50, scope); if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  if (first) me.body.mesh.material = unseen; if (first) me.grip.visible = false; me.grip2.visible = !first; for (const q of me.eyes) q.m.visible = !first; if (me.hatMesh) me.hatMesh.visible = !first; me.group.visible = me.alive || me.fallT < 2.4;
+  if (first) me.body.mesh.material = unseen; if (first) me.grip.visible = false; me.grip2.visible = !first; for (const q of me.eyes) q.m.visible = !first; if (me.hatMesh) me.hatMesh.visible = !first; if (me.capeMesh) me.capeMesh.visible = !first; me.group.visible = me.alive || me.fallT < 2.4;
   { const round = !!World.MAPS[space.map].round, on = game.name === 'fight' && game.zone < World.edge(space) - .02; zoneMesh.visible = on && !round; zoneRound.visible = on && round; zoneRound.scale.set(Math.max(.01, game.zone), 1, Math.max(.01, game.zone)); } zoneMesh.scale.set(Math.max(.01, game.zone), 1, Math.max(.01, game.zone));
   if (!playing) me.group.visible = false; renderer.render(scene, camera); if (!playing || shop.on) hero.draw(dt);
   if (first && !(scope > .6 && WEAPONS[game.weapon].zoom)) hands.draw(dt); else if (spy) hands.draw(dt, who);
@@ -3727,7 +3801,7 @@ const hero = (() => {
   const H = Q[P.HEAD]; for (const e of m.eyes) { e.m.position.set(H[0] - .075 * e.s, H[1] + .02, H[2] + .203); e.m.scale.set(1, 1.3, .6); }
   m.group.position.set(0, -.42, 0); m.group.rotation.y = -.45;
   let t = 0, blink = 2; const sitQ = Q.map(p => p.slice());
-  const eyesAt = () => { const H2 = Q[P.HEAD]; for (const e of m.eyes) e.m.position.set(H2[0] - .075 * e.s, H2[1] + .02, H2[2] + .203); if (m.hatMesh) m.hatMesh.position.set(H2[0], H2[1], H2[2]); };
+  const eyesAt = () => { const H2 = Q[P.HEAD]; for (const e of m.eyes) e.m.position.set(H2[0] - .075 * e.s, H2[1] + .02, H2[2] + .203); fitWear(m); };
   const sit = () => { if (!m.emote) return; m.emote = null; sitQ.forEach((p, i) => { Q[i][0] = p[0]; Q[i][1] = p[1]; Q[i][2] = p[2]; }); rock.visible = true; m.grip.visible = true; m.group.position.set(0, -.42, 0); m.group.rotation.set(0, -.45, 0); sculptMan(m); eyesAt(); };
   return {
   wear(w) { const on = m.emote; dress(m, w); m.body.mesh.material = m.topMat || clayMat; if (!on) eyesAt(); },
@@ -3782,7 +3856,7 @@ const win = (() => {
 // ---------- 상점: 모자, 상의, 승리 모션 ----------
 const shop = (() => {
   let tab = 'hat', sel = null, on = false, mode = 'buy';
-  const TABS = [['hat', '모자'], ['win', '승리 모션']];
+  const TABS = [['hat', '모자'], ['cape', '망토'], ['win', '승리 모션']];
   const SW = { red: '#d9443e', blue: '#3b74d6', yellow: '#f2c230', black: '#3a3c43', stripe: 'repeating-linear-gradient(180deg,#2d3f8f 0 4px,#f4f4f6 4px 8px)', rainbow: 'linear-gradient(180deg,#e53935,#f2c230,#43a047,#3b74d6,#8e44ad)' };
   const el = (tag, cls) => { const d = document.createElement(tag); if (cls) d.className = cls; return d; };
   function preview() { const w = { ...looks.wear }; if (sel !== null) w[tab] = sel; hero.wear(w); if (tab === 'win' && sel) hero.play(sel); }
