@@ -15,7 +15,7 @@ const RULES = {
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
-const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower'];   // BOTNO = 봇이 안 줍는 것
+const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'santa'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -307,7 +307,7 @@ function attach(wss, over) {
         let t = null, bd = g.proj.home; for (const o of foes(r, b.by)) if (o !== b.by) { const v = [o.x - b.x, o.y + 1 - b.y, o.z - b.z], d = Math.hypot(...v); if (d < bd && (v[0] * b.vx + v[1] * b.vy + v[2] * b.vz) / d / g.proj.speed > .2 && !World.ray(r.space, a, v.map(q => q / d), d - .3).n) { bd = d; t = v.map(q => q / d); } }
         if (t) { const v = [b.vx, b.vy, b.vz].map((q, i) => q + t[i] * g.proj.speed * .28), l = Math.hypot(...v) / g.proj.speed; [b.vx, b.vy, b.vz] = v.map(q => q / l); all(r, { t: 'bend', id: b.id, o: a.map(n), v: [b.vx, b.vy, b.vz].map(n) }); }
       }
-      if (g.yoyo) { yoyo(r, b, g, a, now); continue; }
+      if (g.yoyo) { yoyo(r, b, g, a, now); if (r.phase !== 'fight') return; continue; }
       if (g.twister) { twister(r, b, g, a, now); continue; }
       World.fly(b, TICK / 1000);
       const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); let t = h.n ? h.t : null, who = null, head = false;
@@ -330,9 +330,10 @@ function attach(wss, over) {
     const s = g.proj.speed, dt = TICK / 1000;
     if (b.back) { const hand = [p.x, p.y + World.gunAt(p), p.z], v = hand.map((q, i) => q - a[i]), d = Math.hypot(...v) || 1e-6; if (d < s * 1.2 * dt + .6) return unshot(r, b); [b.vx, b.vy, b.vz] = v.map(q => q / d * s * 1.2); all(r, { t: 'bend', id: b.id, o: a.map(n), v: [b.vx, b.vy, b.vz].map(n) }); }
     World.fly(b, dt); const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l); b.went = (b.went || 0) + l; b.hit = b.hit || new Set();
+    if (g.wisp && !b.back) { const h = World.ray(r.space, a, d, l); if (h.n || b.went >= g.yoyo) { if (h.n) [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); const i = r.shots.indexOf(b); if (i >= 0) r.shots.splice(i, 1); all(r, { t: 'end', id: b.id, w: 'wisp', x: n(b.x), y: n(b.y), z: n(b.z), c: 0 }); if (p.w === b.w) { p.w = ''; p.ammo = 0; p.pair = null; inv(p); } return; } }
     if (!b.back) { const h = World.ray(r.space, a, d, l); if (h.n) { b.back = true; [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.dmg, b.w, [b.x, b.y, b.z]); } }
     for (const o of foes(r, p)) if (o !== p && !b.hit.has(o.id)) { const q = World.rayBody(a, d, o); if (q && q.t <= l) { b.hit.add(o.id); b.back = true; const src = { x: a[0] - b.vx, z: a[2] - b.vz }; if (!guarded(r, o, src, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 3); hurt(r, o, g.dmg * (q.head ? R.head : 1), p, b.w, q.head); } if (r.phase !== 'fight') return; } }
-    if (b.went >= g.yoyo) b.back = true; if (b.back && !b.turned) { b.turned = true; b.hit.clear(); }
+    if (b.went >= g.yoyo) b.back = true; if (b.back && !b.turned) { b.turned = true; if (!g.wisp) b.hit.clear(); }
   }
   // 토네이도: 바닥을 타고 천천히 나아가며 닿는 사람을 하늘로 띄운다
   function twister(r, b, g, a, now) {
@@ -413,6 +414,19 @@ function attach(wss, over) {
     }
     const me = from(r, p, m), eye = [me.x, me.y + World.eye(me), me.z], gun = [me.x, me.y + World.gunAt(me), me.z];
     if (g.yoyo && r.shots.some(b => b.by === p && b.w === w)) return;   // 요요는 돌아와야 다시 던진다
+    if (g.santa) {   // 내가 보는 방향으로 썰매가 조준한 곳 위를 지나가며 줄줄이 폭격
+      const S = g.santa, look = World.dir(m.yaw, m.pt), h = World.ray(r.space, eye, look, 70), at = eye.map((q, k) => q + look[k] * (h.n ? h.t : 30)), l = Math.hypot(look[0], look[2]) || 1, dx = look[0] / l, dz = look[2] / l, L = 34, H = 17;
+      all(r, { t: 'santa', id: p.id, ms: S.fly, a: [n(at[0] - dx * L), n(at[2] - dz * L)], b: [n(at[0] + dx * L), n(at[2] + dz * L)], h: H }); spend(r, p);
+      for (let k = 0; k < S.bombs; k++) {
+        const s = -S.len / 2 + S.len * k / (S.bombs - 1), u = .5 + s / (2 * L), j = (Math.random() - .5) * 3, x = at[0] + dx * s - dz * j, z = at[2] + dz * s + dx * j;
+        setTimeout(() => {
+          if (r.phase !== 'fight') return; const f = World.floorAt(r.space, x, z, H), ms = Math.round((H - Math.max(f, -3)) / S.fall * 1000);
+          all(r, { t: 'gdrop', x: n(x), z: n(z), y0: H, y1: n(Math.max(f, -3)), ms });
+          setTimeout(() => { if (r.phase !== 'fight' || f < -5) return; all(r, { t: 'end', id: 0, w: 'santa', x: n(x), y: n(f + .4), z: n(z), c: 1 }); explode(r, r.players.has(p.id) ? p : null, 'santa', g, [x, f + .4, z], 1); }, ms);
+        }, Math.round(u * S.fly));
+      }
+      return;
+    }
     if (g.meteor) {   // 조준한 곳(없으면 앞쪽 멀리) 바닥으로 운석이 떨어진다
       const look = World.dir(m.yaw, m.pt), h = World.ray(r.space, eye, look, 70), at = eye.map((q, k) => q + look[k] * (h.n ? h.t : 40));
       if (!h.n) { const f = World.floorAt(r.space, at[0], at[2], at[1] + .5); at[1] = f > -5 ? f : 0; }
