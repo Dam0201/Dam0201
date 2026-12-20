@@ -317,7 +317,7 @@ const World = (() => {
   const makeBody = (x, y, z) => ({ sink: 0, x, y, z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true, h: H, sl: 0, rest: 0, sx: 0, sz: 0, duckHeld: false, wantSlide: false, climb: null, noClimb: 0, jumpHeld: false, climbing: 0 });
   // i: { f 앞, s 오른쪽 (-1~1), yaw, jump, run, slow, duck 앉기, mul 빠르기 배율, grip 벽 타는 빠르기 배율 }
   function step(space, p, i, dt) {
-    const press = i.jump && !p.jumpHeld; p.jumpHeld = !!i.jump;
+    const press = i.jump && !p.jumpHeld; p.jumpHeld = !!i.jump; const was = p.ground;
     if (i.duck && !p.duckHeld) p.wantSlide = true; if (!i.duck) p.wantSlide = false; p.duckHeld = !!i.duck; p.rest = Math.max(0, p.rest - dt);
     p.noClimb = Math.max(0, p.noClimb - dt); p.climbing = 0;
     const sy = Math.sin(i.yaw), cy = Math.cos(i.yaw), sea = seaOf(space), goo = sea !== undefined && p.y < sea - .02; p.goo = goo; p.wetY = goo ? sea : undefined; if (goo) p.climb = null; const cold = !!(space.lakes && space.lakes.length) && inWater(space, p); p.cold = cold;   // 초코에 빠지면 아무것도 못 붙잡는다
@@ -373,6 +373,8 @@ const World = (() => {
     const want = p.vy * dt, got = slide(space, p, 1, want);
     p.ground = want < 0 && got > want + 1e-7;
     if (got !== want) p.vy = 0;
+    // 땅에 붙어 걷다가 낮은 턱을 내려가면 떨어지지 않고 바로 내려선다 (언덕·계단을 내려갈 때 몸이 뜨지 않게)
+    if (was && !p.ground && !press && p.vy <= 0 && !goo && !p.climb && !(p.bt > 0)) { const t = { x: p.x, y: p.y, z: p.z, h: p.h, big: p.big }, d = slide(space, t, 1, -STEP); if (d > -STEP + 1e-6) { p.y = t.y; p.ground = true; p.vy = 0; } }
     if (space.snow.length || p.sink) sinkIn(space, p, dt);
     if (space.jelly.length) {
       p.jt = Math.max(0, (p.jt || 0) - dt); const j = !(p.jt > 0) && jellyHit(space, p);
