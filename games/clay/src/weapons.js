@@ -70,6 +70,7 @@ const WEAPONS = {
   recorder: { n: 3, name: '리코더', dmg: 20, gap: 400, melee: 2, move: 1.1, push: 3, wall: 14, tip: '때릴 때마다 고운 소리가 나요' },
   trip: { n: 3, name: '환각탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 16, lift: 3, grav: 17 }, trip: { ms: 6000, r: 3.2 }, tip: '맞은 사람은 한동안 방향키가 거꾸로 돼요' },
   scythe: { n: 3, name: '낫', dmg: 62, gap: 1250, melee: 4, sweep: true, push: 5, wall: 50, move: .95, tip: '길게 휘둘러 앞의 모두를 베요' },
+  flail: { n: 3, name: '철퇴', dmg: 70, gap: 900, swing: true, proj: { speed: 17, lift: 3.5, grav: 20 }, flail: { len: 10 }, move: .8, push: 9, lift: 2.5, wall: 80, tip: '가시 쇠공을 던져 때려요. 던진 쇠공은 다시 주워야 해요' },
   wisp: { n: 3, name: '도깨비불', dmg: 32, gap: 650, swing: true, proj: { speed: 24, grav: 0, lift: 0 }, yoyo: 26, wisp: true, tip: '던져서 맞히면 손으로 돌아와요. 빗나가면 사라져요' },
   santa: { n: 3, name: '산타 폭격', dmg: 45, gap: 1000, ammo: 1, swing: true, santa: { bombs: 14, len: 26, fly: 3600, fall: 16 }, boom: { radius: 3.5, smash: 2.2, push: 9 }, tip: '조준한 곳 위로 산타가 날아와 선물 폭탄을 줄줄이 떨궈요' },
   meteor: { n: 1.5, name: '메테오', dmg: 170, gap: 1000, ammo: 1, swing: true, meteor: 1800, boom: { radius: 9, smash: 6, push: 16 }, tip: '조준한 곳에 거대한 운석이 떨어져요. 나도 조심' },

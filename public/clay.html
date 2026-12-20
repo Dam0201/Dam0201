@@ -255,6 +255,7 @@ const WEAPONS = {
   recorder: { n: 3, name: '리코더', dmg: 20, gap: 400, melee: 2, move: 1.1, push: 3, wall: 14, tip: '때릴 때마다 고운 소리가 나요' },
   trip: { n: 3, name: '환각탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 16, lift: 3, grav: 17 }, trip: { ms: 6000, r: 3.2 }, tip: '맞은 사람은 한동안 방향키가 거꾸로 돼요' },
   scythe: { n: 3, name: '낫', dmg: 62, gap: 1250, melee: 4, sweep: true, push: 5, wall: 50, move: .95, tip: '길게 휘둘러 앞의 모두를 베요' },
+  flail: { n: 3, name: '철퇴', dmg: 70, gap: 900, swing: true, proj: { speed: 17, lift: 3.5, grav: 20 }, flail: { len: 10 }, move: .8, push: 9, lift: 2.5, wall: 80, tip: '가시 쇠공을 던져 때려요. 던진 쇠공은 다시 주워야 해요' },
   wisp: { n: 3, name: '도깨비불', dmg: 32, gap: 650, swing: true, proj: { speed: 24, grav: 0, lift: 0 }, yoyo: 26, wisp: true, tip: '던져서 맞히면 손으로 돌아와요. 빗나가면 사라져요' },
   santa: { n: 3, name: '산타 폭격', dmg: 45, gap: 1000, ammo: 1, swing: true, santa: { bombs: 14, len: 26, fly: 3600, fall: 16 }, boom: { radius: 3.5, smash: 2.2, push: 9 }, tip: '조준한 곳 위로 산타가 날아와 선물 폭탄을 줄줄이 떨궈요' },
   meteor: { n: 1.5, name: '메테오', dmg: 170, gap: 1000, ammo: 1, swing: true, meteor: 1800, boom: { radius: 9, smash: 6, push: 16 }, tip: '조준한 곳에 거대한 운석이 떨어져요. 나도 조심' },
@@ -786,7 +787,7 @@ const RULES = {
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
-const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'santa'];   // BOTNO = 봇이 안 줍는 것
+const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -1087,10 +1088,11 @@ function attach(wss, over) {
         const c = [o.x, o.y + hy * (o.big || 1), o.z], s = Math.max(0, Math.min(l, (c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1] + (c[2] - a[2]) * d[2]));
         if (Math.hypot(a[0] + d[0] * s - c[0], a[1] + d[1] * s - c[1], a[2] + d[2] * s - c[2]) < g.proj.fat + .3 && s < (t === null ? l : t)) { t = s; who = o; head = false; }
       }
+      if (t === null && g.flail && Math.hypot(b.x - b.by.x, b.z - b.by.z) > g.flail.len) t = l;   // 사슬 끝까지 가면 거기 떨어진다
       if (t === null && b.y > -14 && now < b.end) continue;
       r.shots.splice(r.shots.indexOf(b), 1);
       if (t === null && g.open && b.y > -4) t = l;   // 블랙홀은 어느 만큼 날면 허공에서도 열린다
-      if (t === null) { all(r, { t: 'end', id: b.id, w: '' }); if (g.back) drop(r, b.w, b.x, 1, b.z, 1); continue; }   // 섬 밖으로 떨어짐 (도끼는 가장자리로 돌아온다)
+      if (t === null) { all(r, { t: 'end', id: b.id, w: '' }); if (g.flail) ballAt(r, b.by, null); if (g.back) drop(r, b.w, b.x, 1, b.z, 1); continue; }   // 섬 밖으로 떨어짐 (도끼는 가장자리로 돌아온다)
       land(r, b, g, a.map((q, i) => q + d[i] * Math.max(0, t - .05)), who, head, who ? 0 : h.id); if (r.phase !== 'fight') return;
     }
   }
@@ -1115,8 +1117,21 @@ function attach(wss, over) {
     b.hit = b.hit || {};
     for (const o of foes(r, b.by)) if (o !== b.by && Math.hypot(o.x - b.x, o.z - b.z) < T.r && o.y > b.y - 1 && o.y < b.y + 2.6 && (b.hit[o.id] || 0) < now) { b.hit[o.id] = now + 800; if (o.body) o.body.vy = 0; knock(r, o, Math.atan2(b.vx, b.vz), T.push || 3, T.lift, 1.3); hurt(r, o, g.dmg, b.by, b.w); if (r.phase !== 'fight') return; }
   }
+  function ballAt(r, p, at, pick) { p.ball = at ? { x: at[0], y: at[1], z: at[2] } : null; all(r, at ? { t: 'ball', id: p.id, x: n(at[0]), y: n(at[1]), z: n(at[2]) } : { t: 'ball', id: p.id, pick: pick ? 1 : 0 }); }
+  // 쇠공: 다가가면 줍고, 사슬보다 멀어지면 끌려온다. 철퇴를 놓거나 쓰러지면 사라진다
+  function balls(r) {
+    for (const p of r.players.values()) { const b = p.ball; if (!b || b.fly) continue; const L = W.flail.flail.len;
+      if (r.phase !== 'fight' || !p.alive || p.w !== 'flail') { ballAt(r, p, null); continue; }
+      const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < 1.5 && Math.abs(p.y - b.y) < 2.4) { ballAt(r, p, null, true); continue; }
+      if (d > L) { const k = (d - L + .05) / d, x = b.x + (p.x - b.x) * k, z = b.z + (p.z - b.z) * k, f = World.floorAt(r.space, x, z, Math.max(b.y, p.y) + 1); ballAt(r, p, [x, f > -5 ? f : p.y, z]); }
+    }
+  }
   function land(r, b, g, [x, y, z], who, head, id) {
     const now = Date.now(); all(r, { t: 'end', id: b.id, w: b.w, x: n(x), y: n(y), z: n(z), c: b.c });
+    if (g.flail) {   // 쇠공: 맞으면 크게 다치고 날아간다. 그 자리에 떨어져 주워야 한다
+      const p = b.by; if (who) { if (!guarded(r, who, { x: x - b.vx, z: z - b.vz }, g.dmg)) { knock(r, who, Math.atan2(b.vx, b.vz), g.push, g.lift); hurt(r, who, g.dmg * (head ? R.head : 1), p, b.w, head); } } else if (id) hitBlock(r, id, g.wall, b.w, [x, y, z]);
+      const f = World.floorAt(r.space, x, z, y + .5); if (r.players.has(p.id)) ballAt(r, p, f > -5 ? [x, f, z] : [p.x, p.y, p.z]); return;
+    }
     if (g.field) { const f = { id: r.uid++, kind: g.field.kind, x, y: g.field.kind === 'hole' ? Math.max(y, 1.3) : Math.max(World.floorAt(r.space, x, z, y + .3), -2), z, r: g.field.r, until: now + g.field.ms, next: now, by: b.by, w: b.w }; r.fields.push(f); all(r, fcard(f, now)); return; }
     if (b.w === 'flash') {
       for (const o of alive(r)) {
@@ -1185,6 +1200,7 @@ function attach(wss, over) {
     }
     const me = from(r, p, m), eye = [me.x, me.y + World.eye(me), me.z], gun = [me.x, me.y + World.gunAt(me), me.z];
     if (g.yoyo && r.shots.some(b => b.by === p && b.w === w)) return;   // 요요는 돌아와야 다시 던진다
+    if (g.flail) { if (p.ball) return; p.ball = { fly: 1 }; }   // 쇠공은 던지면 주워 와야 다시 던진다
     if (g.santa) {   // 내가 보는 방향으로 썰매가 조준한 곳 위를 지나가며 줄줄이 폭격
       const S = g.santa, look = World.dir(m.yaw, m.pt), h = World.ray(r.space, eye, look, 70), at = eye.map((q, k) => q + look[k] * (h.n ? h.t : 30)), l = Math.hypot(look[0], look[2]) || 1, dx = look[0] / l, dz = look[2] / l, L = 34, H = 17;
       all(r, { t: 'santa', id: p.id, ms: S.fly, a: [n(at[0] - dx * L), n(at[2] - dz * L)], b: [n(at[0] + dx * L), n(at[2] + dz * L)], h: H }); spend(r, p);
@@ -1418,7 +1434,7 @@ function attach(wss, over) {
     if (r.phase === 'fight') {
       for (const p of people(r)) if (p.nap && now > p.ice) p.nap = false;
       for (const p of people(r)) if (p.buff && (now > p.buff.until || !p.alive)) buff(r, p, '');
-      flyShots(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
+      flyShots(r); balls(r); if (r.phase === 'fight') hazards(r, now); if (r.phase === 'fight') petsGo(r, now); if (r.phase !== 'fight') sweep(r);
       if (now > r.nextDrop) { r.nextDrop = now + r.set.dropEvery; if (r.items.size < R.dropMax) dropRandom(r); }
       for (const p of alive(r)) if (!p.heldBy) for (const i of [...r.items.values()]) if (near(i, p, .8) && wants(i, p) && !(i.no === p.id && now < i.noUntil)) take(r, i, p);
       { const E = World.edge(r.space), m = Math.min(E, R.zoneMin); r.zone = m + (E - m) * Math.max(0, Math.min(1, 1 - (now - r.started - r.set.zoneAt) / R.zoneTime)); }   // 끝까지 좁아져도 가운데 반지름 5m 는 남는다
@@ -1680,6 +1696,7 @@ const pistolish = (g, slide, panel) => {
 };
 const grips = g => part(g, M.dark, .045, .12, .055, 0, 0, 0, .2);
 const cardFace = g => part(g, M.white, .25, .36, .012, 0, .12, .03);
+const LAMPGLASS = mat(0xfff3cf, .2), FLAILWOOD = mat(0x7a4426), FLAILSTRAP = mat(0x6a4024, .8), FLAILGRIP = mat(0xcdb68c, .9), IRON = mat(0x85878c, .42);
 const MODELS = {
   pistol: g => pistolish(g, M.dark, M.wood),
   dual: g => pistolish(g, M.steel, M.poly),
@@ -1788,6 +1805,9 @@ const MODELS = {
   trip: g => { blob(g, M.purple, .075, 0, .06, 0); for (const [c, y] of [[M.pink, .03], [M.cyan, .07], [M.yellow, .11]]) geoAdd(g, new THREE.TorusGeometry(.068, .012, 6, 18), c, 0, y, 0, Math.PI / 2); part(g, M.dark, .05, .04, .05, 0, .15, 0); part(g, M.white, .015, .06, .015, .025, .19, 0, 0, 0, .3); },
   scythe: g => { tube(g, M.wood, .021, .024, 1.55, 0, 0, .5); part(g, M.wood, .03, .13, .03, 0, .065, .42); tube(g, M.dark, .03, .03, .07, 0, 0, 1.22);
     prof(g, M.steel, [[1.2, .03], [1.27, -.06], [1.27, -.25], [1.2, -.48], [1.06, -.68], [.92, -.76], [1.02, -.6], [1.12, -.42], [1.16, -.22], [1.16, -.05], [1.16, .03]], .012, 0, 0, 0, .002); prof(g, M.dark, [[1.22, -.04], [1.25, -.2], [1.22, -.36], [1.18, -.36], [1.2, -.2], [1.19, -.04]], .018, 0, 0, 0, 0); },
+  flail: g => { flailHandle(g); flailChain(g, [0, -.01, .63], [0, -.5, .7], 9); flailBall(g, 0, -.62, .7, .085); },
+  flailH: g => { flailHandle(g); flailChain(g, [0, -.01, .63], [0, -.16, .65], 3); },
+  flailB: g => { flailBall(g, 0, 0, 0, .12); flailChain(g, [0, .12, 0], [0, .34, 0], 3); },
   wisp: g => { const core = new THREE.MeshBasicMaterial({ color: 0xd8fbff }), mid = new THREE.MeshBasicMaterial({ color: 0x5fe0ff, transparent: true, opacity: .75, depthWrite: false }), out = new THREE.MeshBasicMaterial({ color: 0x2f7bff, transparent: true, opacity: .35, depthWrite: false });
     for (const [mt, r, h] of [[out, .14, .42], [mid, .1, .32], [core, .055, .2]]) { geoAdd(g, new THREE.IcosahedronGeometry(r, 1), mt, 0, .08, 0); geoAdd(g, new THREE.ConeGeometry(r * .92, h, 7), mt, 0, .08 + h / 2 + r * .3, 0); } },
   santa: g => { part(g, M.red, .3, .26, .3, 0, .13, 0); part(g, M.gold, .32, .27, .06, 0, .13, 0); part(g, M.gold, .06, .27, .32, 0, .13, 0); part(g, M.red, .33, .05, .33, 0, .28, 0); for (const s of [-1, 1]) blob(g, M.gold, .05, s * .05, .32, 0).scale.set(1.2, .8, .6); },
@@ -1796,13 +1816,25 @@ const MODELS = {
     geoAdd(g, new THREE.TorusGeometry(.17, .014, 6, 26), M.white, 0, .1, .14); geoAdd(g, new THREE.TorusGeometry(.17, .01, 6, 26), M.white, 0, .1, .08); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; rod(g, M.white, [0, .1, .155], [Math.sin(a) * .17, .1 + Math.cos(a) * .17, .14], .005); } },
   mine: g => { geoAdd(g, new THREE.CylinderGeometry(.15, .17, .055, 14), M.green, 0, .03, 0); geoAdd(g, new THREE.CylinderGeometry(.08, .1, .03, 12), M.dark, 0, .07, 0); blob(g, M.red, .022, 0, .09, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; part(g, M.dark, .03, .02, .03, Math.sin(a) * .15, .03, Math.cos(a) * .15); } },
   crowbar: g => { tube(g, M.red, .016, .016, .72, 0, 0, .25); rod(g, M.red, [0, 0, .6], [0, .07, .67], .016); rod(g, M.red, [0, .07, .67], [0, .13, .64], .016); rod(g, M.red, [0, 0, -.1], [0, -.05, -.15], .016); part(g, M.dark, .036, .008, .05, 0, -.06, -.16, .7); },
-  lamp: g => { tube(g, M.dark, .036, .05, 2.3, 0, 0, .95); tube(g, M.dark, .09, .09, .05, 0, 0, -.2); for (const z of [.3, .9, 1.5]) tube(g, M.mid, .045, .045, .03, 0, 0, z); rod(g, M.dark, [0, 0, 2.08], [0, .2, 2.2], .03); rod(g, M.dark, [0, .2, 2.2], [0, .22, 2.45], .03);
-    part(g, M.dark, .2, .08, .3, 0, .2, 2.5); part(g, M.yellow, .15, .03, .22, 0, .15, 2.5); },
+  lamp: g => { const P = M.black, GL = LAMPGLASS;
+    tube(g, P, .062, .058, .5, 0, 0, .03); tube(g, P, .072, .072, .04, 0, 0, -.2); tube(g, P, .066, .066, .025, 0, 0, .1); tube(g, P, .058, .034, .12, 0, 0, .34); tube(g, P, .034, .03, 1.78, 0, 0, 1.29);
+    tube(g, P, .045, .045, .03, 0, 0, 2.16); tube(g, P, .034, .05, .06, 0, 0, 2.21); blob(g, P, .05, 0, 0, 2.25);
+    tube(g, GL, .055, .14, .26, 0, 0, 2.39, 8); tube(g, P, .06, .06, .02, 0, 0, 2.26, 8); tube(g, P, .15, .15, .022, 0, 0, 2.52, 8);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, c = Math.cos(a), sn = Math.sin(a); rod(g, P, [c * .058, sn * .058, 2.27], [c * .145, sn * .145, 2.52], .008, 5); }
+    tube(g, P, .165, .03, .14, 0, 0, 2.6, 8); tube(g, P, .17, .17, .015, 0, 0, 2.532, 8); blob(g, P, .028, 0, 0, 2.69); tube(g, P, .006, .016, .07, 0, 0, 2.73, 6); },
   rock: g => { geoAdd(g, new THREE.IcosahedronGeometry(.3, 0), M.mid, 0, .12, .14); geoAdd(g, new THREE.IcosahedronGeometry(.17, 0), M.mid, .14, .2, .02, .5, .3, 0); geoAdd(g, new THREE.IcosahedronGeometry(.15, 0), M.dark, -.12, .02, .26, .2, .7, 0); },
   hammer: g => { part(g, M.wood, .035, .34, .035, 0, .12, 0); part(g, M.mid, .09, .09, .2, 0, .3, .02); },
   arrow: g => { tube(g, M.wood, .012, .012, .6, 0, 0, 0, 6); part(g, M.steel, .035, .035, .08, 0, 0, .32); part(g, M.red, .07, .01, .1, 0, 0, -.28); part(g, M.red, .01, .07, .1, 0, 0, -.28); },
   missile: g => { tube(g, M.red, .06, .06, .34, 0, 0, 0); geoAdd(g, new THREE.ConeGeometry(.06, .14, 12), M.white, 0, 0, .24, Math.PI / 2); part(g, M.dark, .2, .015, .1, 0, 0, -.14); part(g, M.dark, .015, .2, .1, 0, 0, -.14); }
 };
+function flailHandle(g) {
+  tube(g, FLAILWOOD, .03, .027, .66, 0, 0, .2, 10); tube(g, FLAILGRIP, .033, .033, .15, 0, 0, -.05, 10); for (const z of [-.1, -.06, -.02, .02]) tube(g, FLAILGRIP, .035, .035, .012, 0, 0, z, 10);
+  tube(g, IRON, .036, .036, .025, 0, 0, -.135, 10); for (let i = 0; i < 22; i++) { const t = i / 21, a = t * Math.PI * 4.2, z = .05 + t * .42; part(g, FLAILSTRAP, .006, .03, .026, Math.cos(a) * .029, Math.sin(a) * .029, z, .5, 0, a); }
+  tube(g, IRON, .033, .03, .09, 0, 0, .56, 10); blob(g, IRON, .03, 0, 0, .6);
+}
+function flailChain(g, a, b, n) { for (let i = 0; i < n; i++) { const t = (i + .5) / n, l = geoAdd(g, new THREE.TorusGeometry(.026, .007, 5, 10), IRON, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); l.scale.set(1, 1.5, 1); l.rotation.set(0, i % 2 ? Math.PI / 2 : 0, 0); } }
+function flailBall(g, x, y, z, r) { geoAdd(g, new THREE.IcosahedronGeometry(r, 1), IRON, x, y, z); const d = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [.6, .6, .6], [-.6, .6, -.6], [.6, -.6, -.6], [-.6, -.6, .6]];
+  for (const v of d) { const l = Math.hypot(...v), u = v.map(q => q / l), c = new THREE.Mesh(new THREE.ConeGeometry(r * .32, r * .75, 6), IRON); c.position.set(x + u[0] * r * 1.2, y + u[1] * r * 1.2, z + u[2] * r * 1.2); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...u)); g.add(c); } }
 function gunParts(w) { if (!MODELS[w]) return null; const g = new THREE.Group(); MODELS[w](g); return g; }
 // 총구까지의 거리
 const LEN = { blower: .3, revolver: .66, crossbow: .5, pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, portal: .38, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5, paint: .46 };
@@ -2282,7 +2314,7 @@ const coins = (() => {
 // ---------- 날아가는 무기 (맞는 건 서버가 정하고, 여기선 같은 길로 날아가는 모습만) ----------
 const shots = (() => {
   const map = new Map(), balls = [], darts = [], geo = new THREE.SphereGeometry(1, 24, 16), glow = {}; let fake = -1;
-  const LOOK = { fan: 'tornado', grenade: 'shell', bow: 'arrow', crossbow: 'arrow', rocket: 'missile' }, ORB = { staff: [0x9a5be0, .16], cannon: [0x37c7e8, .3], ice: [0x8fdcff, .14], sleep: [0xb48cff, .09], paint: [0xff4f9a, .085], hole: [0x160a26, .32] };
+  const LOOK = { flail: 'flailB', fan: 'tornado', grenade: 'shell', bow: 'arrow', crossbow: 'arrow', rocket: 'missile' }, ORB = { staff: [0x9a5be0, .16], cannon: [0x37c7e8, .3], ice: [0x8fdcff, .14], sleep: [0xb48cff, .09], paint: [0xff4f9a, .085], hole: [0x160a26, .32] };
   const wind = new THREE.MeshLambertMaterial({ color: 0xe6edf3, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
   const make = (w, c) => {
     if (w === 'fan') { const g = new THREE.Group(); for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(.18 + i * i * .028, .05 + i * .012, 6, 18), wind); m.rotation.x = Math.PI / 2; m.position.set(Math.sin(i * 1.7) * .08 * i / 6, .15 + i * .36, Math.cos(i * 1.7) * .08 * i / 6); g.add(m); } return g; }
@@ -2307,6 +2339,7 @@ const shots = (() => {
     end(m) {
       const b = map.get(m.id); if (b) { gone(b); map.delete(m.id); } const { w, x, y, z } = m, g = WEAPONS[w]; if (!g) return;
       const far = Math.hypot(x - me.x, y - me.y, z - me.z);
+      if (w === 'flail') { fx.burst(x, y, z, '#9a8f84', 12, .12, 3); sound.play('land', x, y, z); game.quake(Math.hypot(x - me.x, z - me.z) * 4 + 2); return; }
       if (w === 'wisp') { fx.burst(x, y + .2, z, '#7fe8ff', 14, .1, 2.5); fx.burst(x, y + .2, z, '#2f6bff', 8, .14, 1.5); sound.play('wispOut', x, y, z); return; }
       if (w === 'santa') { game.quake(Math.hypot(x - me.x, z - me.z) * 1.2 + 1); for (const c of ['#ff4a4a', '#ffd23a', '#ffffff', '#3fbf5f']) fx.burst(x, y + .5, z, c, 8, .14, 5); }
       if (w === 'meteor') { game.quake(Math.hypot(x - me.x, z - me.z) * .4); for (const c of ['#ff7a1a', '#ffd23a', '#5a4a44', '#3b3232']) fx.burst(x, y + 1, z, c, 26, .3, 9); fx.ring(x, y, z, 12, 0xff9a4a); sound.play('meteorHit', x, y, z); }
@@ -2341,6 +2374,27 @@ const shots = (() => {
   };
 })();
 
+// ---------- 철퇴: 던진 쇠공이 바닥에 놓여 있고 손까지 사슬이 늘어진다 ----------
+const flails = (() => {
+  const map = new Map(), linkGeo = new THREE.TorusGeometry(.026, .007, 5, 10), linkMat = new THREE.MeshStandardMaterial({ color: 0x8a8c91, roughness: .4, metalness: .35 }), N = 26, v = new THREE.Vector3(), r = new THREE.Vector3();
+  return {
+    set(owner, m) {
+      let f = map.get(m.id); if (m.x === undefined) { if (f) { scene.remove(f.g); map.delete(m.id); } if (owner) owner.ballOut = false; return; }
+      if (!f) { const g = new THREE.Group(), ball = gunModel('flailB'); ball.scale.setScalar(1.2); ball.children.forEach(c => c.castShadow = true); g.add(ball); const links = []; for (let i = 0; i < N; i++) { const l = new THREE.Mesh(linkGeo, linkMat); l.scale.set(1, 1.5, 1); g.add(l); links.push(l); } scene.add(g); f = { g, ball, links, owner }; map.set(m.id, f); }
+      f.ball.position.set(m.x, m.y + .15, m.z); if (owner) owner.ballOut = true; f.owner = owner;
+    },
+    clear() { for (const f of map.values()) scene.remove(f.g); map.clear(); },
+    draw() {
+      for (const f of map.values()) {
+        const o = f.owner; if (!o) continue; let a;
+        if (o === me && !o.spy) { camera.getWorldDirection(v); r.set(-v.z, 0, v.x).normalize(); a = [camera.position.x + v.x * .75 + r.x * .3, camera.position.y - .42, camera.position.z + v.z * .75 + r.z * .3]; }
+        else a = [o.x, o.y + 1.05, o.z];
+        const b = [f.ball.position.x, f.ball.position.y + .15, f.ball.position.z], d = Math.hypot(b[0] - a[0], b[2] - a[2]), sag = Math.max(.15, (10.5 - d) * .12);
+        f.links.forEach((l, i) => { const t = (i + .5) / N; l.position.set(a[0] + (b[0] - a[0]) * t, Math.max(f.ball.position.y - .1, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t)), a[2] + (b[2] - a[2]) * t); l.rotation.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]) + (i % 2 ? Math.PI / 2 : 0), Math.PI / 2); });
+      }
+    }
+  };
+})();
 // ---------- 산타 폭격 ----------
 const santaSky = (() => {
   const m = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7, flatShading: true }), RED = m(0xd23a3a), WHITE = m(0xf6f6f2), SKIN = m(0xf2c7a5), BLACK = m(0x26262b), BROWN = m(0x8a5a36), DARK = m(0x5b3a22), GOLD = m(0xe0b040), NOSE = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
@@ -2529,7 +2583,7 @@ const sound = (() => {
     beep: [.1, () => tone(660, 660, .12, .35, 'triangle')], go: [.4, () => { tone(990, 990, .45, .4, 'triangle'); tone(1485, 1485, .45, .2, 'triangle'); }], win: [.4, () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .35, .4, 'triangle', i * .12))], die: [.4, () => { tone(400, 70, .55, .5, 'triangle'); hiss('lowpass', 900, 150, .7, .3, .5); }]
   };
   const MELODY = [440, 523.25, 587.33, 659.25, 587.33, 523.25, 440, 392, 440, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440]; let melody = 0;
-  const SAME = { greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', meteor: 'magic', santa: 'magic', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
+  const SAME = { greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
   const at = new THREE.Vector3(), LOUD = { pistol: 1, smg: 1, shotgun: 1, sniper: 1, boom: .3, giant: .3, rocket: 1, rifle: 1, heavy: 1, minigun: 1, dual: 1, bayonet: 1, vector: 1, laser: 1, cannon: 1, bang: 1 };
   return {
     wake, toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : .76 * vm; return muted; },
@@ -2578,7 +2632,7 @@ function removeMan(m) { scene.remove(m.group); for (const q of [m.hatMesh, m.cap
 const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
 const turn = (m, to, rate) => { m.yaw += angle(to - m.yaw) * (1 - Math.exp(-DT * rate)); };
 // 휘두르는 모양: 베기, 크게 돌려 치기, 던지기 (나머지는 찌르기)
-const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw', greatsword: 'wide', scythe: 'wide', lamp: 'slash', crowbar: 'slash', recorder: 'slash', meteor: 'throw', mine: 'throw', santa: 'throw', wisp: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && w !== 'fan';
+const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw', greatsword: 'wide', scythe: 'wide', lamp: 'slash', crowbar: 'slash', recorder: 'slash', meteor: 'throw', mine: 'throw', santa: 'throw', wisp: 'throw', flail: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && w !== 'fan';
 const swingTime = w => { const g = WEAPONS[w] || {}; return g.hand ? .34 : g.melee && !g.pose ? Math.max(.16, Math.min(.46, g.gap * .00075)) : HIT; };
 // 휘두르는 손이 지나는 길: 시작 → 끝, 가운데에서 앞으로 부푼다 (바깥쪽, 위, 앞)
 const PATH = { slash: [[.34, .36, -.08], [-.2, -.3, .3], [.02, .04, .26]], wide: [[.46, .02, -.16], [-.34, -.04, .16], [0, 0, .36]], throw: [[.27, .36, -.2], [.06, -.12, .42], [0, .16, .1]], card: [[-.12, .02, .16], [.46, .02, .34], [0, .04, .16]] };
@@ -2749,7 +2803,8 @@ function place(m, dt) {
   m.breath = (m.breath || Math.random() * 6) + dt * 2.2; const st = m.alive && !m.frozen ? Math.max(-.04, Math.min(.07, m.vy * .008)) * m.air - .08 * Math.sin(Math.PI * m.land) + .007 * Math.sin(m.breath) * (1 - m.amp) : 0;
   m.size = m.size || 1; m.size += ((m.bigTo || 1) - m.size) * (1 - Math.exp(-dt * 7)); if (Math.abs(m.size - (m.bigTo || 1)) < .002) m.size = m.bigTo || 1; m.big = m.size;   // 버섯: 커지고 작아지기
   m.group.scale.set((1 - st * .5) * (1 - end) * m.size, ((1 + st) * (1 - end) + .0001) * m.size, (1 - st * .5) * (1 - end) * m.size);
-  if (m.shown !== m.weapon) { m.shown = m.weapon; for (const q of [m.grip, m.grip2]) { while (q.children.length) q.remove(q.children[0]); if (q === m.grip || (WEAPONS[m.weapon] || {}).two) { const g = gunModel(m.weapon); if (g) q.add(g); } } }
+  const look = m.weapon === 'flail' && m.ballOut ? 'flailH' : m.weapon;
+  if (m.shown !== look) { m.shown = look; for (const q of [m.grip, m.grip2]) { while (q.children.length) q.remove(q.children[0]); if (q === m.grip || (WEAPONS[m.weapon] || {}).two) { const g = gunModel(look); if (g) q.add(g); } } }
   const hr = m.parts[P.RH]; m.grip.position.set(hr[0], hr[1] + .02, hr[2] + .02); const hw = m.hit < 1 ? swingOf(m.weapon) : '', ho = Math.max(0, Math.min(1, (m.hit - .14) / .3)), he = m.hit < .12 ? m.hit / .12 : m.hit > .7 ? (1 - m.hit) / .3 : 1, rest = m.weapon === 'fist' || m.weapon === 'glove' || m.weapon === 'gauntlet' || m.weapon === 'claws' ? 0 : both(m.weapon) ? -.95 : -.4;
   const gr = gripRot(m); m.grip.rotation.set(gr[0], gr[1], 0, 'YXZ');
   if (hw === 'throw' && ho > .6) m.grip.visible = false; else m.grip.visible = true; const hl = m.parts[P.LH]; m.grip2.position.set(hl[0], hl[1] + .02, hl[2] + .02); m.grip2.rotation.x = m.grip.rotation.x;
@@ -3016,7 +3071,8 @@ const net = (() => {
     field(m) { zones.add(m); }, gate(m) { zones.gate(m); },
     mine(m) { zones.mine(m); sound.play('put', m.x, m.y, m.z); }, mineX(m) { zones.unmine(m.id); },
     meteor(m) { skyfall.add(m); },
-    santa(m) { santaSky.fly(m); }, gdrop(m) { santaSky.gift(m); },
+    santa(m) { santaSky.fly(m); },
+    ball(m) { const o = m.id === id ? me : (list.get(m.id) || {}).man; if (m.x === undefined && m.pick && o) sound.play('pick', o.x, o.y + 1, o.z); flails.set(o, m); }, gdrop(m) { santaSky.gift(m); },
     gust(m) { const p = manOf(m.id); if (!p) return; const d = World.dir(m.yaw, m.pt); fx.wind([p.x + d[0] * .6, p.y + World.gunAt(p) + d[1] * .6, p.z + d[2] * .6], d); sound.play('blower', p.x, p.y + 1, p.z); },
     blow(m) { const b = game.body; b.kx = m.x; b.kz = m.z; b.climb = null; b.gust = .3; },
     trip(m) { game.trip(m.ms); sound.play('trip', me.x, me.y + 1, me.z); },
@@ -3036,7 +3092,7 @@ const net = (() => {
       if (m.k) { sound.play('drink', p.x, p.y + 1, p.z); if (m.k === 'star') for (const c of ['#ff4f5e', '#ffb03a', '#ffe14a', '#4fd08a', '#3fa8ff', '#9a6bff']) fx.burst(p.x, p.y + 1, p.z, c, 6, .1, 3.5); else fx.burst(p.x, p.y + 1, p.z, m.k === 'fast' ? '#ffe14a' : '#e0503a', 22, .1, 3.5); fx.pop(p.x, p.y + 1, p.z, 2.2, m.k === 'fast' ? 0xfff0a0 : 0xffb0a0, 260); }
       if (m.id === id) { game.hp = m.hp; game.hpMax = m.max; game.buff = m.k ? { k: m.k, until: performance.now() + m.ms, ms: m.ms } : null; if (m.k) game.say({ big: '버섯: 거대화! 몸이 두 배로 커졌어요', small: '버섯: 소형화! 몸이 반으로 작아졌어요', fast: '버섯: 빨라짐! 엄청 빨라졌어요', star: '버섯: 무적! 무지개로 빛나는 동안 아무 피해도 안 받아요' }[m.k], 2500); } },
     heal(m) { const p = manOf(m.id); if (!p) return; if (m.w === 'gift') { fx.burst(p.x, p.y + 1, p.z, '#6fe39a', 4, .06, 1.5); if (m.id === id) game.hp = m.hp; return; } if (m.w) { fx.burst(p.x, p.y + 1, p.z, '#d0382b', 10, .08, 2); if (m.id === id) { game.hp = m.hp; game.say(`피를 빨았어요 (+${m.n})`, 1200); } return; } sound.play('drink', p.x, p.y + 1, p.z); fx.burst(p.x, p.y + 1, p.z, '#4fd08a', 14, .09, 2.5); if (m.id === id) { game.hp = m.hp; game.say('회복약을 마셨어요 (+50)'); } },
-    clear() { blocks.clear(); items.clear(); shots.clear(); skyfall.clear(); santaSky.clear(); zones.clear(); pets.sync([]); game.built = 0; me.alive = true; for (const o of list.values()) o.man.alive = true; },
+    clear() { blocks.clear(); items.clear(); shots.clear(); skyfall.clear(); santaSky.clear(); flails.clear(); zones.clear(); pets.sync([]); game.built = 0; me.alive = true; for (const o of list.values()) o.man.alive = true; },
     item(m) { items.set(m.i); }, gone(m) { const i = items.remove(m.id, manOf(m.by)); if (i) sound.play('pick', i.x, i.y, i.z); },
     punch(m) { const o = list.get(m.id); if (o) { if (o.man.hit > .45) { o.man.hit = 0; o.man.hitSide = m.w === 'fist' || m.w === 'glove' || m.w === 'claws' ? -o.man.hitSide : 1; } swingFx(o.man, m.w, o.man.yaw); sound.play(m.w, o.man.x, o.man.y, o.man.z); } },
     shot(m) {   // NOFLASH = 총구 불꽃이 없는 것 (마법·활 등)
@@ -3511,6 +3567,7 @@ function act(first) {
 function loose() { const g = WEAPONS[game.weapon], c = g.charge ? Math.min(1, (performance.now() - game.charge) / g.charge) : 0; game.charge = 0; if (g.charge && me.alive && game.name === 'fight' && !game.iced) strike(game.weapon, g, c); }
 function strike(w, g, c = 1, alt) {
   if (g.ammo && game.ammo <= 0) return;
+  if (g.flail && me.ballOut) { game.say('쇠공을 주우러 가세요', 900); return; }
   game.cd[w + (alt ? '+' : '')] = performance.now() + g.gap;
   const a = aim(), b = game.body; net.send({ t: 'f', yaw: a.yaw, pt: a.pt, v: net.view, x: b.x, y: b.y, z: b.z, c, alt: alt ? 1 : 0 });
   sound.play(alt ? 'knife' : g.hand ? 'hand' : w); me.weapon = w;
@@ -3789,8 +3846,8 @@ const hands = (() => {
   const set = (o, to, from, k) => { o.p = o.p ? o.p.map((q, i) => q + (to[i] - q) * k) : to.slice(); o.h.position.set(...o.p); v.set(o.p[0] - from[0], o.p[1] - from[1], o.p[2] - from[2]); const n = v.length(); o.a.scale.y = n; o.a.position.set((o.p[0] + from[0]) / 2, (o.p[1] + from[1]) / 2, (o.p[2] + from[2]) / 2); o.a.quaternion.setFromUnitVectors(up, v.normalize()); };
   return { draw(dt, m = me) {
     const w = game.name === 'build' ? 'hammer' : m.weapon, g0 = WEAPONS[w] || {}, gun = aims(w), thrown = !!g0.hand, now = performance.now(), climb = m.climb > .5;
-    const face = w === 'card' ? (m === me ? 'card' + game.suit : 'card') : w;
-    if (shown !== face) { if (!(w === 'card' && shown.startsWith('card'))) equip = 1; else equip = .45; shown = face; adsTop = 0; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children.forEach(c => { if (c.geometry) c.material = c.userData.metal ? metal : paint; }); g.rotation.y = Math.PI; g.scale.setScalar(w === 'lamp' ? .42 : w === 'scythe' || w === 'greatsword' ? .55 : w === 'rock' || w === 'santa' ? .45 : w === 'wisp' ? .5 : w === 'mallet' || w === 'pencil' || w === 'glaive' || w === 'spear' || w === 'lance' ? .58 : w === 'fan' ? .8 : w === 'yoyo' ? .5 : w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; if (w === 'wisp') g.position.y += .08; q.add(g); if (q === held) adsTop = Math.max(0, ...g.children.filter(c => c.geometry).map(c => { c.geometry.computeBoundingBox(); return c.geometry.boundingBox.max.y; })) * g.scale.y; } } }    bob += dt * (m === me ? Math.hypot(game.body.vx, game.body.vz) : m.amp * 4.5) * 1.7; const a = m.ground ? m.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * (m.hit < 1 ? 45 : 24));
+    const face = w === 'card' ? (m === me ? 'card' + game.suit : 'card') : w === 'flail' && m.ballOut ? 'flailH' : w;
+    if (shown !== face) { if (!(w === 'card' && shown.startsWith('card'))) equip = 1; else equip = .45; shown = face; adsTop = 0; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children.forEach(c => { if (c.geometry) c.material = c.userData.metal ? metal : paint; }); g.rotation.y = Math.PI; g.scale.setScalar(w === 'lamp' ? .42 : w === 'scythe' || w === 'greatsword' ? .55 : w === 'rock' || w === 'santa' ? .45 : w === 'flail' || w === 'flailH' ? .62 : w === 'wisp' ? .5 : w === 'mallet' || w === 'pencil' || w === 'glaive' || w === 'spear' || w === 'lance' ? .58 : w === 'fan' ? .8 : w === 'yoyo' ? .5 : w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; if (w === 'wisp') g.position.y += .08; q.add(g); if (q === held) adsTop = Math.max(0, ...g.children.filter(c => c.geometry).map(c => { c.geometry.computeBoundingBox(); return c.geometry.boundingBox.max.y; })) * g.scale.y; } } }    bob += dt * (m === me ? Math.hypot(game.body.vx, game.body.vz) : m.amp * 4.5) * 1.7; const a = m.ground ? m.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * (m.hit < 1 ? 45 : 24));
     // 시점을 돌리면 손이 살짝 늦게 따라오고, 뛰고 내려설 때 위아래로 쏠린다
     const yw = m === me ? yaw : m.yaw, pt = m === me ? game.pitch : m.pitch; if (who0 !== m) { who0 = m; ly = yw; lp = pt; } const ease = 1 - Math.exp(-dt * 14), lim = v => Math.max(-.07, Math.min(.07, v)), still = 1 - scope * .85;
     if (dt > 0) { sx += (lim(angle(yw - ly) / dt * .009) - sx) * ease; sy += (lim((pt - lp) / dt * .009) - sy) * ease; } ly = yw; lp = pt; hop += (Math.max(-.07, Math.min(.06, -m.vy * .007)) * (m.ground ? 0 : 1) - .07 * Math.sin(Math.PI * m.land) - hop) * ease;
@@ -3826,7 +3883,7 @@ let odd = false, eyeNow = World.EYE, tilt = 0, stepOff = 0, stepY = null, stepG 
 function draw(dt) {
   { const b = game.body, w = who0(); let inside = false; for (const o of space.objs.values()) if (o.k === 8 && Math.abs(w.x - o.x) < 1.05 && Math.abs(w.z - o.z) < 1.05 && w.y < o.y + 1.3 && w.y > o.y - 1.7) { inside = true; break; } blocks.wild.see(inside); }
   { const t = performance.now(), left = (game.tripT || 0) - t, el = renderer.domElement; if (left > 0) { const k = Math.min(1, left / 800); el.style.filter = `hue-rotate(${(t * .25) % 360}deg) saturate(${1 + 1.4 * k})`; game.tripOn = true; } else if (game.tripOn) { el.style.filter = ''; game.tripOn = false; } }
-  plan(); blocks.draw(); cars.draw(dt); scenery.tick(dt); items.draw(dt); shots.draw(dt); skyfall.draw(dt); santaSky.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt); coins.draw(dt);
+  plan(); blocks.draw(); cars.draw(dt); scenery.tick(dt); items.draw(dt); shots.draw(dt); skyfall.draw(dt); santaSky.draw(dt); flails.draw(); zones.draw(dt); pets.draw(dt); fx.draw(dt); coins.draw(dt);
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
   const real = [me.x, me.y, me.z], far = Math.hypot(me.x - prev.x, me.y - prev.y, me.z - prev.z) > 1, k = far ? 1 : Math.min(1, acc / DT);
