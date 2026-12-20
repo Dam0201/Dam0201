@@ -71,7 +71,7 @@ const WEAPONS = {
   trip: { n: 3, name: '환각탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 16, lift: 3, grav: 17 }, trip: { ms: 6000, r: 3.2 }, tip: '맞은 사람은 한동안 방향키가 거꾸로 돼요' },
   scythe: { n: 3, name: '낫', dmg: 78, gap: 1050, melee: 4.3, sweep: true, push: 5, wall: 50, move: .95, tip: '길게 휘둘러 앞의 모두를 베요' },
   meteor: { n: 1.5, name: '메테오', dmg: 170, gap: 1000, ammo: 1, swing: true, meteor: 1800, boom: { radius: 9, smash: 6, push: 16 }, tip: '조준한 곳에 거대한 운석이 떨어져요. 나도 조심' },
-  blower: { n: 3, name: '선풍기', dmg: 0, gap: 100, auto: true, pose: 'aim', move: .9, wind: { range: 8, push: 12 }, tip: '누르고 있으면 바람으로 밀어내요' },
+  blower: { n: 3, name: '선풍기', dmg: 0, gap: 100, ammo: 80, unit: '내구도', auto: true, pose: 'aim', move: .9, wind: { range: 8, push: 12 }, tip: '누르고 있으면 바람으로 밀어내요' },
   mine: { n: 3, name: '지뢰', dmg: 110, gap: 600, ammo: 1, swing: true, mine: { arm: 1200 }, boom: { radius: 3.6, smash: 2.4, push: 11 }, tip: '놓아 두면 밟은 사람이 터져요. 나도요!' },
   crowbar: { n: 4, name: '지렛대', dmg: 36, gap: 480, melee: 2.3, move: 1.1, push: 4, wall: 80, tip: '건설물을 잘 뜯어내요' },
   lamp: { n: 3, name: '가로등', dmg: 90, gap: 1300, melee: 4.2, narrow: .75, push: 7, lift: 3, wall: 120, move: .75, tip: '사람보다 큰 가로등으로 내리찍어요' },

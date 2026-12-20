@@ -432,7 +432,7 @@ function attach(wss, over) {
         const k = g.wind.push * (1 - .3 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1, x = look[0] / l * k, z = look[2] / l * k;
         if (o.body) { o.body.kx = x; o.body.kz = z; o.body.gust = .3; } else send(o, { t: 'blow', x: n(x), z: n(z) });
       }
-      return;
+      spend(r, p); return;
     }
     if (g.proj) {
       const { o, v } = World.launch(r.space, me, m.yaw, m.pt, g, c), id = r.uid++;
