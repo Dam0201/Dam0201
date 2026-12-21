@@ -51,7 +51,7 @@ const World = (() => {
     { name: '거대 고목', size: [4, 7, 4], oak: true, look: 'oak' },                    // 38 밑동이 뚫려 지나갈 수 있고, 굵은 가지 위에 설 수 있다
     { name: '눈언덕', size: [8, 2.4, 8], hill: true, look: 'hill' },                   // 39 걸어서 올라가는 완만한 언덕
     { name: '금간 얼음', size: [3, .1, 3], lake: true, crack: true, tough: .3, look: 'crack' },   // 40 바닥에만. 밟거나 맞으면 깨지고 차가운 물이 드러난다
-    { name: '파리지옥', size: [1.5, 1.8, 1.5], trap: true, tough: 1.5, look: 'trap' },   // 41 전투 중 가까이 온 사람을 덥석 문다
+    { name: '파리지옥', size: [1, 1.3, 1], trap: true, tough: 1.5, look: 'trap' },   // 41 전투 중 가까이 온 사람을 덥석 문다
     { name: '모닥불', size: [1.5, .6, 1.5], campfire: true, soft: true, see: true, tough: 2, look: 'campfire' },   // 42 설산: 곁에 있으면 추위가 풀린다
     { name: '거대 스노우볼', size: [4.2, 4.2, 4.2], bigball: true, look: 'bigball' },   // 43 (지금은 안 쓴다) 받침대 위 유리 구슬 속에 눈이 날리는 장식품
     { name: '얼음탑', size: [3.5, 7.2, 3.5], icetower: true, tough: 1.5, look: 'icetower' },   // 44 문으로 들어가 안쪽 사다리를 타고 꼭대기 발판으로 올라간다
@@ -73,7 +73,7 @@ const World = (() => {
   const ICETOWER = { top: 5.9, door: 2.2 };   // 꼭대기 발판 높이, 문 높이
   const ICE = { acc: 8, max: 17, drag: .35 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
   const COLD = { full: 30, from: .3, hit: 20, gap: [3200, 1500], first: 1200, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
-  const TRAP = { r: 2.1, dmg: 30, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
+  const TRAP = { r: 1.6, dmg: 15, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
   const power = (g, t) => { if (!g.fall) return g.dmg; const [a, b, m] = g.fall; return g.dmg * (1 - (1 - m) * Math.max(0, Math.min(1, (t - a) / (b - a)))); };
@@ -185,7 +185,7 @@ const World = (() => {
         f(q(-1.75, L.top, -1.75, 1.75, L.top + .3, .5), { slick: true }), f(q(-1.75, L.top, .5, -.45, L.top + .3, 1.75), { slick: true }), f(q(.45, L.top, .5, 1.75, L.top + .3, 1.75), { slick: true }),   // 꼭대기 발판 (사다리 위만 뚫림)
         ice(q(-1.75, L.top + .3, -1.75, 1.75, L.top + 1, -1.5)), ice(q(-1.75, L.top + .3, 1.5, 1.75, L.top + 1, 1.75)), ice(q(-1.75, L.top + .3, -1.5, -1.5, L.top + 1, 1.5)), ice(q(1.5, L.top + .3, -1.5, 1.75, L.top + 1, 1.5))]; }   // 난간
     if (P.bigball) { const R0 = 1.75, C = 2.35, T = .35, out = [], ring = (y0, y1, r) => { for (const [a, b] of [[.93, .38], [.38, .93], [.71, .71]]) out.push([o.x - r * a, o.y + y0, o.z - r * b, o.x + r * a, o.y + y1, o.z + r * b]); }; ring(0, 1, 1.7); for (let y = 1; y < C + R0 - 1e-6; y += T) { const y1 = Math.min(C + R0, y + T), c = y < C && y1 > C ? 0 : Math.min(Math.abs(y - C), Math.abs(y1 - C)); ring(y, y1, Math.sqrt(R0 * R0 - c * c)); } return out; }   // 받침대 + 유리 구슬
-    if (P.trap) return [[o.x - .3, o.y, o.z - .3, o.x + .3, o.y + 1.05, o.z + .3]];   // 줄기만 부딪힌다
+    if (P.trap) return [f([o.x - .25, o.y, o.z - .25, o.x + .25, o.y + .8, o.z + .25], { soft: true })];   // 몸은 지나간다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
     if (P.pipe) { const v = o.r & 1, L = 1.5, T = .14, W = .75, H = 1.4, q = (a, b, y0, y1, c, d) => v ? [o.x + c, o.y + y0, o.z + a, o.x + d, o.y + y1, o.z + b] : [o.x + a, o.y + y0, o.z + c, o.x + b, o.y + y1, o.z + d];
       return [q(-W, W, H - T, H, -L, L), q(-W, -W + T, 0, H, -L, L), q(W - T, W, 0, H, -L, L)]; }   // 속은 앉은 키만큼 비었다
