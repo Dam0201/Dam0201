@@ -54,6 +54,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 #gauge{position:absolute;left:50%;top:calc(50% + 34px);width:120px;height:9px;margin-left:-60px;border-radius:5px;background:rgba(0,0,0,.3);overflow:hidden}#gaugeIn{height:100%;background:#fff}#gaugeIn.charge{background:#f0a63a}#gaugeIn.full{background:#d0382b}
 #red{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(200,20,10,0) 42%,rgba(200,20,10,.35) 68%,rgba(170,0,0,.85) 100%);box-shadow:inset 0 0 90px 10px rgba(190,0,0,.6)}
 #from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#from:before{content:"";position:absolute;left:-32px;top:-150px;width:64px;height:14px;border-radius:50% 50% 0 0;background:#d02a1e}
+#chat{position:absolute;left:18px;bottom:128px;width:min(420px,60vw);display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:14px}#chatLog{display:flex;flex-direction:column;gap:3px;align-items:flex-start}#chatLog div{background:rgba(40,42,48,.55);color:#fff;border-radius:6px;padding:3px 9px;max-width:100%;overflow-wrap:anywhere;transition:opacity .6s}#chatLog div b{color:#ffe08a;font-weight:600;margin-right:6px}#chatLog div.mine b{color:#9fe0ff}#chatLog div.old{opacity:0}#chat.open #chatLog div{opacity:1}#chatIn{pointer-events:auto;font:inherit;border:1px solid rgba(255,255,255,.7);border-radius:6px;background:rgba(30,32,38,.72);color:#fff;padding:6px 9px;outline:none}
 #feed{position:absolute;right:14px;top:56px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:14px}#feed div{background:rgba(255,255,255,.85);border-radius:6px;padding:4px 10px}#feed .mine{background:#2f3036;color:#fff}
 @media(max-width:1000px){#sens{display:none}}
 #stat{position:absolute;left:14px;top:56px;width:230px;max-height:calc(100% - 150px);overflow:hidden;background:rgba(255,255,255,.9);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.6}#stat div{display:flex;justify-content:space-between;gap:10px}#stat span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#stat .sum{font-weight:700;align-items:baseline}#stat .sum span:last-child{font-size:28px;line-height:1.2;color:#d0382b}#stat .kill,#stat .head{font-weight:700}#stat .kill{border-bottom:1px solid rgba(0,0,0,.12);padding-bottom:5px;margin-bottom:5px}#stat .head{border-top:1px solid rgba(0,0,0,.12);padding-top:5px;margin-top:5px}
@@ -146,6 +147,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 <div id="paint"></div><div id="haze"></div><div id="frostTint"></div><div id="frostBlur"></div><div id="frost"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
 <div id="wait" hidden><b id="waitT"></b><span id="waitN"></span><span id="roomCode" hidden></span></div><div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
 <div id="feed"></div>
+<div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" autocomplete="off" spellcheck="false" hidden></div>
 <div id="stat" hidden></div>
 <div id="big" hidden><div id="bigT"></div><div id="bigS"></div></div>
 <div id="lobby" hidden><div id="who"></div><div id="mapTip"></div><button id="menuOpen2" class="mBtn">방 설정</button><button id="go">게임 시작</button><div id="tip"></div></div>
@@ -1384,7 +1386,9 @@ function attach(wss, over) {
         if (!(p.f & 1)) p.mustLetGo = false;
         if (!p.heldBy && p.alive && r.phase !== 'ready' && now > p.ice) { const L = World.ROOM + 40, c = (v, a, b) => Math.max(a, Math.min(b, v)); p.x = c(m.x, -L, L); p.y = c(m.y, -40, 80); p.z = c(m.z, -L, L); }
         p.at = now;
-      } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c }); else if (!p.alive) return;
+      } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c });
+      else if (m.t === 'chat') { const s = typeof m.s === 'string' ? m.s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80) : ''; if (s && !p.bot && now - (p.chatAt || 0) > 600) { p.chatAt = now; all(r, { t: 'chat', id: p.id, s }); } }   // 채팅
+      else if (!p.alive) return;
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
       else if (m.t === 'cake') { const o = r.space.objs.get(m.id), s = p.big || 1; if (r.phase === 'fight' && !p.heldBy && o && World.PIECES[o.k].cake && Array.isArray(m.c) && m.c.length <= 120) carve(r, o, m.c.filter(i => { if (!Number.isInteger(i) || i < 0 || i >= World.cakeAll(o)) return false; const c = World.cakeAt(o, i); return Math.hypot(c[0] - p.x, c[2] - p.z) < .75 * s + .5 && c[1] > p.y - .3 && c[1] < p.y + 2.2 * s; })); }
@@ -3234,6 +3238,7 @@ const net = (() => {
   function clear() { for (const i of [...list.keys()]) drop(i); grabs = []; id = 0; blocks.clear(); items.clear(); shots.clear(); zones.clear(); ui.held(''); ui.room(); }
 
   const on = {
+    chat(m) { ui.chat(nameOf(m.id), m.s, m.id === id); },
     in(m) {
       clear(); off = null; jitter = 0; delay = 120; rtt = 0; game.inventory({ w: '', ammo: 0 }); id = m.id; code = m.code; retry = 0; me.alive = m.alive; me.dead = 0; game.name = ''; game.pieces = m.rules.pieces; game.built = 0; setMap(m.map || 'white');
       m.players.forEach(add); m.blocks.forEach(blocks.add); m.items.forEach(i => items.set(i));
@@ -3854,7 +3859,7 @@ const BIND = [
   ['fire', '공격 · 짓기', 'Mouse0', ''], ['alt', '조준(총) · 잡기 · 찌르기', 'Mouse2', ''],
   ['take', '바닥 무기 바꿔 들기', 'KeyE', ''], ['rot', '블럭 돌리기', 'KeyR', ''], ['smash', '블럭 부수기 · 무기 버리기', 'KeyQ', ''],
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ['s' + n, n + '번 칸 고르기', 'Digit' + n % 10, '']),
-  ['menu', '메뉴 열기·닫기', 'Tab', ''], ['shop', '상점 열기·닫기', 'KeyB', ''], ['wear', '꾸미기 열기·닫기', 'KeyN', ''], ['start', '게임 시작', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
+  ['chat', '채팅', 'KeyT', ''], ['menu', '메뉴 열기·닫기', 'Tab', ''], ['shop', '상점 열기·닫기', 'KeyB', ''], ['wear', '꾸미기 열기·닫기', 'KeyN', ''], ['start', '게임 시작', 'Enter', ''], ['mute', '소리 켜기·끄기', 'KeyM', ''], ['full', '전체화면', 'KeyF', ''], ['sensDown', '마우스 감도 낮추기', 'BracketLeft', ''], ['sensUp', '마우스 감도 높이기', 'BracketRight', '']
 ];
 const binds = {};
 const resetBinds = () => { for (const [a, , x, y] of BIND) binds[a] = [x, y]; };
@@ -3871,6 +3876,7 @@ function down(code) {
   if (acts.includes('menu')) { shop.close(); menu.toggle(); return; }
   for (const k of ['shop', 'wear']) if (acts.includes(k) && game.name === 'lobby' && net.id && playing && !menu.open) { if (shop.on && shop.mode === (k === 'shop' ? 'buy' : 'wear')) shop.close(); else shop.open(k === 'shop' ? 'buy' : 'wear'); return; }
   if (menu.open || shop.on) return;
+  if (acts.includes('chat') && net.id) { chat.open(); return; }
   keys[code] = true; for (const a of acts) hint.see(a);
   for (const a of acts) {
     if (a === 'fire') press(); else if (a === 'alt') alt();
@@ -3881,6 +3887,18 @@ function down(code) {
     else if (a === 'sensDown') sens.set(sens.v - 10); else if (a === 'sensUp') sens.set(sens.v + 10);
   }
 }
+// 채팅: T로 열고 Enter로 보낸다. Esc는 닫기
+const chat = (() => {
+  const box = $('chat'), inp = $('chatIn');
+  const close = () => { inp.value = ''; inp.hidden = true; box.classList.remove('open'); inp.blur(); };
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const s = inp.value.trim(); if (s) net.send({ t: 'chat', s: s.slice(0, 80) }); close(); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  });
+  inp.addEventListener('blur', () => { if (!inp.hidden) close(); });
+  return { open() { letGo(); inp.hidden = false; box.classList.add('open'); setTimeout(() => inp.focus(), 0); }, get on() { return !inp.hidden; } };
+})();
 function up(code) { keys[code] = false; if (fireHeld && !on('fire')) fireHeld = false; if (altHeld && !on('alt')) altHeld = false; }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
@@ -4466,6 +4484,7 @@ const ui = (() => {
     // 많이 맞을수록 빨간 테두리가 진하다
     hurt(dir, lost = 20) { hurtT = Math.min(1.3, Math.max(hurtT, .25 + lost / 45)); show('from', dir !== null); if (dir !== null) $('from').style.transform = `rotate(${dir}rad)`; },
     mark(head) { markT = .18; $('mark').className = head ? 'head' : ''; },
+    chat(who, s, mine) { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = who; d.append(b, s); if (mine) d.className = 'mine'; $('chatLog').append(d); while ($('chatLog').children.length > 8) $('chatLog').firstChild.remove(); setTimeout(() => d.classList.add('old'), 10000); },
     feed(t, mine) { const d = document.createElement('div'); d.textContent = t; if (mine) d.className = 'mine'; $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000); },
     room() {
       menu.render();

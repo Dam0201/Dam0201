@@ -588,7 +588,9 @@ function attach(wss, over) {
         if (!(p.f & 1)) p.mustLetGo = false;
         if (!p.heldBy && p.alive && r.phase !== 'ready' && now > p.ice) { const L = World.ROOM + 40, c = (v, a, b) => Math.max(a, Math.min(b, v)); p.x = c(m.x, -L, L); p.y = c(m.y, -40, 80); p.z = c(m.z, -L, L); }
         p.at = now;
-      } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c }); else if (!p.alive) return;
+      } else if (m.t === 'ping') send(p, { t: 'pong', c: m.c });
+      else if (m.t === 'chat') { const s = typeof m.s === 'string' ? m.s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80) : ''; if (s && !p.bot && now - (p.chatAt || 0) > 600) { p.chatAt = now; all(r, { t: 'chat', id: p.id, s }); } }   // 채팅
+      else if (!p.alive) return;
       else if (m.t === 'f') fire(r, p, m);
       else if (m.t === 'b') build(r, p, m);
       else if (m.t === 'cake') { const o = r.space.objs.get(m.id), s = p.big || 1; if (r.phase === 'fight' && !p.heldBy && o && World.PIECES[o.k].cake && Array.isArray(m.c) && m.c.length <= 120) carve(r, o, m.c.filter(i => { if (!Number.isInteger(i) || i < 0 || i >= World.cakeAll(o)) return false; const c = World.cakeAt(o, i); return Math.hypot(c[0] - p.x, c[2] - p.z) < .75 * s + .5 && c[1] > p.y - .3 && c[1] < p.y + 2.2 * s; })); }
