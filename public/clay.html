@@ -265,6 +265,7 @@ const WEAPONS = {
   santa: { n: 3, name: '산타 폭격', dmg: 45, gap: 1000, ammo: 1, swing: true, santa: { bombs: 14, len: 26, fly: 3600, fall: 16 }, boom: { radius: 3.5, smash: 2.2, push: 9 }, tip: '조준한 곳 위로 산타가 날아와 선물 폭탄을 줄줄이 떨궈요' },
   meteor: { n: 1.5, name: '메테오', dmg: 170, gap: 1000, ammo: 1, swing: true, meteor: 1800, boom: { radius: 9, smash: 6, push: 16 }, tip: '조준한 곳에 거대한 운석이 떨어져요. 나도 조심' },
   blower: { n: 3, name: '선풍기', dmg: 0, gap: 100, ammo: 80, unit: '내구도', auto: true, pose: 'aim', move: .9, wind: { range: 8, push: 12 }, tip: '누르고 있으면 바람으로 밀어내요' },
+  vacuum: { n: 3, name: '청소기', dmg: 0, gap: 100, ammo: 80, unit: '내구도', auto: true, pose: 'aim', move: .9, wind: { range: 8, push: 9, pull: true }, tip: '누르고 있으면 앞사람을 빨아들여요' },
   mine: { n: 3, name: '지뢰', dmg: 110, gap: 600, ammo: 1, swing: true, mine: { arm: 1200 }, boom: { radius: 3.6, smash: 2.4, push: 11 }, tip: '놓아 두면 밟은 사람이 터져요. 나도요!' },
   crowbar: { n: 4, name: '지렛대', dmg: 36, gap: 480, melee: 2.3, move: 1.1, push: 4, wall: 80, tip: '건설물을 잘 뜯어내요' },
   lamp: { n: 3, name: '가로등', dmg: 90, gap: 1300, melee: 4.2, narrow: .75, push: 7, lift: 3, wall: 120, move: .75, tip: '사람보다 큰 가로등으로 내리찍어요' },
@@ -813,7 +814,7 @@ const RULES = {
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
-const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
+const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'vacuum', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -1253,12 +1254,14 @@ function attach(wss, over) {
       const q = { id: r.uid++, x, y, z, by: p, arm: now + g.mine.arm }; r.mines.push(q); all(r, { t: 'mine', id: q.id, x: n(x), y: n(y), z: n(z) }); spend(r, p); return;
     }
     if (g.wind) {   // 바라보는 쪽으로 바람: 닿는 사람을 계속 민다
-      const look = World.dir(m.yaw, m.pt); all(r, { t: 'gust', id: p.id, yaw: m.yaw, pt: m.pt }, p);
+      const look = World.dir(m.yaw, m.pt); all(r, { t: 'gust', id: p.id, yaw: m.yaw, pt: m.pt, w: p.w }, p);
       for (const o of foes(r, p)) if (o !== p) {
         const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.wind.range || (d > .6 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .82) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
-        const k = g.wind.push * (1 - .3 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1, x = look[0] / l * k, z = look[2] / l * k;
+        const k = g.wind.push * (1 - .3 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1; let x = look[0] / l * k, z = look[2] / l * k;
+        if (g.wind.pull) { const hd = Math.hypot(v[0], v[2]); if (hd < 1.1) continue; const q = k * Math.min(1, (hd - 1.1) / 1.6) / hd; x = -v[0] * q; z = -v[2] * q; }   // 청소기: 내 쪽으로 끌어온다 (가까이 오면 멈춘다)
         if (o.body) { o.body.kx = x; o.body.kz = z; o.body.gust = .3; } else send(o, { t: 'blow', x: n(x), z: n(z) });
       }
+      if (g.wind.pull) for (const b of [...r.shots]) { if (b.by === p || W[b.w].flail) continue; const v = [b.x - gun[0], b.y - gun[1], b.z - gun[2]], d = Math.hypot(...v); if (d > g.wind.range || (d > .8 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .82)) continue; unshot(r, b); }   // 청소기: 날아오는 투사체도 빨아들여 없앤다
       spend(r, p); return;
     }
     if (g.proj) {
@@ -1869,6 +1872,7 @@ const MODELS = {
     for (const [mt, r, h] of [[out, .14, .42], [mid, .1, .32], [core, .055, .2]]) { geoAdd(g, new THREE.IcosahedronGeometry(r, 1), mt, 0, .08, 0); geoAdd(g, new THREE.ConeGeometry(r * .92, h, 7), mt, 0, .08 + h / 2 + r * .3, 0); } },
   santa: g => { part(g, M.red, .3, .26, .3, 0, .13, 0); part(g, M.gold, .32, .27, .06, 0, .13, 0); part(g, M.gold, .06, .27, .32, 0, .13, 0); part(g, M.red, .33, .05, .33, 0, .28, 0); for (const s of [-1, 1]) blob(g, M.gold, .05, s * .05, .32, 0).scale.set(1.2, .8, .6); },
   meteor: g => { geoAdd(g, new THREE.IcosahedronGeometry(.1, 0), M.dark, 0, .07, .02); for (const [x, y, z] of [[.05, .1, .07], [-.06, .05, .06], [.02, .14, -.04], [-.03, .02, -.05]]) blob(g, M.orange, .025, x, y, z); },
+  vacuum: g => { part(g, M.dark, .04, .15, .06, 0, -.03, -.02, .3); tube(g, M.red, .06, .055, .2, 0, .08, -.02); blob(g, M.red, .06, 0, .08, -.12); tube(g, M.cyan, .052, .052, .08, 0, .08, .11); tube(g, M.dark, .028, .022, .36, 0, .06, .33); part(g, M.dark, .14, .035, .05, 0, .045, .52); part(g, M.yellow, .015, .03, .04, 0, .14, -.04); },
   blower: g => { part(g, M.white, .045, .16, .06, 0, -.02, .0, .25); tube(g, M.white, .05, .055, .12, 0, .1, .04); blob(g, M.blue, .035, 0, .1, .12); for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; part(g, M.blue, .055, .15, .01, Math.sin(a) * .085, .1 + Math.cos(a) * .085, .12, 0, 0, -a); }
     geoAdd(g, new THREE.TorusGeometry(.17, .014, 6, 26), M.white, 0, .1, .14); geoAdd(g, new THREE.TorusGeometry(.17, .01, 6, 26), M.white, 0, .1, .08); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; rod(g, M.white, [0, .1, .155], [Math.sin(a) * .17, .1 + Math.cos(a) * .17, .14], .005); } },
   mine: g => { geoAdd(g, new THREE.CylinderGeometry(.15, .17, .055, 14), M.green, 0, .03, 0); geoAdd(g, new THREE.CylinderGeometry(.08, .1, .03, 12), M.dark, 0, .07, 0); blob(g, M.red, .022, 0, .09, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; part(g, M.dark, .03, .02, .03, Math.sin(a) * .15, .03, Math.cos(a) * .15); } },
@@ -1894,7 +1898,7 @@ function flailBall(g, x, y, z, r) { geoAdd(g, new THREE.IcosahedronGeometry(r, 1
   for (const v of d) { const l = Math.hypot(...v), u = v.map(q => q / l), c = new THREE.Mesh(new THREE.ConeGeometry(r * .32, r * .75, 6), IRON); c.position.set(x + u[0] * r * 1.2, y + u[1] * r * 1.2, z + u[2] * r * 1.2); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...u)); g.add(c); } }
 function gunParts(w) { if (!MODELS[w]) return null; const g = new THREE.Group(); MODELS[w](g); return g; }
 // 총구까지의 거리
-const LEN = { blower: .3, revolver: .66, crossbow: .5, pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, portal: .38, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5, paint: .46 };
+const LEN = { vacuum: .55, blower: .3, revolver: .66, crossbow: .5, pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, portal: .38, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5, paint: .46 };
 const aims = w => { const g = WEAPONS[w]; return !!g && (g.pose ? g.pose === 'aim' : !g.melee && !g.hand && !g.swing); };
 
 // ---------- 건설물 ----------
@@ -2341,6 +2345,7 @@ const fx = (() => {
     flame(x, y, z) { if (list.length >= N) list.shift(); const r = () => (Math.random() - .5) * .8; list.push({ x, y, z, vx: r(), vy: 1.6 + Math.random() * 1.4, vz: r(), s: .13 + Math.random() * .12, c: Math.random() < .5 ? '#ff7a1e' : '#ffc23a', t: .5, g: 0 }); },
     suck(x, y, z, f) { if (list.length >= N) list.shift(); const t = .55; list.push({ x, y, z, vx: (f.x - x) / t, vy: (f.y - y) / t, vz: (f.z - z) / t, s: .1, c: Math.random() < .5 ? '#9a5be0' : '#2a1148', t, g: 0 }); },
     // 화염 방사기의 불줄기
+    suck(o, d, n = 3) { for (let i = 0; i < n; i++) { if (list.length >= N) list.shift(); const far = 2.5 + Math.random() * 4.5, r = () => (Math.random() - .5) * far * .45, s = [o[0] + d[0] * far + r(), o[1] + d[1] * far + r(), o[2] + d[2] * far + r()], t = .3 + far * .05, v = [0, 1, 2].map(j => (o[j] - s[j]) / t); list.push({ x: s[0], y: s[1], z: s[2], vx: v[0], vy: v[1], vz: v[2], s: .03 + Math.random() * .05, c: ['#cfc6b8', '#b9b2a6', '#e4e0d8', '#a89f92'][i % 4], t, g: 0 }); } },
     wind(o, d, n = 3) { for (let i = 0; i < n; i++) { if (list.length >= N) list.shift(); const k = 9 + Math.random() * 4, r = () => (Math.random() - .5) * 1.6; list.push({ x: o[0], y: o[1], z: o[2], vx: d[0] * k + r(), vy: d[1] * k + r(), vz: d[2] * k + r(), s: .04 + Math.random() * .05, c: Math.random() < .5 ? '#eef4fa' : '#cfe6f5', t: .65, g: 0 }); } },
     jet(o, d, n = 4) { for (let i = 0; i < n; i++) { if (list.length >= N) list.shift(); const k = 12 + Math.random() * 4, r = () => (Math.random() - .5) * 3.4; list.push({ x: o[0], y: o[1], z: o[2], vx: d[0] * k + r(), vy: d[1] * k + r(), vz: d[2] * k + r(), s: .1 + Math.random() * .16, c: Math.random() < .5 ? '#ff6a14' : '#ffc23a', t: .48, g: 0 }); } },
     beam(pts) { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l < .01) continue; const m = new THREE.Mesh(lg, red); m.position.set(...a); m.lookAt(b[0], b[1], b[2]); m.scale.set(1.1, 1.1, l); scene.add(m); beams.push({ m, t: .22 }); this.burst(b[0], b[1], b[2], '#ff3b5c', 3, .06, 2); } },
@@ -2762,7 +2767,7 @@ const sound = (() => {
       if (clipBuf.recorder) return go(clipBuf.recorder); if (typeof SOUND_FILES === 'undefined' || !SOUND_FILES.recorder) return; const bin = atob(SOUND_FILES.recorder), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ac.decodeAudioData(u.buffer, buf => { clipBuf.recorder = buf; go(buf); }, () => {}); }],
     trip: [.6, r => { for (const [a, f] of [[0, 520], [.08, 660], [.16, 830], [.24, 1040]]) tone(f * r, f * r * 1.5, .3, .16, 'sine', a); tone(300 * r, 180 * r, .6, .2, 'triangle', .05); }],
     yank: [.2, r => { hiss('bandpass', 700 * r, 2600 * r, 1.6, .2, 1.6, 0, .08); tone(220 * r, 110 * r, .14, .4, 'triangle', .1); }],
-    blowerS: [.1, r => hiss('bandpass', 650 * r, 480, .8, .16, .4, 0, .04)],
+    blowerS: [.1, r => hiss('bandpass', 650 * r, 480, .8, .16, .4, 0, .04)], vacuumS: [.1, r => hiss('bandpass', 1500 * r, 900, .7, .16, .35, 0, .04)],
     wisp: [.5, r => { tone(420 * r, 900 * r, .35, .14, 'sine'); hiss('bandpass', 1800 * r, 3200 * r, 2, .3, .12, 0, .05); }],
     chomp: [.3, r => { hiss('bandpass', 1100 * r, 260 * r, 1.3, .14, 2.6, 0, .006); hiss('lowpass', 500, 120, .7, .2, 1.4, .02, .01); }],
     wispOut: [.6, r => { tone(700 * r, 180 * r, .5, .14, 'sine'); hiss('bandpass', 2600 * r, 500 * r, 1.4, .5, .18, 0, .02); }],
@@ -2783,7 +2788,7 @@ const sound = (() => {
     beep: [.1, () => tone(660, 660, .12, .35, 'triangle')], go: [.4, () => { tone(990, 990, .45, .4, 'triangle'); tone(1485, 1485, .45, .2, 'triangle'); }], win: [.4, () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .35, .4, 'triangle', i * .12))], die: [.4, () => { tone(400, 70, .55, .5, 'triangle'); hiss('lowpass', 900, 150, .7, .3, .5); }]
   };
   const MELODY = [440, 523.25, 587.33, 659.25, 587.33, 523.25, 440, 392, 440, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440]; let melody = 0;
-  const SAME = { greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
+  const SAME = { greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', vacuum: 'vacuumS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
   const at = new THREE.Vector3(), LOUD = { pistol: 1, smg: 1, shotgun: 1, sniper: 1, boom: .3, giant: .3, rocket: 1, rifle: 1, heavy: 1, minigun: 1, dual: 1, bayonet: 1, vector: 1, laser: 1, cannon: 1, bang: 1 };
   return {
     wake, toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : .76 * vm; return muted; },
@@ -3180,7 +3185,7 @@ function emotePose(m) {
 }
 
 // ---------- 접속 (위치는 각자 보내고, 공격·잡기·건설·승패는 서버가 정한다) ----------
-const NOFLASH = ['blower', 'crossbow', 'gauntlet', 'bow', 'staff', 'summon', 'sleep', 'hole', 'portal', 'ice', 'laser', 'flame', 'paint'];
+const NOFLASH = ['blower', 'vacuum', 'crossbow', 'gauntlet', 'bow', 'staff', 'summon', 'sleep', 'hole', 'portal', 'ice', 'laser', 'flame', 'paint'];
 const net = (() => {
   let delay = 120, jitter = 0, off = null;  // 다른 사람은 살짝 과거 모습을 이어서 보여 준다 (ms). 인터넷이 고르지 않으면 늘린다. off = 내 시계 - 서버 시계
   const list = new Map();                  // id -> { id, name, man, buf }
@@ -3274,7 +3279,7 @@ const net = (() => {
     meteor(m) { skyfall.add(m); },
     santa(m) { santaSky.fly(m); },
     ball(m) { const o = m.id === id ? me : (list.get(m.id) || {}).man; if (m.x === undefined && m.pick && o) sound.play('pick', o.x, o.y + 1, o.z); flails.set(o, m); }, gdrop(m) { santaSky.gift(m); },
-    gust(m) { const p = manOf(m.id); if (!p) return; const d = World.dir(m.yaw, m.pt); fx.wind([p.x + d[0] * .6, p.y + World.gunAt(p) + d[1] * .6, p.z + d[2] * .6], d); sound.play('blower', p.x, p.y + 1, p.z); },
+    gust(m) { const p = manOf(m.id); if (!p) return; const d = World.dir(m.yaw, m.pt), o = [p.x + d[0] * .6, p.y + World.gunAt(p) + d[1] * .6, p.z + d[2] * .6], vac = m.w === 'vacuum'; if (vac) fx.suck(o, d); else fx.wind(o, d); sound.play(vac ? 'vacuum' : 'blower', p.x, p.y + 1, p.z); },
     blow(m) { const b = game.body; b.kx = m.x; b.kz = m.z; b.climb = null; b.gust = .3; },
     trip(m) { game.trip(m.ms); sound.play('trip', me.x, me.y + 1, me.z); },
     yank(m) { const v = manOf(m.id), by = manOf(m.by); if (v) { fx.burst(v.x, v.y + 1.1, v.z, '#c9a46a', 12, .07, 2.5); sound.play('yank', v.x, v.y + 1, v.z); }
@@ -3818,7 +3823,7 @@ function strike(w, g, c = 1, alt) {
   if (g.proj) { const l = World.launch(space, { x: b.x, y: b.y, z: b.z, h: b.h }, a.yaw, a.pt, g, c); shots.mine(w, l.o, l.v, c); }
   else if (g.cone) { const m = game.muzzle(); fx.jet(m, a.d); }
   else if (g.bounce) { const o = [b.x, b.y + World.gunAt(b), b.z], t = World.ray(space, a.e, a.d, 60).t, v = a.d.map((q, i) => a.e[i] + q * t - o[i]), l = Math.hypot(...v); const p = World.bounce(space, o, v.map(q => q / l), g.bounce, (o, d, t) => { for (const q of net.others()) if (q.man.alive) { const h = World.rayBody(o, d, q.man); if (h && h.t < t) t = -h.t; } return t < 0 ? -t : 0; }).pts; p[0] = game.muzzle(); fx.beam(p); }
-  else if (g.wind) { fx.wind(game.muzzle(), a.d); return; }
+  else if (g.wind) { (g.wind.pull ? fx.suck : fx.wind)(game.muzzle(), a.d); return; }
   else if (w !== 'portal' && !g.summon && !g.meteor && !g.mine && !g.santa) shoot(g, a, w, c);
   if (g.hand || g.swing) return;
   recoil = Math.min(1.5, recoil + (g.auto ? .45 : 1)); flash = .06; game.flashR = Math.random() * 6.28; game.flashS = .85 + Math.random() * .35; game.side = -game.side; me.kick = g.auto ? .55 : 1; kickCam(g, w);
@@ -4605,7 +4610,7 @@ $('copy').addEventListener('click', async () => {
 if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
-window.__room = { begin() { playing = true; }, World, scene, camera, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
+window.__room = { begin() { playing = true; }, World, gunModel, scene, camera, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
 // 대기실 위쪽 표시: 방장이 누르면 시작
 $('wait').addEventListener('click', () => { if (game.name === 'lobby' && net.host) { net.send({ t: 'start' }); lock(); } });
 

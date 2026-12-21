@@ -15,7 +15,7 @@ const RULES = {
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
-const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
+const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'vacuum', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -455,12 +455,14 @@ function attach(wss, over) {
       const q = { id: r.uid++, x, y, z, by: p, arm: now + g.mine.arm }; r.mines.push(q); all(r, { t: 'mine', id: q.id, x: n(x), y: n(y), z: n(z) }); spend(r, p); return;
     }
     if (g.wind) {   // 바라보는 쪽으로 바람: 닿는 사람을 계속 민다
-      const look = World.dir(m.yaw, m.pt); all(r, { t: 'gust', id: p.id, yaw: m.yaw, pt: m.pt }, p);
+      const look = World.dir(m.yaw, m.pt); all(r, { t: 'gust', id: p.id, yaw: m.yaw, pt: m.pt, w: p.w }, p);
       for (const o of foes(r, p)) if (o !== p) {
         const v = [o.x - gun[0], o.y + .9 - gun[1], o.z - gun[2]], d = Math.hypot(...v); if (d > g.wind.range || (d > .6 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .82) || World.ray(r.space, gun, v.map(q => q / d), d).n) continue;
-        const k = g.wind.push * (1 - .3 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1, x = look[0] / l * k, z = look[2] / l * k;
+        const k = g.wind.push * (1 - .3 * d / g.wind.range), l = Math.hypot(look[0], look[2]) || 1; let x = look[0] / l * k, z = look[2] / l * k;
+        if (g.wind.pull) { const hd = Math.hypot(v[0], v[2]); if (hd < 1.1) continue; const q = k * Math.min(1, (hd - 1.1) / 1.6) / hd; x = -v[0] * q; z = -v[2] * q; }   // 청소기: 내 쪽으로 끌어온다 (가까이 오면 멈춘다)
         if (o.body) { o.body.kx = x; o.body.kz = z; o.body.gust = .3; } else send(o, { t: 'blow', x: n(x), z: n(z) });
       }
+      if (g.wind.pull) for (const b of [...r.shots]) { if (b.by === p || W[b.w].flail) continue; const v = [b.x - gun[0], b.y - gun[1], b.z - gun[2]], d = Math.hypot(...v); if (d > g.wind.range || (d > .8 && (v[0] * look[0] + v[1] * look[1] + v[2] * look[2]) / d < .82)) continue; unshot(r, b); }   // 청소기: 날아오는 투사체도 빨아들여 없앤다
       spend(r, p); return;
     }
     if (g.proj) {

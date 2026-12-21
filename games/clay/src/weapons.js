@@ -75,6 +75,7 @@ const WEAPONS = {
   santa: { n: 3, name: '산타 폭격', dmg: 45, gap: 1000, ammo: 1, swing: true, santa: { bombs: 14, len: 26, fly: 3600, fall: 16 }, boom: { radius: 3.5, smash: 2.2, push: 9 }, tip: '조준한 곳 위로 산타가 날아와 선물 폭탄을 줄줄이 떨궈요' },
   meteor: { n: 1.5, name: '메테오', dmg: 170, gap: 1000, ammo: 1, swing: true, meteor: 1800, boom: { radius: 9, smash: 6, push: 16 }, tip: '조준한 곳에 거대한 운석이 떨어져요. 나도 조심' },
   blower: { n: 3, name: '선풍기', dmg: 0, gap: 100, ammo: 80, unit: '내구도', auto: true, pose: 'aim', move: .9, wind: { range: 8, push: 12 }, tip: '누르고 있으면 바람으로 밀어내요' },
+  vacuum: { n: 3, name: '청소기', dmg: 0, gap: 100, ammo: 80, unit: '내구도', auto: true, pose: 'aim', move: .9, wind: { range: 8, push: 9, pull: true }, tip: '누르고 있으면 앞사람을 빨아들여요' },
   mine: { n: 3, name: '지뢰', dmg: 110, gap: 600, ammo: 1, swing: true, mine: { arm: 1200 }, boom: { radius: 3.6, smash: 2.4, push: 11 }, tip: '놓아 두면 밟은 사람이 터져요. 나도요!' },
   crowbar: { n: 4, name: '지렛대', dmg: 36, gap: 480, melee: 2.3, move: 1.1, push: 4, wall: 80, tip: '건설물을 잘 뜯어내요' },
   lamp: { n: 3, name: '가로등', dmg: 90, gap: 1300, melee: 4.2, narrow: .75, push: 7, lift: 3, wall: 120, move: .75, tip: '사람보다 큰 가로등으로 내리찍어요' },
