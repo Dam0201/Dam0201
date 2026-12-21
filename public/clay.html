@@ -48,7 +48,9 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 #feed div{animation:inR .2s ease-out}#bigT{animation:pop .28s ease-out}#stat{animation:inR .25s ease-out}#fill{transition:width .15s}#ammoF{transition:width .1s}#ammo.low #ammoN{display:inline-block;animation:bump .5s infinite}
 #paint{position:absolute;inset:0;overflow:hidden}#paint canvas{position:absolute;transform:translate(-50%,-38%);animation:paint 5s linear forwards}@keyframes paint{0%{opacity:0;transform:translate(-50%,-38%) scale(.5)}3%{opacity:1;transform:translate(-50%,-38%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translate(-50%,-28%) scale(1,1.15)}}
 #haze{position:absolute;inset:0;opacity:0}
-#frost{position:absolute;inset:0;opacity:0;pointer-events:none;background-size:100% 100%;transition:opacity .4s,transform .4s}
+#frost{position:absolute;inset:0;opacity:0;pointer-events:none;background-size:100% 100%;transition:opacity .5s}
+#frostBlur{position:absolute;inset:0;opacity:0;pointer-events:none;-webkit-backdrop-filter:blur(7px) saturate(.5) brightness(1.08);backdrop-filter:blur(7px) saturate(.5) brightness(1.08);transition:opacity .5s}
+#frostTint{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(150,200,255,.05),rgba(120,180,255,.32));mix-blend-mode:screen;transition:opacity .5s}
 #gauge{position:absolute;left:50%;top:calc(50% + 34px);width:120px;height:9px;margin-left:-60px;border-radius:5px;background:rgba(0,0,0,.3);overflow:hidden}#gaugeIn{height:100%;background:#fff}#gaugeIn.charge{background:#f0a63a}#gaugeIn.full{background:#d0382b}
 #red{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(200,20,10,0) 42%,rgba(200,20,10,.35) 68%,rgba(170,0,0,.85) 100%);box-shadow:inset 0 0 90px 10px rgba(190,0,0,.6)}
 #from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#from:before{content:"";position:absolute;left:-32px;top:-150px;width:64px;height:14px;border-radius:50% 50% 0 0;background:#d02a1e}
@@ -141,7 +143,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
-<div id="paint"></div><div id="haze"></div><div id="frost"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
+<div id="paint"></div><div id="haze"></div><div id="frostTint"></div><div id="frostBlur"></div><div id="frost"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
 <div id="wait" hidden><b id="waitT"></b><span id="waitN"></span><span id="roomCode" hidden></span></div><div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
 <div id="feed"></div>
 <div id="stat" hidden></div>
@@ -326,7 +328,7 @@ const World = (() => {
     { name: '금간 얼음', size: [3, .1, 3], lake: true, crack: true, tough: .3, look: 'crack' },   // 40 바닥에만. 밟거나 맞으면 깨지고 차가운 물이 드러난다
     { name: '파리지옥', size: [1.5, 1.8, 1.5], trap: true, tough: 1.5, look: 'trap' },   // 41 전투 중 가까이 온 사람을 덥석 문다
     { name: '모닥불', size: [1.5, .6, 1.5], campfire: true, soft: true, see: true, tough: 2, look: 'campfire' },   // 42 설산: 곁에 있으면 추위가 풀린다
-    { name: '거대 스노우볼', size: [4.2, 4.2, 4.2], bigball: true, look: 'bigball' }   // 43 아주 큰 눈덩이
+    { name: '거대 스노우볼', size: [4.2, 4.2, 4.2], bigball: true, look: 'bigball' }   // 43 받침대 위 유리 구슬 속에 눈이 날리는 장식품
   ];
   // 방장이 Tab 메뉴에서 바꾸는 방 설정 (값, 보이는 글)
   const ROOMSET = [
@@ -341,8 +343,8 @@ const World = (() => {
   ];
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow', 'cake', 'cake', 'cake', 'sugar', 'choco', 'candy', 'cookie', 'jelly', 'cake', 'wood', 'snow', 'ice', 'wood', 'stone', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
-  const ICE = .22, SINK = .45;   // 얼음 위 미끄러움 (작을수록 미끄럽다), 눈에 꺼지는 빠르기
-  const COLD = { full: 30, from: .35, dps: 8, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
+  const ICE = { acc: 6.5, max: 28, drag: .04 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
+  const COLD = { full: 30, from: .3, dps: 20, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
   const TRAP = { r: 2.1, dmg: 30, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
@@ -447,7 +449,7 @@ const World = (() => {
     if (P.cane) return [turn(o, -.14, 0, -.14, .14, 2.75, .14), turn(o, -.14, 2.75, -.14, .14, 3.16, .78), turn(o, -.14, 2.4, .5, .14, 2.75, .78)];
     if (P.cookieMan) { const q = (...a) => turn(o, ...a); return [q(-.75, 0, -.3, -.15, 1.1, .3), q(.15, 0, -.3, .75, 1.1, .3), q(-.7, 1, -.3, .7, 2.1, .3), q(-1.2, 1.5, -.3, -.7, 2.05, .3), q(.7, 1.5, -.3, 1.2, 2.05, .3), q(-.55, 2.1, -.3, .55, 3.2, .3)]; }   // 다리 둘, 몸, 팔 둘, 머리
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
-    if (P.bigball) { const R0 = 2.1, T = .35, out = []; for (let y = 0; y < 2 * R0 - 1e-6; y += T) { const c = y < R0 && y + T > R0 ? 0 : Math.min(Math.abs(y - R0), Math.abs(y + T - R0)), r = Math.sqrt(R0 * R0 - c * c); for (const [a, b] of [[.93, .38], [.38, .93], [.71, .71]]) out.push([o.x - r * a, o.y + y, o.z - r * b, o.x + r * a, o.y + y + T, o.z + r * b]); } return out; }
+    if (P.bigball) { const R0 = 1.75, C = 2.35, T = .35, out = [], ring = (y0, y1, r) => { for (const [a, b] of [[.93, .38], [.38, .93], [.71, .71]]) out.push([o.x - r * a, o.y + y0, o.z - r * b, o.x + r * a, o.y + y1, o.z + r * b]); }; ring(0, 1, 1.7); for (let y = 1; y < C + R0 - 1e-6; y += T) { const y1 = Math.min(C + R0, y + T), c = y < C && y1 > C ? 0 : Math.min(Math.abs(y - C), Math.abs(y1 - C)); ring(y, y1, Math.sqrt(R0 * R0 - c * c)); } return out; }   // 받침대 + 유리 구슬
     if (P.trap) return [[o.x - .3, o.y, o.z - .3, o.x + .3, o.y + 1.05, o.z + .3]];   // 줄기만 부딪힌다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
     if (P.pipe) { const v = o.r & 1, L = 1.5, T = .14, W = .75, H = 1.4, q = (a, b, y0, y1, c, d) => v ? [o.x + c, o.y + y0, o.z + a, o.x + d, o.y + y1, o.z + b] : [o.x + a, o.y + y0, o.z + c, o.x + b, o.y + y1, o.z + d];
@@ -630,10 +632,11 @@ const World = (() => {
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
-    const top = (goo ? SEA.slow : 1) * (cold ? WATER.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), slip = !!mapOf(space).ice, iced = p.ground && onIce(space, p), k = 1 - Math.exp(-dt * (p.ground ? (iced ? ICE : 16) : slip ? 1.2 : 6)), fade = Math.exp(-dt * (iced ? 1 : 6));   // 설산은 공중에서도 방향을 거의 못 튼다
+    const top = (goo ? SEA.slow : 1) * (cold ? WATER.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), slip = !!mapOf(space).ice, iced = p.ground && onIce(space, p), skate = iced || (slip && !p.ground && Math.hypot(p.vx, p.vz) > top + .5), k = 1 - Math.exp(-dt * (p.ground ? 16 : slip ? 1.2 : 6)), fade = Math.exp(-dt * (iced ? 1 : 6));   // 설산은 공중에서도 방향을 거의 못 튼다
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     if (p.gust > 0) { p.gust -= dt; mx *= .1; mz *= .1; p.sl = 0; }   // 바람에 휘말리면 거의 못 버틴다
-    p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; p.kx *= fade; p.kz *= fade;
+    if (skate) { const a = (p.ground ? ICE.acc : ICE.acc * .25) * top / RUN * dt, d = Math.exp(-dt * ICE.drag); p.vx = (p.vx + mx * a) * d; p.vz = (p.vz + mz * a) * d; const v = Math.hypot(p.vx, p.vz); if (v > ICE.max) { p.vx *= ICE.max / v; p.vz *= ICE.max / v; } }   // 얼음 위: 속도가 쌓이기만 한다
+    else { p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; } p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
     if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
     if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1) * (p.hopK || 1), p.sink ? hop(p.sink + .1) : 0, cold ? hop(WATER.out) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
@@ -1886,6 +1889,7 @@ function frost() {
   const many = list => { const pos = []; for (const g of list) pos.push(...(g.index ? g.toNonIndexed() : g).attributes.position.array); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
   const rnd = (i, k) => { const h = Math.sin(i * 51.3 + k * 17.9) * 43758.5; return h - Math.floor(h); };
   const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 1) => { const g = new THREE.IcosahedronGeometry(r, d); g.scale(sx, sy, sz); g.translate(x, y, z); return g; };
+  const grow = g => g.translate(0, -1.05, 0).scale(1.5, 1.5, 1.5).translate(0, 1.05, 0);
   const cone = (r, h, y, n = 8) => new THREE.ConeGeometry(r, h, n).toNonIndexed().translate(0, y, 0);
   // 이글루: 반구에서 네 방향 입구 자리를 도려낸다
   // 이글루: 매끈한 눈 돔 + 네 방향 아치 굴. 벽돌 무늬는 그림으로만 (튀어나온 데 없이 빈틈없이 이어진다)
@@ -1909,8 +1913,14 @@ function frost() {
   const tunnels = mesh([0, 1, 2, 3].flatMap(k => turn(tP, k)), [0, 1, 2, 3].flatMap(() => tU));
   const fP = [], fU = []; for (let j = 0; j < 32; j++) { const a0 = j / 32 * Math.PI * 2, a1 = (j + 1) / 32 * Math.PI * 2, r = IG.R * .98; tri(fP, fU, [0, .02, 0, 0, 0], [Math.sin(a1) * r, .02, Math.cos(a1) * r, 0, 0], [Math.sin(a0) * r, .02, Math.cos(a0) * r, 0, 0]); }
   return {
-    // 거대 스노우볼: 각진 큰 눈덩이 (면마다 조금씩 울퉁불퉁)
-    bigball: (() => { const g = new THREE.IcosahedronGeometry(2.1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (rnd(Math.round(x * 50) + Math.round(y * 37), Math.round(z * 41)) - .5) * .07; p.setXYZ(i, x * k, y * k, z * k); } g.translate(0, 2.1, 0); g.computeVertexNormals(); return g; })(),
+    // 거대 스노우볼 장식품: 검은 받침대, 금색 테, 눈 덮인 바닥, 점토인간 인형과 전나무 (유리와 눈가루는 globes가 그린다)
+    gbase: (() => { const g = new THREE.CylinderGeometry(1.52, 1.72, 1, 12).toNonIndexed(); g.translate(0, .5, 0); return g; })(),
+    grim: many([(() => { const g = new THREE.CylinderGeometry(1.56, 1.56, .1, 12).toNonIndexed(); g.translate(0, .97, 0); return g; })(), (() => { const g = new THREE.CylinderGeometry(1.75, 1.75, .07, 12).toNonIndexed(); g.translate(0, .1, 0); return g; })()]),
+    gsnow: many([ball(1.18, 0, 1, 0, 1, .2, 1, 1), ball(.3, .55, 1.12, -.4, 1, .5, 1, 0), ball(.25, -.6, 1.1, .35, 1, .5, 1, 0)]),
+    gman: grow(many([ball(.2, -.28, 1.42, .1, 1, 1.25, .9, 1), ball(.15, -.28, 1.78, .1, 1, 1, 1, 1), ball(.07, -.5, 1.5, .1, 1, 1.8, 1, 0), ball(.07, -.06, 1.62, .1, 1, 1.8, 1, 0), ball(.08, -.36, 1.2, .1, 1, 1.4, 1, 0), ball(.08, -.2, 1.2, .1, 1, 1.4, 1, 0)])),
+    gscarf: grow(many([ball(.155, -.28, 1.65, .1, 1, .35, 1, 1), (() => { const g = new THREE.BoxGeometry(.08, .22, .04).toNonIndexed(); g.translate(-.18, 1.55, .25); return g; })()])),
+    gtree: grow(many([cone(.42, .55, 1.45, 7), cone(.33, .5, 1.75, 7), cone(.22, .42, 2.03, 7)].map(g => g.translate(.42, 0, -.25)))),
+    gtrunk: grow(many([(() => { const g = new THREE.CylinderGeometry(.06, .08, .3, 6).toNonIndexed(); g.translate(.42, 1.2, -.25); return g; })()])),
     // 모닥불: 돌을 둥글게 두르고 장작을 원뿔처럼 세웠다
     fstones: many(Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return ball(.17 + rnd(i, 3) * .05, Math.sin(a) * .6, .1, Math.cos(a) * .6, 1.2, .75, 1, 0); })),
     flogs: many(Array.from({ length: 5 }, (_, i) => { const a = i / 5 * Math.PI * 2, g = new THREE.CylinderGeometry(.06, .075, .8, 6).toNonIndexed(); g.rotateX(.95); g.translate(0, .22, .2); g.rotateY(a); return g; })),
@@ -2059,7 +2069,7 @@ const wild = (() => {
     dots: join([[.3, .62, .2], [-.35, .58, .25], [0, .68, -.3], [.45, .45, -.35], [-.5, .42, -.3], [.05, .5, .6], [-.1, .71, .05]].map(([x, y, z]) => [new THREE.IcosahedronGeometry(.085, 0), x, y, z, 1, .5, 1]))
   };
   // 모양마다 그릴 부분: [모양, 색]
-  const LOOK = { bigball: [['bigball', 0xf4f8fc]], campfire: [['fstones', 0x8e9197], ['flogs', 0x6a4325], ['fcoal', 0x3a2418]], iceblock: [['iceblock', 0xbfe6f6]], iceplate: [['iceplate', 0xbfe6f6]], icestair: [['icestair', 0xbfe6f6]], icewall: [['icewall', 0xb7e1f4]], snow: [['drift', 0xf6f9fc]], pine: [['pinewood', 0x6a4b33], ['pinegreen', 0x2f6048], ['pinesnow', 0xf5f8fb]], snowman: [['snowballs', 0xf7f9fc], ['coal', 0x26272b], ['carrot', 0xf07a1e]], igloo: [['igdome', 0xffffff], ['igtunnel', 0xffffff], ['igfloor', 0xe3edf4]], road: [['slab', 0x4b4e56], ['lane', 0xf2f2ee]], tower: [['tower', 0xd9cdb8], ['windows', 0x4f6f8f], ['roof', 0x8b8f96]], rubble: [['rubble', 0xa9a8a2], ['rebar', 0x8a4b2a]], barrel: [['drum', 0xd2402f], ['hoops', 0x7a231b]], pipe: [['pipe', 0x99a1aa], ['rims', 0x6d747d]], lamp: [['pole', 0x3d424b], ['glow', 0xfff2b0]], rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]],
+  const LOOK = { bigball: [['gbase', 0x25272d], ['grim', 0xc9a24a], ['gsnow', 0xf6f9fc], ['gman', 0xf2eee6], ['gscarf', 0xd8402f], ['gtree', 0x2f6048], ['gtrunk', 0x6a4b33]], campfire: [['fstones', 0x8e9197], ['flogs', 0x6a4325], ['fcoal', 0x3a2418]], iceblock: [['iceblock', 0xbfe6f6]], iceplate: [['iceplate', 0xbfe6f6]], icestair: [['icestair', 0xbfe6f6]], icewall: [['icewall', 0xb7e1f4]], snow: [['drift', 0xf6f9fc]], pine: [['pinewood', 0x6a4b33], ['pinegreen', 0x2f6048], ['pinesnow', 0xf5f8fb]], snowman: [['snowballs', 0xf7f9fc], ['coal', 0x26272b], ['carrot', 0xf07a1e]], igloo: [['igdome', 0xffffff], ['igtunnel', 0xffffff], ['igfloor', 0xe3edf4]], road: [['slab', 0x4b4e56], ['lane', 0xf2f2ee]], tower: [['tower', 0xd9cdb8], ['windows', 0x4f6f8f], ['roof', 0x8b8f96]], rubble: [['rubble', 0xa9a8a2], ['rebar', 0x8a4b2a]], barrel: [['drum', 0xd2402f], ['hoops', 0x7a231b]], pipe: [['pipe', 0x99a1aa], ['rims', 0x6d747d]], lamp: [['pole', 0x3d424b], ['glow', 0xfff2b0]], rock: [['rock', 0x9a9b95]], bush: [['bush', 0x2fa86a]], tree: [['trunk', 0x7a5233], ['leaves', 0x3f8a3e]], log: [['bark', 0x80542f], ['ends', 0xdcb27c]], stump: [['stump', 0x86592f], ['rings', 0xdcb27c]], hedge: [['hedge', 0x6fa23f]], shroom: [['stem', 0xf0e6cf], ['cap', 0xe2483b], ['dots', 0xffffff]],
     cotton: [['cstick', 0xfbf1f4], ['cfluff', 0xffb6d5], ['cfluff2', 0xb9ddff]], lake: [['pit', 0xd8a465]], oak: [['oaktrunk', 0x6e4b31], ['oakdark', 0x2a1c12], ['oakleaf', 0x3f7d36], ['oakleaf2', 0x66a646]], hill: [['hill', 0xf4f8fb]], crack0: [['crack0', 0xffffff]], crack1: [['crack1', 0xffffff]], crack2: [['crack2', 0xffffff]], cracked: [['pit', 0xa9d2e4], ['water', 0x5aa8d6]], cane: [['cane', 0xffffff]],
     cookie: [['ckbody', 0xc98446], ['ckice', 0xfffaf2], ['ckeye', 0x3a2216], ['ckbtnA', 0xff4f7b], ['ckbtnB', 0x4fd17a]], jelly: [['jelly', 'jelly']] };
   const JELLY = ['#ff4d6d', '#4fdc6a', '#ffae2b', '#a46bff', '#3fc3ff', '#ff7ad9'].map(h => new THREE.Color(h));
@@ -2493,6 +2503,39 @@ const fires = (() => {
         s.sp.forEach((m, i) => { const t = ((now * .00055 + i / 7 + s.ph) % 1), a = i * 2.4 + s.ph; m.position.set(Math.sin(a + t * 3) * (.12 + t * .35), .3 + t * 2, Math.cos(a + t * 3) * (.12 + t * .35)); m.scale.setScalar(1.2 * (1 - t)); m.rotation.set(t * 9, t * 7, 0); });
       }
       for (const [id, s] of state) if (!seen.has(id)) { scene.remove(s.g); state.delete(id); }
+    }
+  };
+})();
+// 거대 스노우볼의 유리 구슬과 그 속에 천천히 날리는 눈가루
+const globes = (() => {
+  const R = 1.75, C = 2.35, N = 70;
+  const glassG = new THREE.SphereGeometry(R, 32, 20), glass = new THREE.MeshPhongMaterial({ color: 0xdff2ff, transparent: true, opacity: .16, shininess: 140, specular: 0xffffff, depthWrite: false });
+  const backM = new THREE.MeshPhongMaterial({ color: 0xcfe8ff, transparent: true, opacity: .07, side: THREE.BackSide, depthWrite: false });
+  const flakeM = new THREE.PointsMaterial({ color: 0xffffff, size: .06, transparent: true, opacity: .95 }), state = new Map();
+  const rnd = (i, k) => { const h = Math.sin(i * 51.3 + k * 17.9) * 43758.5; return h - Math.floor(h); };
+  function model() {
+    const g = new THREE.Group(), back = new THREE.Mesh(glassG, backM), front = new THREE.Mesh(glassG, glass); back.position.y = front.position.y = C; back.renderOrder = 1; front.renderOrder = 2; g.add(back, front);
+    const pos = new Float32Array(N * 3), seed = []; for (let i = 0; i < N; i++) seed.push([rnd(i, 1), rnd(i, 2) * Math.PI * 2, rnd(i, 3), .35 + rnd(i, 4) * .5]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const pts = new THREE.Points(geo, flakeM); pts.frustumCulled = false; g.add(pts);
+    return { g, pts, seed };
+  }
+  function snow(s, t) {
+    const p = s.pts.geometry.attributes.position;
+    for (let i = 0; i < N; i++) { const [u, a0, v, sp] = s.seed[i], f = (u + t * .045 * sp) % 1, y = C + R * .88 - f * (R * .88 + C - 1.1), dy = y - C, rmax = Math.sqrt(Math.max(0, R * R * .8 - dy * dy)), r = rmax * Math.sqrt(v), a = a0 + t * .25 * sp + Math.sin(t * .9 + i) * .3;
+      p.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r); }
+    p.needsUpdate = true;
+  }
+  return {
+    model() { const s = model(); snow(s, 3); return s.g; },
+    draw() {
+      const now = performance.now(), t = now / 1000, seen = new Set();
+      for (const o of blocks.space.objs.values()) {
+        if (!World.PIECES[o.k].bigball) continue; seen.add(o.id); let s = state.get(o.id);
+        if (!s) { s = model(); scene.add(s.g); state.set(o.id, s); }
+        const q = o.born ? Math.min(1, (now - o.born) / 260) : 1; s.g.position.set(o.x, o.y, o.z); s.g.scale.setScalar(q < 1 ? Math.max(.02, q) : 1);
+        snow(s, t + o.id * 1.7);
+      }
+      for (const [id, s] of state) if (!seen.has(id)) { scene.remove(s.g); s.pts.geometry.dispose(); state.delete(id); }
     }
   };
 })();
@@ -3590,12 +3633,34 @@ const me = makeMan(true), space = blocks.space, TOUCH = matchMedia('(pointer: co
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 let playing = false, yaw = 0, zoom = 0, zoomNow = 0, scope = 0, recoil = 0, shake = 0;
 const hammer = () => World.kinds(space).length;   // 조각 다음 칸이 부수기
+// 설산 성에: 가장자리에서 자라 들어오는 고사리 모양 얼음 결정, 얼음 알갱이, 눈꽃. 한 번만 그린다
 const frostPic = (() => { let u = ''; return () => {
-  if (u) return u; const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const g = x.createRadialGradient(256, 256, 110, 256, 256, 362); g.addColorStop(0, 'rgba(200,230,255,0)'); g.addColorStop(.5, 'rgba(205,233,255,.28)'); g.addColorStop(1, 'rgba(232,247,255,.96)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-  x.lineCap = 'round'; x.strokeStyle = 'rgba(255,255,255,.78)';
-  const br = (px, py, a, len, w, d) => { const qx = px + Math.cos(a) * len, qy = py + Math.sin(a) * len; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(qx, qy); x.stroke(); if (d <= 0) return; for (const k of [-1, 1]) br(px + (qx - px) * .55, py + (qy - py) * .55, a + k * (.7 + R() * .4), len * .45, w * .7, d - 1); br(qx, qy, a + (R() - .5) * .6, len * .65, w * .8, d - 1); };
-  for (let i = 0; i < 130; i++) { const side = i % 4, t = R() * 512, [px, py, a] = [[t, 0, Math.PI / 2], [512, t, Math.PI], [t, 512, -Math.PI / 2], [0, t, 0]][side]; br(px, py, a + (R() - .5) * 1.1, 22 + R() * 48, 1.3 + R() * 1.1, 3); }
+  if (u) return u; const W = 1600, H = 1000, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const edge = (px, py) => Math.min(px / W, 1 - px / W, py / H, 1 - py / H) * 2;   // 0 = 가장자리, 1 = 한가운데
+  // 서리 낀 유리: 가장자리일수록 뿌옇고 푸르스름하다
+  const g = x.createRadialGradient(W / 2, H / 2, H * .28, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(190,225,255,0)'); g.addColorStop(.45, 'rgba(200,232,255,.22)'); g.addColorStop(.8, 'rgba(222,242,255,.7)'); g.addColorStop(1, 'rgba(240,250,255,.95)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // 얼음 알갱이
+  for (let i = 0; i < 26000; i++) { const px = R() * W, py = R() * H, e = edge(px, py); if (R() < e * 1.6) continue; const r = .6 + R() * 1.8 * (1 - e); x.fillStyle = 'rgba(255,255,255,' + (.25 + R() * .55) * (1 - e) + ')'; x.fillRect(px, py, r, r); }
+  // 고사리 결정: 줄기에서 60도로 잔가지가 번갈아 나고, 잔가지에서 또 난다
+  const fern = (px, py, a, len, w, d, al) => {
+    const n = Math.max(3, Math.round(len / 9)); let cx = px, cy = py; const pts = [[cx, cy]];
+    for (let i = 0; i < n; i++) { a += (R() - .5) * .18; cx += Math.cos(a) * len / n; cy += Math.sin(a) * len / n; pts.push([cx, cy]); }
+    for (const pass of [0, 1]) { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (const p of pts) x.lineTo(p[0], p[1]);
+      x.lineWidth = pass ? w : w * 3.2; x.strokeStyle = pass ? 'rgba(255,255,255,' + al + ')' : 'rgba(170,215,255,' + al * .22 + ')'; x.stroke(); }
+    if (d <= 0) return;
+    for (let i = 1; i < pts.length - 1; i++) { if (R() < .25) continue; const t = 1 - i / pts.length, side = i % 2 ? 1 : -1, aa = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]) + side * (1.0 + (R() - .5) * .2);
+      fern(pts[i][0], pts[i][1], aa, len * (.22 + .3 * t) * (.7 + R() * .5), w * .62, d - 1, al * .9); }
+  };
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  for (let i = 0; i < 70; i++) { const side = i % 4, t = R(), [px, py, a] = [[t * W, -4, Math.PI / 2], [W + 4, t * H, Math.PI], [t * W, H + 4, -Math.PI / 2], [-4, t * H, 0]][side];
+    fern(px, py, a + (R() - .5) * 1.3, 90 + R() * 210, 1.6 + R() * 1.4, 2, .5 + R() * .4); }
+  // 모서리엔 더 두껍게
+  for (const [px, py] of [[0, 0], [W, 0], [0, H], [W, H]]) for (let i = 0; i < 9; i++) fern(px, py, Math.atan2(H / 2 - py, W / 2 - px) + (R() - .5) * 1.4, 160 + R() * 220, 2.4, 2, .7);
+  // 눈꽃 결정 (여섯 갈래)
+  const flake = (px, py, r, al) => { x.strokeStyle = 'rgba(255,255,255,' + al + ')'; x.lineWidth = Math.max(.8, r * .08); const a0 = R() * Math.PI;
+    for (let k = 0; k < 6; k++) { const a = a0 + k * Math.PI / 3, ex = px + Math.cos(a) * r, ey = py + Math.sin(a) * r; x.beginPath(); x.moveTo(px, py); x.lineTo(ex, ey);
+      for (const f of [.45, .7]) { const bx = px + Math.cos(a) * r * f, by = py + Math.sin(a) * r * f, l = r * (1 - f) * .7; for (const sd of [-1, 1]) { x.moveTo(bx, by); x.lineTo(bx + Math.cos(a + sd * .9) * l, by + Math.sin(a + sd * .9) * l); } } x.stroke(); } };
+  for (let i = 0; i < 60; i++) { const px = R() * W, py = R() * H, e = edge(px, py); if (e > .45) { i--; continue; } flake(px, py, 6 + R() * 16 * (1 - e), .35 + .5 * (1 - e)); }
   return (u = c.toDataURL()); }; })();
 const game = {
   name: '', until: 0, body: World.makeBody(0, 0, 0), pitch: 0, slot: 2, piece: 0, rot: 0, hp: World.HP, w: '', ammo: 0, suit: 0, cd: {}, since: 0, charge: 0, iced: 0, side: 1, tip: '', tipT: 0, blindT: 0, blindMs: 1,
@@ -4022,7 +4087,7 @@ let odd = false, eyeNow = World.EYE, tilt = 0, stepOff = 0, stepY = null, stepG 
 function draw(dt) {
   { const b = game.body, w = who0(); let inside = false; for (const o of space.objs.values()) if (o.k === 8 && Math.abs(w.x - o.x) < 1.05 && Math.abs(w.z - o.z) < 1.05 && w.y < o.y + 1.3 && w.y > o.y - 1.7) { inside = true; break; } blocks.wild.see(inside); }
   { const t = performance.now(), left = (game.tripT || 0) - t, el = renderer.domElement; if (left > 0) { const k = Math.min(1, left / 800); el.style.filter = `hue-rotate(${(t * .25) % 360}deg) saturate(${1 + 1.4 * k})`; game.tripOn = true; } else if (game.tripOn) { el.style.filter = ''; game.tripOn = false; } }
-  plan(); blocks.draw(); cars.draw(dt); scenery.tick(dt); items.draw(dt); shots.draw(dt); skyfall.draw(dt); santaSky.draw(dt); flails.draw(); traps.draw(dt); fires.draw(dt); zones.draw(dt); pets.draw(dt); fx.draw(dt); coins.draw(dt);
+  plan(); blocks.draw(); cars.draw(dt); scenery.tick(dt); items.draw(dt); shots.draw(dt); skyfall.draw(dt); santaSky.draw(dt); flails.draw(); traps.draw(dt); fires.draw(dt); globes.draw(); zones.draw(dt); pets.draw(dt); fx.draw(dt); coins.draw(dt);
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
   const real = [me.x, me.y, me.z], far = Math.hypot(me.x - prev.x, me.y - prev.y, me.z - prev.z) > 1, k = far ? 1 : Math.min(1, acc / DT);
@@ -4044,7 +4109,8 @@ function draw(dt) {
   }
   const c = camera.position; camera.lookAt(c.x + d[0], c.y + d[1], c.z + d[2]); if (win.on) win.cam(dt);
   // 옆걸음과 슬라이딩 때 화면이 아주 조금 기운다
-  { const b = game.body, side = first ? b.vx * Math.cos(yaw) - b.vz * Math.sin(yaw) : 0; tilt += (side * .0032 + (first && b.sl > 0 ? .05 : 0) - tilt) * (1 - Math.exp(-dt * 9)); if (Math.abs(tilt) > .0005) camera.rotateZ(tilt * (1 - scope)); } if (shake > .02) camera.rotateZ(Math.sin(performance.now() * .05) * shake * .025);
+  { const b = game.body, side = first ? Math.max(-8, Math.min(8, b.vx * Math.cos(yaw) - b.vz * Math.sin(yaw))) : 0; tilt += (side * .0032 + (first && b.sl > 0 ? .05 : 0) - tilt) * (1 - Math.exp(-dt * 9)); if (Math.abs(tilt) > .0005) camera.rotateZ(tilt * (1 - scope)); } if (shake > .02) camera.rotateZ(Math.sin(performance.now() * .05) * shake * .025);
+  { const sh = first && me.alive ? Math.max(0, (game.chill || 0) - World.COLD.from) : 0; if (sh > 0) { const t = performance.now(); camera.rotateX(Math.sin(t * .061) * Math.sin(t * .0173) * sh * .012); camera.rotateY(Math.sin(t * .047 + 1) * sh * .01); } }   // 얼면 덜덜 떤다
   camK += (camKT - camK) * (1 - Math.exp(-dt * 45)); camKT *= Math.exp(-dt * 10); camR *= Math.exp(-dt * 11); camY *= Math.exp(-dt * 11);
   if (first || spy) { camera.rotateX(camK); camera.rotateY(camY); camera.rotateZ(camR);
     // 휘두를 때 화면도 무기를 따라 조금 쏠린다
@@ -4163,7 +4229,7 @@ const thumbs = (() => {
       const id = 1e9 + k; blocks.add([id, k, 0, Y, 0, 0, net.id || 0, 100]); blocks.draw(); const o = blocks.space.objs.get(id);
       const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const q of o.boxes) for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); }
       if (World.PIECES[k].look) { const w = Math.max(b[3] - b[0], b[5] - b[2]); b[4] = Math.max(b[4], b[1] + w * .6); }   // 나무처럼 부딪히는 칸보다 큰 모양
-      const fl = World.PIECES[k].campfire ? fires.flame() : null; if (fl) { fl.position.set(0, Y, 0); scene.add(fl); b[4] = Math.max(b[4], Y + 1.2); }
+      const fl = World.PIECES[k].campfire ? fires.flame() : World.PIECES[k].bigball ? globes.model() : null; if (fl) { fl.position.set(0, Y, 0); scene.add(fl); b[4] = Math.max(b[4], Y + 1.2); }
       cache[key] = shot(b); if (fl) scene.remove(fl); blocks.remove(id); blocks.draw(); return cache[key];
     },
     hammer() {   // 부수기: 빨간 X
@@ -4400,7 +4466,8 @@ const ui = (() => {
       const cd = (game.cd[game.weapon] || 0) - now, gk = !play ? 0 : game.charge ? Math.min(1, (now - game.charge) / wg.charge) : wg.spin && fireHeld ? Math.min(1, (now - game.since) / wg.spin) : cd > 0 && wg.gap > 1000 ? 1 - cd / wg.gap : 0;
       show('gauge', gk > 0 && (gk < 1 || game.charge)); $('gaugeIn').style.width = gk * 100 + '%'; $('gaugeIn').className = game.charge ? (gk >= 1 ? 'full' : 'charge') : '';
       const bl = Math.max(0, Math.min(1, (game.blindT - now) / Math.min(900, game.blindMs))), fog = play ? zones.fog() : 0; const under = (l => l !== undefined && camera.position.y < l)(World.liquidAt(space, camera.position.x, camera.position.z)); $('haze').style.opacity = Math.max(bl, fog * .96, me.alive && game.iced > 0 ? game.nap ? .88 : .3 : 0, play && me.alive && World.inWater(space, me) ? .3 : 0, under ? .93 : 0); $('haze').style.background = bl > 0 ? '#fff' : fog > 0 ? '#b9bdc6' : under ? '#4a2614' : game.nap ? '#0d0f1c' : '#6fc4f5';   // 초코 속에선 화면이 초콜릿색
-      { const c = play && me.alive ? game.chill || 0 : 0, f = $('frost'); if (c && !f.style.backgroundImage) f.style.backgroundImage = 'url(' + frostPic() + ')'; f.style.opacity = Math.min(1, c * 1.15); f.style.transform = 'scale(' + (1.5 - .5 * c) + ')'; }   // 설산: 화면 가장자리부터 얼어 들어온다
+      { const c = play && me.alive ? game.chill || 0 : 0, f = $('frost'), fb = $('frostBlur'), ft = $('frostTint'); if (c && !f.style.backgroundImage) f.style.backgroundImage = 'url(' + frostPic() + ')';
+        const k = Math.round(c * 40) / 40; if (f.dataset.k !== String(k)) { f.dataset.k = k; const r = 78 - 62 * k, mask = 'radial-gradient(ellipse 72% 70% at 50% 50%, transparent ' + r + '%, #000 ' + (r + 22) + '%)'; f.style.opacity = Math.min(1, k * 1.6); f.style.webkitMaskImage = f.style.maskImage = mask; fb.style.opacity = Math.min(1, k * 1.3); fb.style.webkitMaskImage = fb.style.maskImage = 'radial-gradient(ellipse 70% 68% at 50% 50%, transparent ' + (r + 4) + '%, #000 ' + (r + 30) + '%)'; ft.style.opacity = Math.min(.85, k * 1.1); } }   // 설산: 화면 가장자리부터 얼어 들어온다
       markT -= dt; $('mark').style.opacity = markT > 0 ? 1 : 0; hurtT = Math.max(0, hurtT - dt * 1.4); const HM2 = game.hpMax || World.HP, lowK = play && game.hp > 0 && game.hp <= HM2 * .3 ? (1 - game.hp / (HM2 * .3)) * .35 + .25 + Math.sin(now * .006) * .12 : 0; $('red').style.opacity = Math.min(1, Math.max(hurtT * .85, lowK, out ? .45 : 0));   // 딸피면 두근두근 $('from').style.opacity = hurtT;
       // 아래쪽 칸: 건설 조각 또는 무기
       const list = !play ? [] : n === 'build' ? [...World.kinds(space).map(k => World.PIECES[k].name), '부수기'] : n === 'fight' || n === 'ready' ? [game.w ? WEAPONS[game.w].name : '', '맨손'] : [];
