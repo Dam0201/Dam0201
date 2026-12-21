@@ -643,9 +643,8 @@ const World = (() => {
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
-    const top = (goo ? SEA.slow : 1) * (cold ? WATER.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), slip = !!mapOf(space).ice, iced = p.ground && onIce(space, p), skate = iced || (slip && !p.ground && Math.hypot(p.vx, p.vz) > top + .5), k = 1 - Math.exp(-dt * (i.flop ? (p.ground ? 2.6 : 1.1) : p.ground ? 16 : slip ? 1.2 : 6)), fade = Math.exp(-dt * (iced ? 1 : 6));   // 설산은 공중에서도 방향을 거의 못 튼다
+    const top = (goo ? SEA.slow : 1) * (cold ? WATER.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), slip = !!mapOf(space).ice, iced = p.ground && onIce(space, p), skate = iced || (slip && !p.ground && Math.hypot(p.vx, p.vz) > top + .5), k = 1 - Math.exp(-dt * (p.ground ? 16 : slip ? 1.2 : 6)), fade = Math.exp(-dt * (iced ? 1 : 6));   // 설산은 공중에서도 방향을 거의 못 튼다
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-    if (i.flop && (mx || mz)) { p.gt = (p.gt || 0) + dt; const a = .42 * Math.sin(p.gt * 1.9) * Math.sin(p.gt * .71 + 1), c = Math.cos(a), s = Math.sin(a); [mx, mz] = [mx * c - mz * s, mx * s + mz * c]; }   // 흐물흐물: 비틀거리며 가는 쪽이 조금씩 휜다
     if (p.gust > 0) { p.gust -= dt; mx *= .1; mz *= .1; p.sl = 0; }   // 바람에 휘말리면 거의 못 버틴다
     if (skate) { const a = (p.ground ? ICE.acc : ICE.acc * .25) * top / RUN * dt, d = Math.exp(-dt * ICE.drag); p.vx = (p.vx + mx * a) * d; p.vz = (p.vz + mz * a) * d; const v = Math.hypot(p.vx, p.vz); if (v > ICE.max) { p.vx *= ICE.max / v; p.vz *= ICE.max / v; } }   // 얼음 위: 속도가 쌓이기만 한다
     else { p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; } p.kx *= fade; p.kz *= fade;
@@ -3668,8 +3667,6 @@ const looks = (() => {
 const me = makeMan(true), space = blocks.space, TOUCH = matchMedia('(pointer: coarse)').matches;
 // 1인칭일 때 내 몸은 안 보이고 그림자만 남긴다
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-// 흐물 조작: 시선이 마우스를 늦게 따라오다 넘쳐서 출렁이고, 걸으면 고개가 크게 흔들린다
-const wob = { y: 0, p: 0, r: 0, vy: 0, vp: 0, vr: 0, t: 0, f: 0, s: 0, g: true };
 let playing = false, yaw = 0, zoom = 0, zoomNow = 0, scope = 0, recoil = 0, shake = 0;
 const hammer = () => World.kinds(space).length;   // 조각 다음 칸이 부수기
 // 설산 성에: 가장자리에서 자라 들어오는 고사리 모양 얼음 결정, 얼음 알갱이, 눈꽃. 한 번만 그린다
@@ -3710,7 +3707,7 @@ const game = {
   freeze(ms, nap) { this.iced = ms / 1000; this.nap = !!nap && ms > 0; this.charge = 0; },
   blind(ms) { this.blindT = performance.now() + ms; this.blindMs = ms; },
   trip(ms) { this.tripT = performance.now() + ms; },
-  teleport(m) { this.body = World.makeBody(m.x, m.y, m.z); wob.y = wob.p = wob.r = wob.vy = wob.vp = wob.vr = 0; yaw = me.yaw = m.yaw; this.pitch = 0; me.x = m.x; me.y = m.y; me.z = m.z; },
+  teleport(m) { this.body = World.makeBody(m.x, m.y, m.z); yaw = me.yaw = m.yaw; this.pitch = 0; me.x = m.x; me.y = m.y; me.z = m.z; },
   phase(m) {
     const old = this.name; this.name = m.phase; this.until = m.left ? performance.now() + m.left : 0; this.winner = m.winner; this.beep = 0;
     if (old && old !== m.phase && (m.phase === 'build' || m.phase === 'ready' || m.phase === 'lobby')) { me.alive = true; me.dead = 0; this.hp = World.HP; this.hpMax = World.HP; ui.stat(null); }
@@ -3743,8 +3740,8 @@ const eyeOf = b => [b.x, b.y + World.eye(b), b.z];
 setMap(space.map);
 // 화면 가운데가 가리키는 방향 (3인칭이면 카메라가 보는 지점을 향하도록 고친다)
 function aim() {
-  const Y = yaw + wob.y, PT = Math.max(-1.55, Math.min(1.55, game.pitch + wob.p)), d = World.dir(Y, PT), e = eyeOf(game.body);
-  if (zoomNow < .3) return { yaw: Y, pt: PT, d, e };
+  const d = World.dir(yaw, game.pitch), e = eyeOf(game.body);
+  if (zoomNow < .3) return { yaw, pt: game.pitch, d, e };
   const c = camera.position, o = [c.x + d[0] * zoomNow, c.y + d[1] * zoomNow, c.z + d[2] * zoomNow];
   let t = World.ray(space, o, d, 60).t; for (const q of net.others()) if (q.man.alive) { const h = World.rayBody(o, d, q.man); if (h && h.t < t) t = h.t; }
   const v = o.map((p, i) => p + d[i] * Math.max(1, t) - e[i]), l = Math.hypot(...v), n = v.map(x => x / l);
@@ -3844,7 +3841,7 @@ function kickCam(g, w) { const s = g.kick ? .11 : g.pellets ? .075 : w === 'snip
 // ---------- 조작 ----------
 const keys = {}, view = $('view'), stick = { x: 0, y: 0 };
 let drag = false, fireHeld = false, altHeld = false, touchJump = false, touchDuck = false;
-const look = (dx, dy) => { if (win.on) return; const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)) * (1 + scope * (opt.ads / 100 - 1)); const py = game.pitch; yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k * (opt.inv ? -1 : 1))); if (opt.goo) { const q = .85 * (1 - scope * .7); wob.y = Math.max(-.7, Math.min(.7, wob.y + dx * k * q)); wob.p = Math.max(-.5, Math.min(.5, wob.p - (game.pitch - py) * q)); } };
+const look = (dx, dy) => { if (win.on) return; const k = .0024 * (1 - scope * (WEAPONS[game.weapon].zoom ? .72 : .4)) * (1 + scope * (opt.ads / 100 - 1)); yaw -= dx * k; game.pitch = Math.max(-1.5, Math.min(1.5, game.pitch + dy * k * (opt.inv ? -1 : 1))); };
 function choose(n) {
   if (game.name === 'build') { if (n >= 1 && n <= hammer() + 1) { if (game.piece === n - 1 && TOUCH) game.rot++; if (game.piece !== n - 1) sound.play('tap'); game.piece = n - 1; } }
   else if (n !== game.slot && n <= 2) { game.slot = n; game.charge = 0; if (game.name === 'fight') sound.play(n === 1 && game.w ? 'cock' : 'tap'); }
@@ -3920,7 +3917,7 @@ const sens = { v: 100, show() { $('sens').textContent = `감도 ${this.v}% [ ]`;
 try { sens.v = Math.max(20, Math.min(300, +localStorage.getItem('clay-sens') || 100)); } catch (e) {} sens.show();
 // 개인 설정: 시야각, 조준할 때 감도, 마우스 상하 반전, 볼륨 (이 기기에 저장)
 const opt = (() => {
-  const D = { goo: true, fov: 78, ads: 100, inv: false, vol: 100, sfx: 100, mus: 100 }, o = Object.assign({}, D);
+  const D = { fov: 78, ads: 100, inv: false, vol: 100, sfx: 100, mus: 100 }, o = Object.assign({}, D);
   try { const s = JSON.parse(localStorage.getItem('clay-opt') || '{}'); for (const k in D) if (typeof s[k] === typeof D[k]) o[k] = s[k]; } catch (e) {}
   const apply = () => sound.level(o.vol / 100, o.sfx / 100, o.mus / 100);
   o.set = (k, v) => { o[k] = v; try { const w = {}; for (const q in D) w[q] = o[q]; localStorage.setItem('clay-opt', JSON.stringify(w)); } catch (e) {} apply(); };
@@ -4037,7 +4034,7 @@ function tick() {
       else if (want && t < game.rushCd) game.say('돌진 충전 중… ' + Math.ceil((game.rushCd - t) / 1000) + '초', 300);
     }
     if (performance.now() < (game.tripT || 0)) { f = -f; s = -s; }
-    b.big = me.size || 1; zones.pull(b, DT); const was = b.vy; World.step(space, b, { f, s, yaw, jump: !stop && !me.reach && (on('jump') || touchJump), run: !game.charge && (on('run') || stick.run), mul: (wg.move || 1) * (game.buff && game.buff.k === 'fast' ? 1.9 : 1) * (game.party > performance.now() ? 1.45 : 1), grip: wg.climb, duck: on('duck') || touchDuck, slow: victim ? 1.6 : me.reach || scope > .5 ? 2.8 : 0, flop: opt.goo }, DT);
+    b.big = me.size || 1; zones.pull(b, DT); const was = b.vy; World.step(space, b, { f, s, yaw, jump: !stop && !me.reach && (on('jump') || touchJump), run: !game.charge && (on('run') || stick.run), mul: (wg.move || 1) * (game.buff && game.buff.k === 'fast' ? 1.9 : 1) * (game.party > performance.now() ? 1.45 : 1), grip: wg.climb, duck: on('duck') || touchDuck, slow: victim ? 1.6 : me.reach || scope > .5 ? 2.8 : 0 }, DT);
     if (b.boosted) { b.boosted = false; sound.play('boost'); fx.burst(b.x, b.y + .2, b.z, '#2fb4f5', 14, .1, 3); }
     if (b.jellied) { blocks.wobble(b.jellied); b.jellied = 0; sound.play('boing'); fx.burst(b.x, b.y + .6, b.z, '#ffb3d1', 8, .08, 2.5); }
     else if (b.padded) { b.padded = false; sound.play('pad'); fx.burst(b.x, b.y + .1, b.z, '#ff9a2e', 12, .1, 3); } else if (b.vy > was + 3) sound.play('jump');
@@ -4051,16 +4048,6 @@ function tick() {
       if (d < .46) { const q = (.46 - d) * .5 / (d || 1); World.slide(space, b, 0, (d ? dx : .01) * q); World.slide(space, b, 2, dz * q); }
     }
   }
-  if (opt.goo && me.alive) {
-    const t = (wob.t += DT), sp = Math.hypot(b.vx, b.vz), m = 1 + sp / World.RUN * 1.6, K = 46, C = 4.4;
-    const vf = b.vx * Math.sin(yaw) + b.vz * Math.cos(yaw), vs = b.vx * Math.cos(yaw) - b.vz * Math.sin(yaw);
-    wob.vp += Math.max(-3, Math.min(3, (vf - wob.f) / DT)) * .006; wob.vr += Math.max(-3, Math.min(3, (vs - wob.s) / DT)) * .007; wob.f = vf; wob.s = vs;   // 출발·멈춤에 고개가 젖혀졌다 숙여진다
-    if (b.ground && !wob.g) wob.vp -= .9; wob.g = b.ground;   // 착지하면 고개가 푹 꺾였다 올라온다
-    const sy = Math.sin(t * 1.3) * Math.sin(t * .53 + 2) * .045 * m, sp2 = Math.sin(t * 1.1 + 1) * Math.sin(t * .37) * .03 * m, sr = Math.sin(t * .9) * .035 * m;
-    wob.vy += (-K * (wob.y - sy) - C * wob.vy) * DT; wob.y += wob.vy * DT;
-    wob.vp += (-K * (wob.p - sp2) - C * wob.vp) * DT; wob.p += wob.vp * DT;
-    wob.vr += (-30 * (wob.r - sr) - 3.4 * wob.vr) * DT; wob.r += wob.vr * DT;
-  } else if (wob.y || wob.p || wob.r) { wob.y *= .8; wob.p *= .8; wob.r *= .8; wob.vy = wob.vp = wob.vr = 0; if (Math.abs(wob.y) + Math.abs(wob.p) + Math.abs(wob.r) < 1e-4) wob.y = wob.p = wob.r = 0; }
   const v = holder || frozen ? 0 : Math.hypot(b.vx, b.vz); if (v > .3) me.dir += angle(Math.atan2(b.vx, b.vz) - yaw - me.dir) * .3;
   me.x = b.x; me.y = b.y; me.z = b.z; me.ground = b.ground || !!holder; me.climbing = !!b.climb; me.h = b.h; me.low = World.isLow(b); me.sliding = b.sl > 0;
   turn(me, b.climb ? Math.atan2(...b.climb) : yaw, victim ? 6 : 30);
@@ -4102,7 +4089,7 @@ const hands = (() => {
     const face = w === 'card' ? (m === me ? 'card' + game.suit : 'card') : w === 'flail' && m.ballOut ? 'flailH' : w;
     if (shown !== face) { if (!(w === 'card' && shown.startsWith('card'))) equip = 1; else equip = .45; shown = face; adsTop = 0; for (const q of [held, held2]) { while (q.children.length) q.remove(q.children[0]); const g = q === held || g0.two ? gunModel(face) : null; if (g) { g.children.forEach(c => { if (c.geometry) c.material = c.userData.metal ? metal : paint; }); g.rotation.y = Math.PI; g.scale.setScalar(w === 'lamp' ? .42 : w === 'scythe' || w === 'greatsword' ? .55 : w === 'rock' || w === 'santa' ? .45 : w === 'flail' || w === 'flailH' ? .62 : w === 'wisp' ? .5 : w === 'mallet' || w === 'pencil' || w === 'glaive' || w === 'spear' || w === 'lance' ? .58 : w === 'fan' ? .8 : w === 'yoyo' ? .5 : w === 'hammer' || w === 'staff' || w === 'summon' ? .62 : thrown ? w === 'card' ? .42 : .55 : w === 'shield' ? .5 : gun ? .74 : .9); if (w === 'bow') g.rotation.z = -.35; if (w === 'wisp') g.position.y += .08; q.add(g); if (q === held) adsTop = Math.max(0, ...g.children.filter(c => c.geometry).map(c => { c.geometry.computeBoundingBox(); return c.geometry.boundingBox.max.y; })) * g.scale.y; } } }    bob += dt * (m === me ? Math.hypot(game.body.vx, game.body.vz) : m.amp * 4.5) * 1.7; const a = m.ground ? m.amp : 0, bx = Math.sin(bob) * .012 * a, by = -Math.abs(Math.cos(bob)) * .014 * a, k = 1 - Math.exp(-dt * (m.hit < 1 ? 45 : 24));
     // 시점을 돌리면 손이 살짝 늦게 따라오고, 뛰고 내려설 때 위아래로 쏠린다
-    const yw = m === me ? yaw + wob.y : m.yaw, pt = m === me ? Math.max(-1.55, Math.min(1.55, game.pitch + wob.p)) : m.pitch; if (who0 !== m) { who0 = m; ly = yw; lp = pt; } const ease = 1 - Math.exp(-dt * 14), lim = v => Math.max(-.07, Math.min(.07, v)), still = 1 - scope * .85;
+    const yw = m === me ? yaw : m.yaw, pt = m === me ? game.pitch : m.pitch; if (who0 !== m) { who0 = m; ly = yw; lp = pt; } const ease = 1 - Math.exp(-dt * 14), lim = v => Math.max(-.07, Math.min(.07, v)), still = 1 - scope * .85;
     if (dt > 0) { sx += (lim(angle(yw - ly) / dt * .009) - sx) * ease; sy += (lim((pt - lp) / dt * .009) - sy) * ease; } ly = yw; lp = pt; hop += (Math.max(-.07, Math.min(.06, -m.vy * .007)) * (m.ground ? 0 : 1) - .07 * Math.sin(Math.PI * m.land) - hop) * ease;
     equip *= Math.exp(-dt * 9); sp += ((m.run > .75 && m.ground && !m.sliding && recoil < .08 && m.hit >= 1 && !game.charge && !fireHeld && scope < .1 ? 1 : 0) - sp) * (1 - Math.exp(-dt * 10));
     const way = m.hit < 1 ? swingOf(w) : '', so = Math.max(0, Math.min(1, (m.hit - .12) / .34)), o = so * so * (3 - 2 * so), se = m.hit < .12 ? m.hit / .12 : m.hit > .62 ? Math.max(0, (1 - m.hit) / .38) : 1;
@@ -4148,9 +4135,8 @@ function draw(dt) {
   if (!me.alive && who === me) { const o = [...net.others()].find(o => o.man.alive); if (o && me.dead > .97) game.watch = o.id; }
   const first = !win.on && me.alive && zoomNow === 0 && playing, dist = (me.alive ? (playing ? zoomNow : 4.5) : 3.6) * Math.max(.7, (who0() || me).size || 1);
   if (who === me) { const dy = stepY === null ? 0 : me.y - stepY; if (me.ground && stepG && Math.abs(dy) > .02 && Math.abs(dy) < .6) stepOff = Math.max(-.6, Math.min(.6, stepOff - dy)); stepOff *= Math.exp(-dt * 14); stepY = me.y; stepG = me.ground; } else stepOff = 0;   // 턱을 오르내릴 때 시점이 툭툭 튀지 않고 부드럽게 따라간다
-  const d = spy ? World.dir(who.yaw, who.pitch) : World.dir(yaw + wob.y, Math.max(-1.55, Math.min(1.55, game.pitch + wob.p))), eyeY = stepOff + (who === me || spy ? (eyeNow += (World.eye(who) - eyeNow) * (1 - Math.exp(-dt * 20))) : World.eye(who)), e = [who.x, who.y + eyeY, who.z];
-  const flop = first && opt.goo, bob = flop && me.ground ? me.amp * (.075 + .05 * me.run) * (.5 - .5 * Math.cos(me.phase * Math.PI * 4)) : 0;   // 흐물: 걸음마다 고개가 크게 출렁인다
-  if (first) camera.position.set(e[0], e[1] - bob - (flop ? .26 : .1) * Math.sin(Math.PI * me.land) * (me.land < 1 ? 1 : 0), e[2]);
+  const d = spy ? World.dir(who.yaw, who.pitch) : World.dir(yaw, game.pitch), eyeY = stepOff + (who === me || spy ? (eyeNow += (World.eye(who) - eyeNow) * (1 - Math.exp(-dt * 20))) : World.eye(who)), e = [who.x, who.y + eyeY, who.z];
+  if (first) camera.position.set(e[0], e[1] - .1 * Math.sin(Math.PI * me.land) * (me.land < 1 ? 1 : 0), e[2]);
   else if (spy) { camera.position.set(...e); who.group.visible = false; }     // 그 사람의 눈으로
   else {
     // 어깨 너머. 벽이나 건설물에 파묻히지 않게 당긴다
@@ -4159,7 +4145,7 @@ function draw(dt) {
   }
   const c = camera.position; camera.lookAt(c.x + d[0], c.y + d[1], c.z + d[2]); if (win.on) win.cam(dt);
   // 옆걸음과 슬라이딩 때 화면이 아주 조금 기운다
-  { const b = game.body, side = first ? Math.max(-8, Math.min(8, b.vx * Math.cos(yaw) - b.vz * Math.sin(yaw))) : 0; tilt += (side * .0032 + (first && b.sl > 0 ? .05 : 0) - tilt) * (1 - Math.exp(-dt * 9)); if (Math.abs(tilt) > .0005) camera.rotateZ(tilt * (1 - scope)); } if (flop) camera.rotateZ((wob.r + (me.ground ? Math.sin(me.phase * Math.PI * 2) * me.amp * (.05 + .04 * me.run) : 0)) * (1 - scope * .7)); if (shake > .02) camera.rotateZ(Math.sin(performance.now() * .05) * shake * .025);
+  { const b = game.body, side = first ? Math.max(-8, Math.min(8, b.vx * Math.cos(yaw) - b.vz * Math.sin(yaw))) : 0; tilt += (side * .0032 + (first && b.sl > 0 ? .05 : 0) - tilt) * (1 - Math.exp(-dt * 9)); if (Math.abs(tilt) > .0005) camera.rotateZ(tilt * (1 - scope)); } if (shake > .02) camera.rotateZ(Math.sin(performance.now() * .05) * shake * .025);
   { const sh = first && me.alive ? Math.max(0, (game.chill || 0) - World.COLD.from) : 0; if (sh > 0) { const t = performance.now(); camera.rotateX(Math.sin(t * .061) * Math.sin(t * .0173) * sh * .012); camera.rotateY(Math.sin(t * .047 + 1) * sh * .01); } }   // 얼면 덜덜 떤다
   camK += (camKT - camK) * (1 - Math.exp(-dt * 45)); camKT *= Math.exp(-dt * 10); camR *= Math.exp(-dt * 11); camY *= Math.exp(-dt * 11);
   if (first || spy) { camera.rotateX(camK); camera.rotateY(camY); camera.rotateZ(camR);
@@ -4224,7 +4210,6 @@ const menu = (() => {
       { const r = el('div', 'mRow'), i = el('input', 'mName'); Object.assign(i, { value: myName(), maxLength: 10 }); i.addEventListener('change', () => { const v = i.value.trim(); if (v) store.set('clay-name', v); i.value = myName(); }); r.append(el('label', '', '이름'), i); box.append(r); }
       const slide = (name, unit, min, max, step, get, set) => { const r = el('div', 'mRow'), l = el('label', '', name + ' ' + get() + unit), sl = el('input', 'mSlide'); Object.assign(sl, { type: 'range', min, max, step, value: get() }); sl.addEventListener('input', () => { set(+sl.value); l.textContent = name + ' ' + get() + unit; }); sl.addEventListener('change', () => sl.blur()); r.append(l, sl); box.append(r); };
       box.append(el('h3', '', '마우스 · 화면'));
-      row(box, '조작감', '', [[true, '흐물흐물'], [false, '딱딱']], opt.goo, v => { opt.set('goo', v); render(); });
       slide('마우스 감도', '%', 20, 300, 5, () => sens.v, v => sens.set(v));
       slide('조준할 때 감도', '%', 20, 200, 5, () => opt.ads, v => opt.set('ads', v));
       row(box, '마우스 위아래', '', [[false, '그대로'], [true, '반대로']], opt.inv, v => { opt.set('inv', v); render(); });
@@ -4605,7 +4590,7 @@ $('copy').addEventListener('click', async () => {
 if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
-window.__room = { begin() { playing = true; }, World, scene, camera, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, wob, turn: (dx, dy) => look(dx, dy), zoom(z) { zoom = zoomNow = z; } };
+window.__room = { begin() { playing = true; }, World, scene, camera, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
 // 대기실 위쪽 표시: 방장이 누르면 시작
 $('wait').addEventListener('click', () => { if (game.name === 'lobby' && net.host) { net.send({ t: 'start' }); lock(); } });
 
