@@ -368,8 +368,9 @@ const World = (() => {
     if (p.sl > 0 && (!p.ground || press || i.slow)) { p.sl = 0; p.rest = SLIDE.rest; }
     if (i.duck || p.sl > 0) p.h = LOW; else if (isLow(p) && !space.hits(bodyBox({ x: p.x, y: p.y, z: p.z, big: p.big }), p.sink)) p.h = H;   // 머리 위가 막혀 있으면 못 일어난다
     const thick = space.slowAt ? space.slowAt(bodyBox(p)) : 1;   // 낮은나무·눈 속에선 느리다
-    const top = (goo ? SEA.slow : 1) * (cold ? WATER.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), slip = !!mapOf(space).ice, iced = p.ground && onIce(space, p), skate = iced || (slip && !p.ground && Math.hypot(p.vx, p.vz) > top + .5), k = 1 - Math.exp(-dt * (p.ground ? 16 : slip ? 1.2 : 6)), fade = Math.exp(-dt * (iced ? 1 : 6));   // 설산은 공중에서도 방향을 거의 못 튼다
+    const top = (goo ? SEA.slow : 1) * (cold ? WATER.slow : 1) * thick * (i.slow || (isLow(p) && p.ground ? DUCK : i.run ? RUN : WALK) * (i.mul || 1)), slip = !!mapOf(space).ice, iced = p.ground && onIce(space, p), skate = iced || (slip && !p.ground && Math.hypot(p.vx, p.vz) > top + .5), k = 1 - Math.exp(-dt * (i.flop ? (p.ground ? 2.6 : 1.1) : p.ground ? 16 : slip ? 1.2 : 6)), fade = Math.exp(-dt * (iced ? 1 : 6));   // 설산은 공중에서도 방향을 거의 못 튼다
     let mx = sy * i.f - cy * i.s, mz = cy * i.f + sy * i.s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+    if (i.flop && (mx || mz)) { p.gt = (p.gt || 0) + dt; const a = .42 * Math.sin(p.gt * 1.9) * Math.sin(p.gt * .71 + 1), c = Math.cos(a), s = Math.sin(a); [mx, mz] = [mx * c - mz * s, mx * s + mz * c]; }   // 흐물흐물: 비틀거리며 가는 쪽이 조금씩 휜다
     if (p.gust > 0) { p.gust -= dt; mx *= .1; mz *= .1; p.sl = 0; }   // 바람에 휘말리면 거의 못 버틴다
     if (skate) { const a = (p.ground ? ICE.acc : ICE.acc * .25) * top / RUN * dt, d = Math.exp(-dt * ICE.drag); p.vx = (p.vx + mx * a) * d; p.vz = (p.vz + mz * a) * d; const v = Math.hypot(p.vx, p.vz); if (v > ICE.max) { p.vx *= ICE.max / v; p.vz *= ICE.max / v; } }   // 얼음 위: 속도가 쌓이기만 한다
     else { p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; } p.kx *= fade; p.kz *= fade;
