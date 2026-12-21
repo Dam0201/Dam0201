@@ -69,7 +69,7 @@ const World = (() => {
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow', 'cake', 'cake', 'cake', 'sugar', 'choco', 'candy', 'cookie', 'jelly', 'cake', 'wood', 'snow', 'ice', 'wood', 'stone', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
   const ICE = { acc: 6.5, max: 28, drag: .04 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
-  const COLD = { full: 30, from: .3, dps: 20, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
+  const COLD = { full: 30, from: .3, hit: 20, gap: [3200, 1500], first: 1200, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
   const TRAP = { r: 2.1, dmg: 30, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]

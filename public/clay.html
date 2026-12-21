@@ -344,7 +344,7 @@ const World = (() => {
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow', 'cake', 'cake', 'cake', 'sugar', 'choco', 'candy', 'cookie', 'jelly', 'cake', 'wood', 'snow', 'ice', 'wood', 'stone', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
   const ICE = { acc: 6.5, max: 28, drag: .04 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
-  const COLD = { full: 30, from: .3, dps: 20, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
+  const COLD = { full: 30, from: .3, hit: 20, gap: [3200, 1500], first: 1200, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
   const TRAP = { r: 2.1, dmg: 30, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
   // fall: [이 거리까지는 그대로, 이 거리부터는 최저, 최저 배율]
@@ -1469,7 +1469,8 @@ function attach(wss, over) {
         const C = World.COLD, dt = TICK / 1000, fires = [...r.space.objs.values()].filter(o => World.PIECES[o.k].campfire);
         for (const p of alive(r)) {
           const warm = fires.some(o => Math.hypot(p.x - o.x, p.z - o.z) < C.warm && Math.abs(p.y - o.y) < 2.5); p.chill = Math.max(0, Math.min(1, (p.chill || 0) + (warm ? -dt / C.thaw : dt / C.full)));
-          if (p.chill > C.from && now - (p.chillHit || 0) >= 500) { p.chillHit = now; hurt(r, p, Math.max(1, Math.round(C.dps * (p.chill - C.from) / (1 - C.from) / 2)), null, 'cold'); }
+          if (p.chill <= C.from) p.chillHit = 0;   // 얼어붙은 뒤엔 띄엄띄엄 한 번에 크게 (더 얼수록 조금씩 잦아진다)
+          else { const gap = C.gap[0] + (C.gap[1] - C.gap[0]) * (p.chill - C.from) / (1 - C.from); if (!p.chillHit) p.chillHit = now - gap + C.first; if (now - p.chillHit >= gap) { p.chillHit = now; hurt(r, p, C.hit, null, 'cold'); } }
           const v = Math.round(p.chill * 20) / 20; if (v !== p.chillSent) { p.chillSent = v; send(p, { t: 'chill', v }); }
         }
       }
@@ -3270,6 +3271,7 @@ const net = (() => {
     dmg(m) {
       const v = manOf(m.id); if (!v) return; const by = manOf(m.by); if (by && by !== v) shove(v, v.x - by.x, v.z - by.z); else v.flinch = 1; if (m.by && ['knife', 'blood', 'katana', 'claws', 'saw', 'greatsword', 'scythe'].includes(m.w)) sound.play('stab', v.x, v.y + 1, v.z);
       fx.burst(v.x, v.y + (m.head ? World.eye(v) : World.gunAt(v) - .1), v.z, '#ffffff', 5, .06, 1.6);
+      if (m.w === 'cold') { for (const col of ['#cfefff', '#ffffff', '#8fd3ff']) fx.burst(v.x, v.y + 1, v.z, col, 6, .09, 2.2); sound.play('crack', v.x, v.y + 1, v.z); if (m.id === id) for (const e of ['frostTint', 'frost']) document.getElementById(e).animate([{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], 420); }   // 얼음이 쩍 갈라지듯
       if (m.id === id) game.hurt(m.hp, m.by); else if (m.by === id) game.mark(m.head);
     },
     stat(m) { ui.stat(m, id); },

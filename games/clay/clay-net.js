@@ -686,7 +686,8 @@ function attach(wss, over) {
         const C = World.COLD, dt = TICK / 1000, fires = [...r.space.objs.values()].filter(o => World.PIECES[o.k].campfire);
         for (const p of alive(r)) {
           const warm = fires.some(o => Math.hypot(p.x - o.x, p.z - o.z) < C.warm && Math.abs(p.y - o.y) < 2.5); p.chill = Math.max(0, Math.min(1, (p.chill || 0) + (warm ? -dt / C.thaw : dt / C.full)));
-          if (p.chill > C.from && now - (p.chillHit || 0) >= 500) { p.chillHit = now; hurt(r, p, Math.max(1, Math.round(C.dps * (p.chill - C.from) / (1 - C.from) / 2)), null, 'cold'); }
+          if (p.chill <= C.from) p.chillHit = 0;   // 얼어붙은 뒤엔 띄엄띄엄 한 번에 크게 (더 얼수록 조금씩 잦아진다)
+          else { const gap = C.gap[0] + (C.gap[1] - C.gap[0]) * (p.chill - C.from) / (1 - C.from); if (!p.chillHit) p.chillHit = now - gap + C.first; if (now - p.chillHit >= gap) { p.chillHit = now; hurt(r, p, C.hit, null, 'cold'); } }
           const v = Math.round(p.chill * 20) / 20; if (v !== p.chillSent) { p.chillSent = v; send(p, { t: 'chill', v }); }
         }
       }
