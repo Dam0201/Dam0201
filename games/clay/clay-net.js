@@ -708,7 +708,7 @@ function attach(wss, over) {
     const list = people(r), cars = r.phase === 'lobby' ? [] : drive(r, now);
     // 위치를 언제 잰 것인지도 함께 보내야 받는 쪽에서 고르게 이어진다
     for (const p of list) { if (p.bot || p.heldBy || !p.at) p.at = now; p.hist.push([p.at, p.x, p.y, p.z, p.h]); if (p.hist.length > 12) p.hist.shift(); }
-    all(r, { t: 's', n: now, z: n(r.zone), c: cars.length ? cars : undefined, p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at]), g: list.filter(p => p.holding).map(p => [p.id, p.holding.id]), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
+    all(r, { t: 's', n: now, z: n(r.zone), c: cars.length ? cars : undefined, p: list.map(p => [p.id, n(p.x), n(p.y), n(p.z), n(p.yaw), n(p.pitch), p.f | (now < p.ice ? p.nap ? 128 : 32 : 0) | (p.burn ? 64 : 0), r.phase === 'fight' ? held(p) : 'fist', p.alive ? 1 : 0, p.at ? now - p.at : 0]), g: (q => q.length ? q : undefined)(list.filter(p => p.holding).map(p => [p.id, p.holding.id])), m: r.pets.length ? r.pets.map(q => [q.id, n(q.x), n(q.y), n(q.z), n(q.yaw), q.by.id]) : undefined });
   }
   const loop = setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) tick(r, now); }, TICK);
   const ping = setInterval(() => { for (const ws of wss.clients || []) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
