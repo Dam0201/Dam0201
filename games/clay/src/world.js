@@ -53,7 +53,9 @@ const World = (() => {
     { name: '금간 얼음', size: [3, .1, 3], lake: true, crack: true, tough: .3, look: 'crack' },   // 40 바닥에만. 밟거나 맞으면 깨지고 차가운 물이 드러난다
     { name: '파리지옥', size: [1.5, 1.8, 1.5], trap: true, tough: 1.5, look: 'trap' },   // 41 전투 중 가까이 온 사람을 덥석 문다
     { name: '모닥불', size: [1.5, .6, 1.5], campfire: true, soft: true, see: true, tough: 2, look: 'campfire' },   // 42 설산: 곁에 있으면 추위가 풀린다
-    { name: '거대 스노우볼', size: [4.2, 4.2, 4.2], bigball: true, look: 'bigball' }   // 43 받침대 위 유리 구슬 속에 눈이 날리는 장식품
+    { name: '거대 스노우볼', size: [4.2, 4.2, 4.2], bigball: true, look: 'bigball' },   // 43 (지금은 안 쓴다) 받침대 위 유리 구슬 속에 눈이 날리는 장식품
+    { name: '얼음탑', size: [3.5, 7.2, 3.5], icetower: true, tough: 1.5, look: 'icetower' },   // 44 문으로 들어가 안쪽 사다리를 타고 꼭대기 발판으로 올라간다
+    { name: '대형 크리스마스 트리', size: [4, 7.6, 4], xmas: true, look: 'xmas' }   // 45 밑동은 단단하고 잎 속은 들어갈 수 있다
   ];
   // 방장이 Tab 메뉴에서 바꾸는 방 설정 (값, 보이는 글)
   const ROOMSET = [
@@ -68,6 +70,7 @@ const World = (() => {
   ];
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow', 'cake', 'cake', 'cake', 'sugar', 'choco', 'candy', 'cookie', 'jelly', 'cake', 'wood', 'snow', 'ice', 'wood', 'stone', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
+  const ICETOWER = { top: 5.9, door: 2.2 };   // 꼭대기 발판 높이, 문 높이
   const ICE = { acc: 8, max: 17, drag: .35 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
   const COLD = { full: 30, from: .3, hit: 20, gap: [3200, 1500], first: 1200, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
   const TRAP = { r: 2.1, dmg: 30, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
@@ -80,7 +83,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 43, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
   // 초코 바다: 이 높이 밑으로 빠지면 천천히 가라앉고, 머리까지 잠기면 떨어진 것과 같다
   const SEA = { sink: .42, slow: .4 }, seaOf = s => mapOf(s).sea;
   // 초코 호수: 둥글게 파인 웅덩이에 초코가 고여 있다. 바다와 호수는 물처럼 뜨고 헤엄친다
@@ -174,6 +177,13 @@ const World = (() => {
     if (P.cane) return [turn(o, -.14, 0, -.14, .14, 2.75, .14), turn(o, -.14, 2.75, -.14, .14, 3.16, .78), turn(o, -.14, 2.4, .5, .14, 2.75, .78)];
     if (P.cookieMan) { const q = (...a) => turn(o, ...a); return [q(-.75, 0, -.3, -.15, 1.1, .3), q(.15, 0, -.3, .75, 1.1, .3), q(-.7, 1, -.3, .7, 2.1, .3), q(-1.2, 1.5, -.3, -.7, 2.05, .3), q(.7, 1.5, -.3, 1.2, 2.05, .3), q(-.55, 2.1, -.3, .55, 3.2, .3)]; }   // 다리 둘, 몸, 팔 둘, 머리
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
+    if (P.xmas) return [[o.x - .35, o.y, o.z - .35, o.x + .35, o.y + 7, o.z + .35], f([o.x - 1.8, o.y + 1, o.z - 1.8, o.x + 1.8, o.y + 3.4, o.z + 1.8], { soft: true, see: true }), f([o.x - 1.25, o.y + 3.4, o.z - 1.25, o.x + 1.25, o.y + 5.4, o.z + 1.25], { soft: true, see: true }), f([o.x - .7, o.y + 5.4, o.z - .7, o.x + .7, o.y + 7.3, o.z + .7], { soft: true, see: true })];
+    if (P.icetower) { const q = (...a) => turn(o, ...a), ice = b => f(b, { slick: true, ice: true }), L = ICETOWER;
+      return [ice(q(-1.6, 0, -1.6, -1.3, L.top, 1.6)), ice(q(1.3, 0, -1.6, 1.6, L.top, 1.6)), ice(q(-1.3, 0, 1.3, 1.3, L.top, 1.6)),   // 양옆과 뒤 벽 (매끈해서 바깥으론 못 오른다)
+        ice(q(-1.3, 0, -1.6, -.55, L.top, -1.3)), ice(q(.55, 0, -1.6, 1.3, L.top, -1.3)), ice(q(-.55, L.door, -1.6, .55, L.top, -1.3)),   // 앞벽에 문
+        f(q(-.35, 0, 1.1, .35, L.top + .3, 1.3), { ladder: true }),   // 뒤벽 안쪽 사다리
+        f(q(-1.75, L.top, -1.75, 1.75, L.top + .3, .5), { slick: true }), f(q(-1.75, L.top, .5, -.45, L.top + .3, 1.75), { slick: true }), f(q(.45, L.top, .5, 1.75, L.top + .3, 1.75), { slick: true }),   // 꼭대기 발판 (사다리 위만 뚫림)
+        ice(q(-1.75, L.top + .3, -1.75, 1.75, L.top + 1, -1.5)), ice(q(-1.75, L.top + .3, 1.5, 1.75, L.top + 1, 1.75)), ice(q(-1.75, L.top + .3, -1.5, -1.5, L.top + 1, 1.5)), ice(q(1.5, L.top + .3, -1.5, 1.75, L.top + 1, 1.5))]; }   // 난간
     if (P.bigball) { const R0 = 1.75, C = 2.35, T = .35, out = [], ring = (y0, y1, r) => { for (const [a, b] of [[.93, .38], [.38, .93], [.71, .71]]) out.push([o.x - r * a, o.y + y0, o.z - r * b, o.x + r * a, o.y + y1, o.z + r * b]); }; ring(0, 1, 1.7); for (let y = 1; y < C + R0 - 1e-6; y += T) { const y1 = Math.min(C + R0, y + T), c = y < C && y1 > C ? 0 : Math.min(Math.abs(y - C), Math.abs(y1 - C)); ring(y, y1, Math.sqrt(R0 * R0 - c * c)); } return out; }   // 받침대 + 유리 구슬
     if (P.trap) return [[o.x - .3, o.y, o.z - .3, o.x + .3, o.y + 1.05, o.z + .3]];   // 줄기만 부딪힌다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
@@ -288,6 +298,7 @@ const World = (() => {
     const r = .16, x = p.x + nx * r, z = p.z + nz * r, w = HALF - .03;
     const box = [x - w, p.y + y0, z - w, x + w, p.y + y1, z + w]; return space.solid.some(b => !b.slick && over(box, b));
   }
+  const ladderAt = (space, p, nx, nz) => { const r = .16, x = p.x + nx * r, z = p.z + nz * r, w = HALF - .03, box = [x - w, p.y + .2, z - w, x + w, p.y + 1.2, z + w]; return space.solid.some(b => b.ladder && over(box, b)); };
   // (nx,nz) 쪽 턱이 손 닿는 높이면 얼마나 올라가야 넘는지 (못 넘으면 0)
   const LEDGE = 1.3;
   function ledge(space, p, nx, nz, max = LEDGE) {
@@ -400,9 +411,11 @@ const World = (() => {
       if (on.some(b => b.pad)) { p.vy = PAD; p.ground = false; p.sl = 0; p.noClimb = .25; p.padded = true; }
     }
     // 공중에서 벽을 보고 앞으로 가면: 넘을 만한 높이면 손 짚고 넘고, 더 높으면 (다 뛰어오른 뒤) 달라붙는다
-    if (!p.ground && !goo && i.f > 0 && p.noClimb <= 0) {
+    if (!goo && i.f > 0 && p.noClimb <= 0 && (!p.ground || !isLow(p))) {
       for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         if (sy * nx + cy * nz <= .6) continue;
+        if (ladderAt(space, p, nx, nz)) { p.climb = [nx, nz]; p.ground = false; p.vx = p.vy = p.vz = p.kx = p.kz = 0; break; }   // 사다리는 땅에서도 바로 탄다
+        if (p.ground) continue;
         const h = ledge(space, p, nx, nz); if (h) { p.vy = Math.max(p.vy, hop(h)); p.noClimb = .45; break; }
         if (!i.slow && !isLow(p) && p.vy < 1 && wall(space, p, nx, nz, .9, 1.25)) { p.climb = [nx, nz]; p.vx = p.vy = p.vz = p.kx = p.kz = 0; break; }
       }
