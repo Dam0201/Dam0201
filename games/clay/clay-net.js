@@ -137,7 +137,7 @@ function attach(wss, over) {
     if (by && by !== p) p.by = { by, w, t: Date.now() };
     const real = Math.min(p.hp, dmg); p.hp -= real;   // 남은 체력보다 큰 데미지는 딜량에 안 넣는다
     if (by && by !== p) tally(by.gave, p, real); tally(p.took, by, real);
-    all(r, { t: 'dmg', id: p.id, hp: Math.ceil(p.hp), by: by ? by.id : 0, w, head: head ? 1 : 0 });
+    all(r, { t: 'dmg', id: p.id, hp: Math.ceil(p.hp), d: Math.max(1, Math.round(real)), by: by ? by.id : 0, w, head: head ? 1 : 0 });
     if (p.hp > 0) return;
     const now = Date.now();
     p.alive = false; release(p, now); if (p.heldBy) release(p.heldBy, now);

@@ -85,4 +85,9 @@ const WEAPONS = {
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
+// 맞았을 때 나는 소리의 종류 (칼날·나무 둔기·쇠 둔기·주먹·총알·부드러운 것·얼음·마법)
+const HITSND = (() => { const o = {}, put = (k, l) => l.split(' ').forEach(w => o[w] = k);
+  put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
+  put('punch', 'fist glove'); put('bullet', 'pistol dual smg vector rifle heavy minigun shotgun sniper giant revolver crossbow bow finger'); put('soft', 'snowball paint fan car barrel'); put('ice', 'ice cold'); put('magic', 'staff laser wisp flame summon sleep');
+  return w => o[w] || 'soft'; })();
 if (typeof module !== 'undefined') module.exports = WEAPONS;

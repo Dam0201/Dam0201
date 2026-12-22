@@ -43,7 +43,9 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;background:linear-gradient(#2f3036,#2f3036) 50% 0/2px 7px,linear-gradient(#2f3036,#2f3036) 50% 100%/2px 7px,linear-gradient(#2f3036,#2f3036) 0 50%/7px 2px,linear-gradient(#2f3036,#2f3036) 100% 50%/7px 2px;background-repeat:no-repeat}
 #cross.no{background:none;border:3px solid #c9382b;border-radius:50%}#cross.no:after{content:"";position:absolute;left:0;top:7px;width:16px;height:3px;background:#c9382b;transform:rotate(45deg)}
 #scope{position:absolute;inset:0;background:linear-gradient(#111,#111) 50% 50%/1px 84vmin no-repeat,linear-gradient(#111,#111) 50% 50%/84vmin 1px no-repeat,radial-gradient(circle,transparent 42vmin,#111 42.3vmin)}
-#mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;transform:rotate(45deg);--c:#e07a1f;background:linear-gradient(var(--c),var(--c)) 50% 0/3px 10px,linear-gradient(var(--c),var(--c)) 50% 100%/3px 10px,linear-gradient(var(--c),var(--c)) 0 50%/10px 3px,linear-gradient(var(--c),var(--c)) 100% 50%/10px 3px;background-repeat:no-repeat}#mark.head{--c:#d02a1e}
+#mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;transform:rotate(45deg);--c:#e07a1f;background:linear-gradient(var(--c),var(--c)) 50% 0/3px 10px,linear-gradient(var(--c),var(--c)) 50% 100%/3px 10px,linear-gradient(var(--c),var(--c)) 0 50%/10px 3px,linear-gradient(var(--c),var(--c)) 100% 50%/10px 3px;background-repeat:no-repeat}#mark.head{--c:#d02a1e}#mark.kill{--c:#e0241a;width:52px;height:52px;margin:-26px;background:linear-gradient(var(--c),var(--c)) 50% 0/4px 17px,linear-gradient(var(--c),var(--c)) 50% 100%/4px 17px,linear-gradient(var(--c),var(--c)) 0 50%/17px 4px,linear-gradient(var(--c),var(--c)) 100% 50%/17px 4px;background-repeat:no-repeat}
+@keyframes markPop{0%{transform:rotate(45deg) scale(1.7)}100%{transform:rotate(45deg) scale(1)}}@keyframes markKill{0%{transform:rotate(45deg) scale(2.2)}30%{transform:rotate(45deg) scale(.9)}100%{transform:rotate(45deg) scale(1)}}
+#pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}#pops .pop{position:absolute;left:0;top:0;font-weight:800;font-size:22px;color:#fff;text-shadow:0 0 3px #000,0 2px 3px rgba(0,0,0,.7);will-change:transform,opacity}#pops .head{color:#ffd23a;font-size:27px}#pops .big{font-size:31px;color:#ff8a3a}
 @keyframes inR{from{opacity:0;transform:translateX(30px)}}@keyframes pop{0%{opacity:0;transform:scale(1.6)}60%{transform:scale(.95)}}@keyframes bump{30%{transform:scale(1.18)}}
 #feed div{animation:inR .2s ease-out}#bigT{animation:pop .28s ease-out}#stat{animation:inR .25s ease-out}#fill{transition:width .15s}#ammoF{transition:width .1s}#ammo.low #ammoN{display:inline-block;animation:bump .5s infinite}
 #paint{position:absolute;inset:0;overflow:hidden}#paint canvas{position:absolute;transform:translate(-50%,-38%);animation:paint 5s linear forwards}@keyframes paint{0%{opacity:0;transform:translate(-50%,-38%) scale(.5)}3%{opacity:1;transform:translate(-50%,-38%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translate(-50%,-28%) scale(1,1.15)}}
@@ -144,7 +146,7 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
-<div id="paint"></div><div id="haze"></div><div id="frostTint"></div><div id="frostBlur"></div><div id="frost"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
+<div id="paint"></div><div id="haze"></div><div id="frostTint"></div><div id="frostBlur"></div><div id="frost"></div><div id="red"></div><div id="scope" hidden></div><div id="from" hidden></div><div id="cross"></div><div id="mark"></div><div id="pops"></div><div id="few" hidden></div><div id="gauge" hidden><div id="gaugeIn"></div></div>
 <div id="wait" hidden><b id="waitT"></b><span id="waitN"></span><span id="roomCode" hidden></span></div><div id="top"><div id="phase"></div><div id="clock"></div><div id="zone"></div></div>
 <div id="feed"></div>
 <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" autocomplete="off" spellcheck="false" hidden></div>
@@ -275,6 +277,11 @@ const WEAPONS = {
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
+// 맞았을 때 나는 소리의 종류 (칼날·나무 둔기·쇠 둔기·주먹·총알·부드러운 것·얼음·마법)
+const HITSND = (() => { const o = {}, put = (k, l) => l.split(' ').forEach(w => o[w] = k);
+  put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
+  put('punch', 'fist glove'); put('bullet', 'pistol dual smg vector rifle heavy minigun shotgun sniper giant revolver crossbow bow finger'); put('soft', 'snowball paint fan car barrel'); put('ice', 'ice cold'); put('magic', 'staff laser wisp flame summon sleep');
+  return w => o[w] || 'soft'; })();
 if (typeof module !== 'undefined') module.exports = WEAPONS;
 if (typeof require === 'function' && typeof WEAPONS === 'undefined') globalThis.WEAPONS = require('./weapons.js');
 // 서버와 화면이 함께 쓰는 세계 규칙: 섬, 건설 조각, 충돌, 등반, 광선
@@ -936,7 +943,7 @@ function attach(wss, over) {
     if (by && by !== p) p.by = { by, w, t: Date.now() };
     const real = Math.min(p.hp, dmg); p.hp -= real;   // 남은 체력보다 큰 데미지는 딜량에 안 넣는다
     if (by && by !== p) tally(by.gave, p, real); tally(p.took, by, real);
-    all(r, { t: 'dmg', id: p.id, hp: Math.ceil(p.hp), by: by ? by.id : 0, w, head: head ? 1 : 0 });
+    all(r, { t: 'dmg', id: p.id, hp: Math.ceil(p.hp), d: Math.max(1, Math.round(real)), by: by ? by.id : 0, w, head: head ? 1 : 0 });
     if (p.hp > 0) return;
     const now = Date.now();
     p.alive = false; release(p, now); if (p.heldBy) release(p.heldBy, now);
@@ -2788,19 +2795,22 @@ const sound = (() => {
     beep: [.1, () => tone(660, 660, .12, .35, 'triangle')], go: [.4, () => { tone(990, 990, .45, .4, 'triangle'); tone(1485, 1485, .45, .2, 'triangle'); }], win: [.4, () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .35, .4, 'triangle', i * .12))], die: [.4, () => { tone(400, 70, .55, .5, 'triangle'); hiss('lowpass', 900, 150, .7, .3, .5); }]
   };
   const MELODY = [440, 523.25, 587.33, 659.25, 587.33, 523.25, 440, 392, 440, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440]; let melody = 0;
-  const SAME = { greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', vacuum: 'vacuumS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
+  const CL = {}; if (typeof SOUND_FILES !== 'undefined') for (const k in SOUND_FILES) { const m = /^(hit_[a-z]+)_\d+$/.exec(k); if (m) (CL[m[1]] = CL[m[1]] || []).push(k); }   // 녹음된 타격음 (종류마다 여러 개)
+  const SAME = { hit_blade: 'stab', hit_wood: 'hit', hit_metal: 'crack', hit_punch: 'hit', hit_bullet: 'hit', hit_soft: 'land', hit_ice: 'crack', hit_magic: 'hit', kill: 'head', greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', vacuum: 'vacuumS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
   const at = new THREE.Vector3(), LOUD = { pistol: 1, smg: 1, shotgun: 1, sniper: 1, boom: .3, giant: .3, rocket: 1, rifle: 1, heavy: 1, minigun: 1, dual: 1, bayonet: 1, vector: 1, laser: 1, cannon: 1, bang: 1 };
   return {
     wake, toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : .76 * vm; return muted; },
     level(m, s, u) { vm = m; vs = s; vu = u; if (out) out.gain.value = muted ? 0 : .76 * vm; },
     // 자리를 주면 멀수록 작게, 왼쪽·오른쪽에서 나게 들린다
     play(n, x, y, z) {
-      if (n === 'hand') n = 'bomb'; n = SAME[n] || n; if (!ac || ac.state !== 'running' || !list[n]) return;
+      if (n === 'hand') n = 'bomb'; const cl = CL[n]; n = SAME[n] || n; if (!ac || ac.state !== 'running' || (!cl && !list[n])) return;
       let v = 1, pan = 0;
       if (x !== undefined) { at.set(x, y, z); const d = camera.position.distanceTo(at); v = 1 / (1 + Math.max(0, d - 1.6) * (LOUD[n] === .3 ? .03 : LOUD[n] ? .1 : .3)); if (v < .06) return; at.applyMatrix4(camera.matrixWorldInverse); pan = d > 1.8 ? Math.max(-.8, Math.min(.8, at.x / d)) : 0; }
       const g = bus = ac.createGain(), w = ac.createGain(); g.gain.value = v * .7 * vs; w.gain.value = list[n][0];
       if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out);
-      g.connect(w).connect(hall); list[n][1](.93 + Math.random() * .14);
+      g.connect(w).connect(hall);
+      if (cl) { const k = cl[Math.random() * cl.length | 0], go = b => { const s = ac.createBufferSource(); s.buffer = b; s.playbackRate.value = .93 + Math.random() * .14; s.connect(g); s.start(); }; if (clipBuf[k]) go(clipBuf[k]); else { const bin = atob(SOUND_FILES[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ac.decodeAudioData(u.buffer, b => { clipBuf[k] = b; go(b); }, () => {}); } }
+      else list[n][1](.93 + Math.random() * .14);
       setTimeout(() => { g.disconnect(); w.disconnect(); }, 1600);
     },
     // 한 박자 분량의 음을 미리 걸어 둔다 (캐롤·파티 음악)
@@ -3309,8 +3319,12 @@ const net = (() => {
     },
     hit(m) { const v = manOf(m.id); if (!v) return; shove(v, m.x, m.z); sound.play('hit', v.x, v.y + 1, v.z); if (m.id === id) { game.knock(m.x, m.z, m.y); if (m.g) game.body.gust = m.g; } },
     dmg(m) {
-      const v = manOf(m.id); if (!v) return; const by = manOf(m.by); if (by && by !== v) shove(v, v.x - by.x, v.z - by.z); else v.flinch = 1; if (m.by && ['knife', 'blood', 'katana', 'claws', 'saw', 'greatsword', 'scythe'].includes(m.w)) sound.play('stab', v.x, v.y + 1, v.z);
-      fx.burst(v.x, v.y + (m.head ? World.eye(v) : World.gunAt(v) - .1), v.z, '#ffffff', 5, .06, 1.6);
+      const v = manOf(m.id); if (!v) return; const by = manOf(m.by); if (by && by !== v) shove(v, v.x - by.x, v.z - by.z); else v.flinch = 1;
+      const kind = HITSND(m.w), y = v.y + (m.head ? World.eye(v) : World.gunAt(v) - .1), big = Math.min(1.8, .6 + (m.d || 20) / 40);
+      if (m.w !== 'cold' && m.w !== 'trap') sound.play('hit_' + kind, v.x, y, v.z);   // 무기마다 다른 타격음
+      fx.burst(v.x, y, v.z, '#ffffff', Math.round(7 * big), .07, 2.2 * big); fx.burst(v.x, y, v.z, '#e8e3da', Math.round(4 * big), .12, 1.4 * big);   // 점토 부스러기
+      if (kind === 'blade') fx.burst(v.x, y, v.z, '#ffffff', 6, .035, 5); else if (kind === 'metal' || kind === 'bullet') fx.burst(v.x, y, v.z, '#ffd27a', kind === 'metal' ? 8 : 3, .035, 4.5); else if (kind === 'wood' || kind === 'punch') fx.burst(v.x, v.y + .3, v.z, '#d5d8df', 5, .1, 1.6);
+      if (m.by === id && m.id !== id) { ui.pop(v, m.d, m.head); game.punch(kind, big); }
       if (m.w === 'cold') { for (const col of ['#cfefff', '#ffffff', '#8fd3ff']) fx.burst(v.x, v.y + 1, v.z, col, 6, .09, 2.2); sound.play('crack', v.x, v.y + 1, v.z); if (m.id === id) for (const e of ['frostTint', 'frost']) document.getElementById(e).animate([{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], 420); }   // 얼음이 쩍 갈라지듯
       if (m.id === id) game.hurt(m.hp, m.by); else if (m.by === id) game.mark(m.head);
     },
@@ -3318,7 +3332,7 @@ const net = (() => {
     gold(m) { looks.earn(m.n); },
     wear(m) { const o = list.get(m.id); if (o) { dress(o.man, m.wear); o.wear = o.man.wear; } },
     die(m) {
-      const v = manOf(m.id); if (v) { v.alive = false; sound.play('die', v.x, v.y, v.z); }
+      const v = manOf(m.id); if (v) { v.alive = false; sound.play('die', v.x, v.y, v.z); } if (m.by === id && m.id !== id) { ui.mark(2); sound.play('kill'); }
       ui.feed(m.by ? `${nameOf(m.by)} → ${nameOf(m.id)} (${m.w === 'fall' ? '밀어서 떨어뜨림' : m.w === 'trap' ? '파리지옥' : WEAPONS[m.w] ? WEAPONS[m.w].name : ''})` : `${nameOf(m.id)} 탈락 (${m.w === 'fall' ? '떨어짐' : m.w === 'cold' ? '얼어붙음' : m.w === 'trap' ? '파리지옥에 물림' : '안전 구역 밖'})`, m.by === id || m.id === id);
       if (m.id === id) game.died(m.by);
     },
@@ -3736,6 +3750,7 @@ const game = {
   knock(x, z, y = 0) { const b = this.body; b.kx = x; b.kz = z; b.climb = null; b.noClimb = .35; if (y) { b.vy = Math.max(b.vy, y); b.ground = false; } shake = 1; if (Math.hypot(x, z) < World.SHOVE) return; b.sl = 0; this.stun = .25; this.charge = 0; },
   // 1인칭으로 구경하는 사람이 쏘면 그 손도 반동이 보이게
   seen(id, w) { if (id !== this.watch || me.alive) return; recoil = Math.min(1.5, recoil + (WEAPONS[w].auto ? .45 : 1)); flash = .05; if (!WEAPONS[w].melee && !WEAPONS[w].hand) kickCam(WEAPONS[w], w); this.side = -this.side; },
+  punch(kind, big) { const k = (kind === 'bullet' ? .006 : kind === 'magic' || kind === 'soft' ? .01 : .026) * big; camKT = Math.min(.2, camKT + k); camY += (Math.random() - .5) * k * 1.2; camR += (Math.random() - .5) * k * 1.6; if (kind !== 'bullet') shake = Math.max(shake, .25 * big); },
   quake(d) { shake = Math.max(shake, Math.min(4, 9 / (1 + d * .6))); },
   hurt(hp, by) { const lost = Math.max(0, this.hp - hp); this.hp = hp; shake = Math.min(1.4, .5 + lost / 40); const o = net.manOf(by); ui.hurt(o && by !== net.id ? angle(yaw - Math.atan2(o.x - me.x, o.z - me.z)) : null, lost); sound.play('hit'); },
   mark(head) { ui.mark(head); sound.play(head ? 'head' : 'mark'); },
@@ -4455,7 +4470,7 @@ const hint = (() => {
 const ui = (() => {
   const cache = {}, text = (id, t) => { if (cache[id] !== t) { cache[id] = t; $(id).textContent = t; } }, show = (id, v) => { if (cache['#' + id] !== !!v) { cache['#' + id] = !!v; $(id).hidden = !v; } };
   const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  let bigT = 0, hurtT = 0, markT = 0, bar = '', pips = null;
+  let bigT = 0, hurtT = 0, markT = 0, bar = '', pips = null; const pops = [], popV = new THREE.Vector3();
   for (let i = 0; i < 12; i++) { const b = document.createElement('button'); b.addEventListener('click', () => { choose(i + 1); b.blur(); }); $('slots').append(b); }
   for (const b of [$('menuOpen'), $('menuOpen2'), $('menuBtn')]) b.addEventListener('click', () => { b.blur(); menu.toggle(true); });
   $('go').addEventListener('click', () => { $('go').blur(); net.send({ t: 'start' }); lock(); });
@@ -4484,7 +4499,9 @@ const ui = (() => {
     big(t, sub = '', ms = 2600) { bigT = t ? performance.now() + ms : 0; if (t) { text('bigT', t); text('bigS', sub); } },
     // 많이 맞을수록 빨간 테두리가 진하다
     hurt(dir, lost = 20) { hurtT = Math.min(1.3, Math.max(hurtT, .25 + lost / 45)); show('from', dir !== null); if (dir !== null) $('from').style.transform = `rotate(${dir}rad)`; },
-    mark(head) { markT = .18; $('mark').className = head ? 'head' : ''; },
+    mark(head) { const e = $('mark'); markT = head === 2 ? .45 : .24; e.className = head === 2 ? 'kill' : head ? 'head' : ''; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = (head === 2 ? 'markKill .45s' : 'markPop .24s') + ' ease-out'; },
+    // 맞힌 자리에 깎인 체력 숫자가 튀어 오른다
+    pop(man, d, head) { if (!d) return; const e = document.createElement('div'); e.className = 'pop' + (head ? ' head' : '') + (d >= 60 ? ' big' : ''); e.textContent = d; $('pops').append(e); pops.push({ e, man, t: 0, sx: (Math.random() - .5) * 40, y0: man.y + (head ? World.eye(man) + .35 : World.gunAt(man) + .3) }); while (pops.length > 14) pops.shift().e.remove(); },
     chat(who, s, mine) { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = who; d.append(b, s); if (mine) d.className = 'mine'; $('chatLog').append(d); while ($('chatLog').children.length > 8) $('chatLog').firstChild.remove(); setTimeout(() => d.classList.add('old'), 10000); },
     feed(t, mine) { const d = document.createElement('div'); d.textContent = t; if (mine) d.className = 'mine'; $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000); },
     room() {
@@ -4524,7 +4541,8 @@ const ui = (() => {
       const bl = Math.max(0, Math.min(1, (game.blindT - now) / Math.min(900, game.blindMs))), fog = play ? zones.fog() : 0; const under = (l => l !== undefined && camera.position.y < l)(World.liquidAt(space, camera.position.x, camera.position.z)); $('haze').style.opacity = Math.max(bl, fog * .96, me.alive && game.iced > 0 ? game.nap ? .88 : .3 : 0, play && me.alive && World.inWater(space, me) ? .3 : 0, under ? .93 : 0); $('haze').style.background = bl > 0 ? '#fff' : fog > 0 ? '#b9bdc6' : under ? '#4a2614' : game.nap ? '#0d0f1c' : '#6fc4f5';   // 초코 속에선 화면이 초콜릿색
       { const c = play && me.alive ? game.chill || 0 : 0, f = $('frost'), fb = $('frostBlur'), ft = $('frostTint'); if (c && !f.style.backgroundImage) f.style.backgroundImage = 'url(' + frostPic() + ')';
         const k = Math.round(c * 40) / 40; if (f.dataset.k !== String(k)) { f.dataset.k = k; const r = 78 - 62 * k, mask = 'radial-gradient(ellipse 72% 70% at 50% 50%, transparent ' + r + '%, #000 ' + (r + 22) + '%)'; f.style.opacity = Math.min(1, k * 1.6); f.style.webkitMaskImage = f.style.maskImage = mask; fb.style.opacity = Math.min(1, k * 1.3); fb.style.webkitMaskImage = fb.style.maskImage = 'radial-gradient(ellipse 70% 68% at 50% 50%, transparent ' + (r + 4) + '%, #000 ' + (r + 30) + '%)'; ft.style.opacity = Math.min(.85, k * 1.1); } }   // 설산: 화면 가장자리부터 얼어 들어온다
-      markT -= dt; $('mark').style.opacity = markT > 0 ? 1 : 0; hurtT = Math.max(0, hurtT - dt * 1.4); const HM2 = game.hpMax || World.HP, lowK = play && game.hp > 0 && game.hp <= HM2 * .3 ? (1 - game.hp / (HM2 * .3)) * .35 + .25 + Math.sin(now * .006) * .12 : 0; $('red').style.opacity = Math.min(1, Math.max(hurtT * .85, lowK, out ? .45 : 0));   // 딸피면 두근두근 $('from').style.opacity = hurtT;
+      markT -= dt; $('mark').style.opacity = markT > 0 ? 1 : 0;
+      for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; if (p.t > .75) { p.e.remove(); pops.splice(i, 1); continue; } popV.set(p.man.x, p.y0 + p.t * .9, p.man.z).project(camera); const vis = popV.z < 1; p.e.style.opacity = vis ? Math.min(1, (.75 - p.t) / .25) : 0; p.e.style.transform = `translate(${(popV.x * .5 + .5) * innerWidth + p.sx * p.t}px,${(-popV.y * .5 + .5) * innerHeight}px) translate(-50%,-50%) scale(${p.t < .08 ? 1.7 - p.t * 8 : 1})`; } hurtT = Math.max(0, hurtT - dt * 1.4); const HM2 = game.hpMax || World.HP, lowK = play && game.hp > 0 && game.hp <= HM2 * .3 ? (1 - game.hp / (HM2 * .3)) * .35 + .25 + Math.sin(now * .006) * .12 : 0; $('red').style.opacity = Math.min(1, Math.max(hurtT * .85, lowK, out ? .45 : 0));   // 딸피면 두근두근 $('from').style.opacity = hurtT;
       // 아래쪽 칸: 건설 조각 또는 무기
       const list = !play ? [] : n === 'build' ? [...World.kinds(space).map(k => World.PIECES[k].name), '부수기'] : n === 'fight' || n === 'ready' ? [game.w ? WEAPONS[game.w].name : '', '맨손'] : [];
       const cur = n === 'build' ? game.piece : game.slot - 1, key = list.join() + cur + list.length;
