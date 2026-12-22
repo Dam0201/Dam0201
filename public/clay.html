@@ -2849,6 +2849,22 @@ const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
 const turn = (m, to, rate) => { m.yaw += angle(to - m.yaw) * (1 - Math.exp(-DT * rate)); };
 // 휘두르는 모양: 베기, 크게 돌려 치기, 던지기 (나머지는 찌르기)
 const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw', greatsword: 'wide', scythe: 'wide', lamp: 'chop', mallet: 'chop', pencil: 'chop', knife: 'stab', spear: 'stab', lance: 'stab', crowbar: 'slash', recorder: 'slash', meteor: 'throw', mine: 'throw', santa: 'throw', wisp: 'throw', flail: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && SWING[w] !== 'stab' && w !== 'fan';
+const BODY = {
+  box: { hp: 0.35, sp: 0.08, st: 0.3, ck: 0.17, ln: 0.13, tw: .05, w: { tw: -.06, ck: .02, yaw: -.12 }, h: { tw: .2, ln: .13, ck: .05, yaw: .32, step: .12 } },          // 권투: 엇디디고 무릎을 굽혀 몸을 낮춘다, 허리를 돌리며 내지른다
+  slash: { hp: 0.3, sp: 0.08, st: 0.28, ck: 0.13, ln: 0.08, tw: .04, w: { tw: -.22, ln: -.03, yaw: -.55, up: .02 }, h: { tw: .3, ln: .16, ck: .09, yaw: .62, step: .22 } },   // 검: 몸을 뒤로 감았다가 한 발 내디디며 벤다
+  wide: { hp: 0.55, sp: 0.2, st: 0.14, ck: 0.17, ln: 0.06, tw: -.05, w: { tw: -.32, ln: -.05, ck: .02, yaw: -.85 }, h: { tw: .36, ln: .1, ck: .08, yaw: 1, step: .14 } },    // 방망이·대검: 다리를 넓게, 온몸을 비틀어 돌린다
+  chop: { hp: 0.15, sp: 0.16, st: 0.18, ck: 0.1, ln: 0.05, w: { ln: -.26, up: .06, yaw: -.08 }, h: { ln: .4, ck: .18, step: .16, yaw: .04 } },                                   // 망치: 허리를 젖혀 들었다가 무릎까지 굽히며 내리찍는다
+  stab: { hp: 0.6, sp: 0.03, st: 0.38, ck: 0.18, ln: 0.07, tw: .08, w: { ln: -.08, ck: .02, yaw: .35, tw: .1 }, h: { ln: .26, ck: .1, step: .36, yaw: -.12, tw: .12 } },     // 찌르기: 펜싱처럼 옆으로 서서 앞발을 길게 내딛는다
+  throw: { hp: 0.2, sp: 0.05, st: 0.14, ck: 0.05, ln: 0.03, w: { tw: -.3, ln: -.14, yaw: -.6 }, h: { tw: .3, ln: .24, ck: .05, yaw: .48, step: .24 } },                               // 던지기: 투수처럼 뒤로 젖혔다가 앞발 디디며 뿌린다
+  shield: { hp: 0.3, sp: 0.14, st: 0.26, ck: 0.22, ln: 0.16, w: { ck: .03 }, h: { ln: .22, step: .24, ck: .06 } },                                                              // 방패: 웅크리고 어깨로 밀친다
+  light: { hp: 0.1, sp: 0.03, st: 0.08, ck: 0.03, ln: 0.02, w: { ln: -.04, yaw: -.15 }, h: { ln: .1, yaw: .15, step: .08 } },
+  one: { hp: 0.55, sp: 0.03, st: 0.26, ck: 0.07, ln: 0.04, tw: .09, k: { ln: -.05 } },              // 권총: 옆으로 비켜 서서 한 팔을 뻗는다
+  rifle: { hp: 0.4, sp: 0.06, st: 0.26, ck: 0.11, ln: 0.1, tw: .05, k: { ln: -.05 } },
+  shotgun: { hp: 0.4, sp: 0.09, st: 0.28, ck: 0.13, ln: 0.14, tw: .05, k: { ln: -.17, ck: .03 } },  // 산탄: 몸을 앞에 실었다가 크게 밀린다
+  hip: { hp: 0.25, sp: 0.2, st: 0.14, ck: 0.18, ln: -0.12, k: { ln: -.03 } },                      // 허리춤: 다리를 넓게, 무게에 맞서 뒤로 버틴다
+  shoulder: { hp: 0.5, sp: 0.12, st: 0.32, ck: 0.16, ln: 0.08, tw: .04, k: { ln: -.26, ck: .05, step: -.07 } },   // 로켓: 버티고 서 있다가 뒤로 밀려난다
+  cast: { hp: 0.35, sp: 0.1, st: 0.24, ck: 0.08, ln: 0.04, k: { ln: .13, step: .07 } }             // 지팡이: 앞으로 밀어내며 쏜다
+}, bodyOf = w => w === 'saw' ? 'hip' : aims(w) ? STANCE(w) : w === 'fist' || w === 'glove' || w === 'claws' || w === 'gauntlet' ? 'box' : w === 'shield' ? 'shield' : ({ slash: 'slash', wide: 'wide', chop: 'chop', stab: 'stab', throw: 'throw', card: 'throw' })[swingOf(w)] || 'light';
 const swingTime = w => { const g = WEAPONS[w] || {}; return g.hand ? .34 : g.melee && !g.pose ? Math.max(.16, Math.min(.46, g.gap * .00075)) : HIT; };
 // 휘두르는 손이 지나는 길: 시작 → 끝, 가운데에서 앞으로 부푼다 (바깥쪽, 위, 앞)
 const PATH = { slash: [[.34, .36, -.08], [-.2, -.3, .3], [.02, .04, .26]], wide: [[.46, .02, -.16], [-.34, -.04, .16], [0, 0, .36]], throw: [[.27, .36, -.2], [.06, -.12, .42], [0, .16, .1]], card: [[-.12, .02, .16], [.46, .02, .34], [0, .04, .16]], chop: [[.2, .55, -.05], [.06, -.3, .36], [0, .1, .25]], stab: [[.26, -.12, -.14], [.1, .03, .52], [0, .03, 0]] };
@@ -2907,19 +2923,24 @@ function pose(man) {
   const hold = h < 1 ? ease(0, .16) * (1 - ease(.62, 1)) : 0, out = h < 1 ? ease(.14, .36) : 0;
   const way = swingOf(man.weapon), path = hold && way && man.hitSide > 0 ? along(way, out) : null;
   man.twist = hold * (way ? lerp(-.12, .13, out) : lerp(-.07, .12, out)) * man.hitSide;
+  const BD = BODY[bodyOf(man.weapon)], wind = hold * (1 - out), hit = hold * out, kk = man.kick * man.aim, side = BD === BODY.box ? man.hitSide : 1, live0 = man.alive ? 1 : 0;
+  const ga = aims(man.weapon) ? man.aim : 1, bw = (1 - man.skid) * (1 - man.climb) * live0, bv = k => ((BD.w || {})[k] || 0) * wind + ((BD.h || {})[k] || 0) * hit + ((BD.k || {})[k] || 0) * kk;
+  const bd = { hp: (BD.hp || 0) * ga * bw, sp: (BD.sp || 0) * ga, st: (BD.st || 0) * ga, ck: ((BD.ck || 0) * ga * (1 - man.duck) + bv('ck')) * bw, ln: ((BD.ln || 0) * ga + bv('ln')) * bw, tw: ((BD.tw || 0) * ga + bv('tw') * side) * bw, up: bv('up') * bw, step: bv('step') * bw };
+  man.bodyYaw = bv('yaw') * side * bw; man.bodyLn = bv('ln') * bw; man.twist += bd.tw; man.bodyTw = bd.tw;
   const set = (i, r, y, f) => { const p = man.parts[i]; p[0] = -r; p[1] = y; p[2] = f; };
   // 발이 벌어질 때, 착지할 때 몸이 낮아진다
   const C1 = man.duck, K1 = man.skid;   // 앉기, 슬라이딩
   const live = man.alive ? 1 : 0, br = man.breath || 0, idle = (1 - Math.min(1, a * 2.5)) * (1 - air) * live * (1 - K1), fall = Math.max(0, Math.min(1, -man.vy / 7)) * air, rise = Math.max(0, Math.min(1, man.vy / 6)) * air;
   const hipY = lerp(lerp(1, .42, C1), .27, K1) * .765 + lerp(1, .3, C1) * (0 - .03 * a * Math.abs(Math.cos(man.phase * Math.PI * 2)) * (1 - air) * (1 - run) - run * (.035 + .04 * Math.cos((man.phase - D / 2) * Math.PI * 4)) - (.05 + .13 * (man.landK || .5)) * Math.sin(Math.PI * man.land) - .012 * idle * (1 + Math.sin(br * .5)));   // 세게 떨어질수록 깊이 주저앉는다
   const acc = Math.max(-.07, Math.min(.09, (man.acc || 0) * .011)) * (1 - air) * live;
-  const lean = lerp(lerp(0, .15, C1), -.2, K1) + .025 * a + .11 * run + acc + .07 * hold * out + .04 * man.hold - .13 * man.flinch - .05 * man.kick * man.aim + .05 * rise - .04 * fall;
+  const still = (1 - Math.min(1, a * 2.2)) * (1 - air), lowB = (bd.ck * (1 - .5 * Math.min(1, a * 2)) - bd.up) * (1 - air * .7), hipB = hipY - lowB;
+  const lean = bd.ln * (1 - .5 * Math.min(1, a * 2)) * (1 - air * .6) + lerp(lerp(0, .15, C1), -.2, K1) + .025 * a + .11 * run + acc + .07 * hold * out + .04 * man.hold - .13 * man.flinch - .05 * man.kick * man.aim + .05 * rise - .04 * fall;
   // 걸을 때 골반이 디딘 발 쪽으로 옮겨 가고, 서 있으면 천천히 무게를 옮긴다
   const hipX = (Math.sin(man.phase * Math.PI * 2) * (.028 - .012 * run) * a * (1 - air) + Math.sin(br * .21) * .016 * idle) * (1 - C1) * (1 - K1) * (1 - man.climb);
   man.gait = -Math.sin(man.phase * Math.PI * 2) * (.035 + .06 * run) * a * (1 - air) * (1 - K1) * (1 - man.climb);   // 어깨는 다리와 반대로 비튼다
   const breathe = Math.sin(br) * .011 * (.4 + idle), pt = man.alive ? Math.max(-1, Math.min(1, man.pitch || 0)) : 0, nod = Math.sin(pt) * .13 * (1 - man.climb), push = man.flinch * man.flinch;
   const cX = hipX * .55, hX = hipX * .3 + Math.sin(br * .13) * .01 * idle;
-  set(P.HIP, hipX, hipY + .02 * hold * out, .04 * hold * out); const chestY = hipY + lerp(.375, .29, C1) + breathe; set(P.CHEST, cX, chestY, lean); set(P.HEAD, hX, chestY + lerp(.44, .35, C1) + breathe * .6 - Math.abs(nod) * .25 - .03 * push, lean * 1.5 + nod - .09 * push);
+  set(P.HIP, hipX, hipB + .02 * hold * out, .04 * hold * out); const chestY = hipB + lerp(.375, .29, C1) + breathe; set(P.CHEST, cX, chestY, lean); set(P.HEAD, hX, chestY + lerp(.44, .35, C1) + breathe * .6 - Math.abs(nod) * .25 - .03 * push, lean * 1.5 + nod - .09 * push);
   for (const [s, ki, fi, ei, hi] of [[-1, P.LK, P.LF, P.LE, P.LH], [1, P.RK, P.RF, P.RE, P.RH]]) {
     const t = (man.phase + (s > 0 ? .5 : 0)) % 1;
     let f, y = .095;
@@ -2928,11 +2949,15 @@ function pose(man) {
     f = lerp(f, lerp(s < 0 ? .12 : -.1, s < 0 ? .07 : -.03, fall) + (s < 0 ? .06 : .02) * rise, air); y = lerp(y, lerp(s < 0 ? .24 : .16, s < 0 ? .13 : .1, fall) + (s < 0 ? .1 : .06) * rise, air);
     f = lerp(f, s < 0 ? .6 : .48, K1); y = lerp(y, .1, K1);       // 슬라이딩: 두 발을 앞으로
     // 무릎은 앞으로만 굽는다
-    const hy = hipY, dy = y - hy, l = Math.hypot(f, dy), d = Math.min(LEG * 2 - .001, l), b = Math.sqrt(LEG * LEG - d * d / 4);
+    f += (bd.st * (s < 0 ? .55 : -.45) * still + (s < 0 ? bd.step : -bd.step * .25) * (1 - air)) * (1 - K1) * (1 - man.climb);   // 엇디딤, 내딛기
+    const hy = hipB, dy = y - hy, l = Math.hypot(f, dy), d = Math.min(LEG * 2 - .001, l), b = Math.sqrt(LEG * LEG - d * d / 4);
     // 옆걸음·뒷걸음이면 다리가 가는 쪽으로 움직인다
     const sd = Math.sin(man.dir) * run1, cd = lerp(1, Math.cos(man.dir), run1), kf = f / 2 - b * dy / l, C = man.climb, g = Math.sin((man.phase + (s > 0 ? .5 : 0)) * Math.PI * 2);
-    set(fi, lerp(.09 * s + f * sd, .13 * s, C), lerp(y, .24 + .13 * g, C), lerp(f * cd, .13, C));
-    set(ki, lerp(.088 * s + f / 2 * sd + hipX * .5, .2 * s, C), lerp(hy + dy / 2 + b * f / l, .52 + .08 * g, C), lerp(kf - f / 2 + f / 2 * cd, .16, C));
+    // 무기에 맞춰 하체를 옆으로 돌려 선다 (가만히 있을 때)
+    const a2 = bd.hp * still, c2 = Math.cos(a2), s2 = Math.sin(a2), x0 = (.09 + bd.sp * .5 * still) * s + f * sd, z0 = f * cd, bz = -b * dy / l;
+    const fx = x0 * c2 + z0 * s2, fz = z0 * c2 - x0 * s2;
+    set(fi, lerp(fx, .13 * s, C), lerp(y, .24 + .13 * g, C), lerp(fz, .13, C));
+    set(ki, lerp((.088 * s + fx) / 2 + bz * s2 + hipX * .5, .2 * s, C), lerp(hy + dy / 2 + b * f / l, .52 + .08 * g, C), lerp(fz / 2 + bz * c2, .16, C));
     // 팔은 같은 쪽 다리와 반대로 흔들고, 몸에서 벌려 둔다. 점프하면 옆으로 든다
     const sw = -Math.cos((t - D / 2 + .25) * Math.PI * 2) * lerp(.42, .85, run) * a * (1 - air) + Math.sin(br * .5 + s) * .035 * idle - .25 * push, el = sw + .16 * a * (1 - air) + 1.35 * run + .1 * idle + .5 * push;
     const o1 = lerp(.5, 1.25, air) + .4 * fall - .15 * rise + .25 * push, o2 = lerp(lerp(.22, -.1, run), 1.45, air) + .3 * fall;
@@ -3033,7 +3058,7 @@ const POLE = { spear: .36, glaive: .32, scythe: .3 }, poleE = new THREE.Euler(),
 function gripRot(m) {
   const hw = m.hit < 1 ? swingOf(m.weapon) : '', ho = Math.max(0, Math.min(1, (m.hit - .14) / .3)), he = m.hit < .12 ? m.hit / .12 : m.hit > .7 ? (1 - m.hit) / .3 : 1, rest = m.weapon === 'fist' || m.weapon === 'glove' || m.weapon === 'gauntlet' || m.weapon === 'claws' ? 0 : m.weapon === 'spear' ? -.35 : both(m.weapon) ? -.95 : -.4;
   const stn = m.aim > .5 && !(WEAPONS[m.weapon] || {}).two ? STANCE(m.weapon) : '';
-  return [m.aim > .5 ? (stn === 'hip' ? m.pitch * .75 - .06 - .05 * m.kick : m.pitch - (stn === 'one' ? .75 : stn === 'shotgun' ? .5 : .3) * m.kick) : hw ? lerp(rest, hw === 'wide' || hw === 'stab' ? 0 : lerp(-1.9, .8, ho), he) : rest + m.twist * 4 * (m.weapon === 'fist' ? 0 : 1), hw === 'wide' ? lerp(-1.5, 1.5, ho) * he : hw === 'slash' ? lerp(-.5, .9, ho) * he : 0];
+  return [m.aim > .5 ? (stn === 'hip' ? m.pitch * .75 - .06 - .05 * m.kick : m.pitch - (stn === 'one' ? .75 : stn === 'shotgun' ? .5 : .3) * m.kick) : hw ? lerp(rest, hw === 'wide' || hw === 'stab' ? 0 : lerp(-1.9, .8, ho), he) : rest + (m.twist - (m.bodyTw || 0)) * 4 * (m.weapon === 'fist' ? 0 : 1), hw === 'wide' ? lerp(-1.5, 1.5, ho) * he : hw === 'slash' ? lerp(-.5, .9, ho) * he : 0];
 }
 function place(m, dt) {
   // 몸 전체의 기울기와 늘어남은 그룹만 움직인다 (다시 빚지 않아 가볍다)
@@ -3041,7 +3066,7 @@ function place(m, dt) {
   const s = Math.sin(m.yaw), c = Math.cos(m.yaw), f2 = m.alive ? m.flinch * m.flinch * .3 : 0, fw = (m.px * s + m.pz * c) * f2, sd = (m.px * c - m.pz * s) * f2;
   const em = m.emote || {}, fl = (m.flip < 1 ? m.flip * m.flip * (3 - 2 * m.flip) * Math.PI * 2 : 0) + (em.fl || 0), rx = -m.fallDir * down * Math.PI / 2 + fw + .1 * m.run * (1 - m.skid) * (m.alive ? 1 : 0) + fl, end = Math.max(0, Math.min(1, (t - 1.9) / .5));
   const rat = m.alive && m.kick > .1 && m.aim > .5 && STANCE(m.weapon) === 'hip' && WEAPONS[m.weapon] && !WEAPONS[m.weapon].wind ? m.kick * .03 : 0, rj = () => (Math.random() - .5) * rat;   // 미니건: 와다다
-  m.group.position.set(m.x - s * .9 * Math.sin(fl) + rj(), m.y + .12 * down + .9 * (1 - Math.cos(fl)) + (em.up || 0), m.z - c * .9 * Math.sin(fl)); m.group.rotation.set(rx + rj() * 1.5, m.yaw + (em.rot || 0), (m.alive ? m.roll * (1 - m.climb) - sd : 0) + rj() * 2, 'YXZ');
+  m.group.position.set(m.x - s * .9 * Math.sin(fl) + rj(), m.y + .12 * down + .9 * (1 - Math.cos(fl)) + (em.up || 0), m.z - c * .9 * Math.sin(fl)); m.bodyY = (m.bodyY || 0) + ((m.bodyYaw || 0) - (m.bodyY || 0)) * Math.min(1, dt * 30); m.group.rotation.set(rx + rj() * 1.5, m.yaw + (em.rot || 0) + m.bodyY, (m.alive ? m.roll * (1 - m.climb) - sd : 0) + rj() * 2, 'YXZ');
   m.breath = (m.breath || Math.random() * 6) + dt * 2.2; const st = m.alive && !m.frozen ? Math.max(-.04, Math.min(.07, m.vy * .008)) * m.air - .08 * Math.sin(Math.PI * m.land) + .007 * Math.sin(m.breath) * (1 - m.amp) : 0;
   m.size = m.size || 1; m.size += ((m.bigTo || 1) - m.size) * (1 - Math.exp(-dt * 7)); if (Math.abs(m.size - (m.bigTo || 1)) < .002) m.size = m.bigTo || 1; m.big = m.size;   // 버섯: 커지고 작아지기
   m.group.scale.set((1 - st * .5) * (1 - end) * m.size, ((1 + st) * (1 - end) + .0001) * m.size, (1 - st * .5) * (1 - end) * m.size);
@@ -4187,7 +4212,7 @@ const hands = (() => {
     const wait = m === me && gun && g0.gap >= 700 && !g0.melee ? 1 - ((game.cd[w] || 0) - now) / g0.gap : 1, pump = wait > .3 && wait < .8 ? Math.sin((wait - .3) / .5 * Math.PI) : 0; if (pump) { if (w === 'shotgun' || w === 'grenade') q[2] += .12 * pump; else if (w === 'sniper' || w === 'giant') { q = [r[0] + .05 * pump, r[1] + .1, r[2] + .02 + .1 * pump]; } }
     const mx = bx + sx * still + jx * jolt - side * .004 * still, my = by + (sy + hop) * still - equip * .42 - (gun ? .045 * sp : 0) + jy * jolt; r[0] += mx; q[0] += mx; r[1] += my; q[1] += my; r[2] += .05 * jolt; q[2] += .03 * jolt;
     set(R, r, p => [.36 + (p[0] - .25) * .45, -.62 + (p[1] + .2) * .5, -.02 + (p[2] + .5) * .8], k); set(L, q, p => [-.36 + (p[0] + .25) * .45, -.62 + (p[1] + .2) * .5, -.02 + (p[2] + .5) * .8], k);
-    if (m === me) { const melee = !gun && m.hit < 1 && !climb, t = 1 - Math.exp(-dt * 18); swY += ((melee ? -(R.p[0] - .25) * .1 : 0) - swY) * t; swP += ((melee ? (R.p[1] + .22) * .06 : 0) - swP) * t; swR += ((melee ? -(R.p[0] - .25) * .06 : 0) - swR) * t; }   // 휘두르는 손을 따라 몸(시점)도 비튼다
+    if (m === me) { const melee = !gun && m.hit < 1 && !climb, t = 1 - Math.exp(-dt * 18); const bY = melee ? (me.bodyYaw || 0) * .13 : 0, bP = melee ? -(me.bodyLn || 0) * .3 : 0; swY += ((melee ? -(R.p[0] - .25) * .1 + bY : 0) - swY) * t; swP += ((melee ? (R.p[1] + .22) * .06 + bP : 0) - swP) * t; swR += ((melee ? -(R.p[0] - .25) * .06 : 0) - swR) * t; }   // 휘두르는 손을 따라 몸(시점)도 비튼다
     held.visible = !climb; held.position.set(R.p[0], R.p[1] + .04, R.p[2]); held.rotation.order = st === 'card' ? 'YXZ' : 'XYZ'; if (rot) held.rotation.set(...rot); else { const lo = scope < .5 && !g0.two ? 1 : 0; held.rotation.set(recoil * (stn === 'one' && lo ? .75 : stn === 'shotgun' ? .42 : stn === 'hip' ? .05 : stn === 'cast' ? -.12 : .2) + pump * .1 + (stn === 'hip' ? .1 : stn === 'shoulder' ? .05 : 0) * lo, .07 * (1 - scope) + (stn === 'hip' ? .06 : 0) * lo, .05 * (1 - scope) - Math.sin(Math.PI * scope) * .14 + (stn === 'one' ? -.08 : 0) * lo); if (g0.two) held.rotation.y = .1 * (1 - scope) - .12 * scope; } if (w === 'minigun' && fireHeld) held.rotation.z = now * .03;
     if (hide) held.visible = false;
     { const on = !gun && TRAIL[st] && m.hit > .14 && m.hit < .7 && held.visible && !climb; held.updateMatrixWorld(true);
