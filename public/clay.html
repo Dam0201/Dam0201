@@ -1846,7 +1846,7 @@ const MODELS = {
   cane: g => { for (let i = 0; i < 9; i++) part(g, i % 2 ? M.red : M.white, .055, .055, .085, 0, 0, .04 + i * .085); for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI; part(g, k % 2 ? M.white : M.red, .055, .055, .06, 0, .09 - Math.cos(a) * .09, .8 + Math.sin(a) * .09, -a); } },
   glove: g => { blob(g, M.red, .085, 0, .01, .03).scale.set(1, .9, 1.18); blob(g, M.red, .04, .07, .015, .02); tube(g, M.white, .062, .066, .07, 0, .01, -.07); },
   snowball: g => { blob(g, M.white, .075, 0, .05, 0); blob(g, M.white, .03, .05, .09, .02); },
-  mallet: g => { tube(g, M.wood, .028, .028, 1.05, 0, 0, .45); part(g, M.mid, .5, .3, .3, 0, 0, 1.02); for (const s of [-1, 1]) part(g, M.dark, .05, .32, .32, s * .2, 0, 1.02); tube(g, M.dark, .036, .036, .16, 0, 0, -.02); },
+  mallet: g => { tube(g, M.wood, .028, .028, 1.05, 0, 0, .45); part(g, M.mid, .3, .5, .3, 0, 0, 1.02); for (const s of [-1, 1]) part(g, M.dark, .32, .05, .32, 0, s * .2, 1.02); tube(g, M.dark, .036, .036, .16, 0, 0, -.02); },
   crossbow: g => { prof(g, M.wood, [[-.2, .02], [.38, .05], [.38, .09], [-.14, .09], [-.2, .075]], .056); prof(g, M.wood, [[-.07, .04], [-.03, .04], [-.045, -.08], [-.085, -.08]], .044); part(g, M.dark, .024, .012, .46, 0, .1, .16);
     const R = .3, A = 1.1, lb = new THREE.TorusGeometry(R, .013, 6, 22, A); lb.rotateZ(Math.PI / 2 - A / 2); lb.rotateX(Math.PI / 2); geoAdd(g, lb, M.dark, 0, .1, .4 - R);
     const tx = R * Math.sin(A / 2), tz = .4 - R + R * Math.cos(A / 2); for (const sd of [-1, 1]) rod(g, M.white, [sd * tx, .1, tz], [0, .1, .16], .003, 5);
