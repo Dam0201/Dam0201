@@ -2872,7 +2872,9 @@ function animate(m, v) {
   m.amp += (Math.min(1, v / SPEED) - m.amp) * (1 - Math.exp(-DT * 12));
   if (m.amp < .0005) m.amp = 0;
   if (m.climbing) m.phase = (m.phase + v * DT / 1.3) % 1;
-  if (m.ground && !m.wasGround) { m.land = 0; if (m.vy < -6) fx.burst(m.x, m.y + .05, m.z, '#d5d8df', 8, .1, 2.2); sound.play('land', m.x, m.y, m.z); } m.wasGround = m.ground;
+  m.acc += (Math.max(-30, Math.min(30, (v - (m.lv || 0)) / DT)) - (m.acc || 0)) * .12; m.lv = v;   // 출발하면 앞으로, 멈추면 뒤로 쏠린다
+  m.shuf = m.ground && m.alive && !m.climbing ? Math.max(0, Math.min(.55, (Math.abs(m.spin || 0) - 1.2) * .16)) * (1 - Math.min(1, m.amp * 3)) : 0; if (m.shuf > .02) m.phase = (m.phase + DT * 2.6) % 1;   // 제자리에서 돌면 발을 떼며 돈다
+  if (m.ground && !m.wasGround) { m.landK = Math.max(.25, Math.min(1, -m.vy / 11)); m.land = 0; if (m.vy < -6) fx.burst(m.x, m.y + .05, m.z, '#d5d8df', 8, .1, 2.2); sound.play('land', m.x, m.y, m.z); } m.wasGround = m.ground;
   if (m.ground) m.phase = (m.phase + v * DT / (cycle(m) * Math.max(.5, m.amp))) % 1;
   const foot = Math.floor(m.phase * 2); if (foot !== m.foot) { m.foot = foot; if (v > .6 && !m.low) { if (m.climbing) sound.play('grip', m.x, m.y + 1, m.z); else if (m.ground) sound.play('step', m.x, m.y, m.z); } }
   m.land = Math.min(1, m.land + DT / .24);
@@ -2907,26 +2909,33 @@ function pose(man) {
   const set = (i, r, y, f) => { const p = man.parts[i]; p[0] = -r; p[1] = y; p[2] = f; };
   // 발이 벌어질 때, 착지할 때 몸이 낮아진다
   const C1 = man.duck, K1 = man.skid;   // 앉기, 슬라이딩
-  const hipY = lerp(lerp(1, .42, C1), .27, K1) * .765 + lerp(1, .3, C1) * (0 - .03 * a * Math.abs(Math.cos(man.phase * Math.PI * 2)) * (1 - air) * (1 - run) - run * (.035 + .04 * Math.cos((man.phase - D / 2) * Math.PI * 4)) - .1 * Math.sin(Math.PI * man.land));
-  const lean = lerp(lerp(0, .15, C1), -.2, K1) + .025 * a + .09 * run + .07 * hold * out + .04 * man.hold - .16 * man.flinch - .05 * man.kick * man.aim;
-  set(P.HIP, 0, hipY, 0); const chestY = hipY + lerp(.375, .29, C1); set(P.CHEST, 0, chestY, lean); set(P.HEAD, 0, chestY + lerp(.44, .35, C1), lean * 1.5);
+  const live = man.alive ? 1 : 0, br = man.breath || 0, idle = (1 - Math.min(1, a * 2.5)) * (1 - air) * live * (1 - K1), fall = Math.max(0, Math.min(1, -man.vy / 7)) * air, rise = Math.max(0, Math.min(1, man.vy / 6)) * air;
+  const hipY = lerp(lerp(1, .42, C1), .27, K1) * .765 + lerp(1, .3, C1) * (0 - .03 * a * Math.abs(Math.cos(man.phase * Math.PI * 2)) * (1 - air) * (1 - run) - run * (.035 + .04 * Math.cos((man.phase - D / 2) * Math.PI * 4)) - (.05 + .13 * (man.landK || .5)) * Math.sin(Math.PI * man.land) - .012 * idle * (1 + Math.sin(br * .5)));   // 세게 떨어질수록 깊이 주저앉는다
+  const acc = Math.max(-.07, Math.min(.09, (man.acc || 0) * .011)) * (1 - air) * live;
+  const lean = lerp(lerp(0, .15, C1), -.2, K1) + .025 * a + .11 * run + acc + .07 * hold * out + .04 * man.hold - .13 * man.flinch - .05 * man.kick * man.aim + .05 * rise - .04 * fall;
+  // 걸을 때 골반이 디딘 발 쪽으로 옮겨 가고, 서 있으면 천천히 무게를 옮긴다
+  const hipX = (Math.sin(man.phase * Math.PI * 2) * (.028 - .012 * run) * a * (1 - air) + Math.sin(br * .21) * .016 * idle) * (1 - C1) * (1 - K1) * (1 - man.climb);
+  man.gait = -Math.sin(man.phase * Math.PI * 2) * (.035 + .06 * run) * a * (1 - air) * (1 - K1) * (1 - man.climb);   // 어깨는 다리와 반대로 비튼다
+  const breathe = Math.sin(br) * .011 * (.4 + idle), pt = man.alive ? Math.max(-1, Math.min(1, man.pitch || 0)) : 0, nod = Math.sin(pt) * .13 * (1 - man.climb), push = man.flinch * man.flinch;
+  const cX = hipX * .55, hX = hipX * .3 + Math.sin(br * .13) * .01 * idle;
+  set(P.HIP, hipX, hipY + .02 * hold * out, .04 * hold * out); const chestY = hipY + lerp(.375, .29, C1) + breathe; set(P.CHEST, cX, chestY, lean); set(P.HEAD, hX, chestY + lerp(.44, .35, C1) + breathe * .6 - Math.abs(nod) * .25 - .03 * push, lean * 1.5 + nod - .09 * push);
   for (const [s, ki, fi, ei, hi] of [[-1, P.LK, P.LF, P.LE, P.LH], [1, P.RK, P.RF, P.RE, P.RH]]) {
     const t = (man.phase + (s > 0 ? .5 : 0)) % 1;
     let f, y = .095;
     if (t < D) f = S / 2 - S * t / D;                       // 디딤
-    else { const u = (t - D) / (1 - D); f = -S / 2 + S * (u * u * (3 - 2 * u)) - run * .1 * Math.sin(u * Math.PI); y += Math.sin(u * Math.PI) * lerp(.1, .3, run) * a; } // 내딛기
-    f = lerp(f, s < 0 ? .12 : -.1, air); y = lerp(y, s < 0 ? .24 : .16, air);
+    else { const u = (t - D) / (1 - D); f = -S / 2 + S * (u * u * (3 - 2 * u)) - run * .16 * Math.sin(u * Math.PI) * (1 - u); y += Math.sin(u * Math.PI) * (lerp(.1, .3, run) * a + .09 * (man.shuf || 0)) + run * .14 * Math.sin(Math.min(1, u * 1.6) * Math.PI) * a; } // 내딛기 (달릴 땐 뒤꿈치를 엉덩이 쪽으로 차올린다)
+    f = lerp(f, lerp(s < 0 ? .12 : -.1, s < 0 ? .07 : -.03, fall) + (s < 0 ? .06 : .02) * rise, air); y = lerp(y, lerp(s < 0 ? .24 : .16, s < 0 ? .13 : .1, fall) + (s < 0 ? .1 : .06) * rise, air);
     f = lerp(f, s < 0 ? .6 : .48, K1); y = lerp(y, .1, K1);       // 슬라이딩: 두 발을 앞으로
     // 무릎은 앞으로만 굽는다
     const hy = hipY, dy = y - hy, l = Math.hypot(f, dy), d = Math.min(LEG * 2 - .001, l), b = Math.sqrt(LEG * LEG - d * d / 4);
     // 옆걸음·뒷걸음이면 다리가 가는 쪽으로 움직인다
     const sd = Math.sin(man.dir) * run1, cd = lerp(1, Math.cos(man.dir), run1), kf = f / 2 - b * dy / l, C = man.climb, g = Math.sin((man.phase + (s > 0 ? .5 : 0)) * Math.PI * 2);
     set(fi, lerp(.09 * s + f * sd, .13 * s, C), lerp(y, .24 + .13 * g, C), lerp(f * cd, .13, C));
-    set(ki, lerp(.088 * s + f / 2 * sd, .2 * s, C), lerp(hy + dy / 2 + b * f / l, .52 + .08 * g, C), lerp(kf - f / 2 + f / 2 * cd, .16, C));
+    set(ki, lerp(.088 * s + f / 2 * sd + hipX * .5, .2 * s, C), lerp(hy + dy / 2 + b * f / l, .52 + .08 * g, C), lerp(kf - f / 2 + f / 2 * cd, .16, C));
     // 팔은 같은 쪽 다리와 반대로 흔들고, 몸에서 벌려 둔다. 점프하면 옆으로 든다
-    const sw = -Math.cos((t - D / 2 + .25) * Math.PI * 2) * lerp(.42, .85, run) * a * (1 - air), el = sw + .16 * a * (1 - air) + 1.35 * run;
-    const o1 = lerp(.5, 1.25, air), o2 = lerp(lerp(.22, -.1, run), 1.45, air);
-    const sy = chestY + .06, sf = lean + man.twist * s;
+    const sw = -Math.cos((t - D / 2 + .25) * Math.PI * 2) * lerp(.42, .85, run) * a * (1 - air) + Math.sin(br * .5 + s) * .035 * idle - .25 * push, el = sw + .16 * a * (1 - air) + 1.35 * run + .1 * idle + .5 * push;
+    const o1 = lerp(.5, 1.25, air) + .4 * fall - .15 * rise + .25 * push, o2 = lerp(lerp(.22, -.1, run), 1.45, air) + .3 * fall;
+    const sy = chestY + .06, sf = lean + (man.twist + man.gait) * s;
     let ex = .165 + Math.sin(o1) * .25, ey = sy - Math.cos(o1) * Math.cos(sw) * .25, ef = sf + Math.cos(o1) * Math.sin(sw) * .25;
     let hx = ex + Math.sin(o2) * .24, hy2 = ey - Math.cos(o2) * Math.cos(el) * .24, hf = ef + Math.cos(o2) * Math.sin(el) * .24;
     const R0 = s > 0; if (hold && !path) {
@@ -2961,8 +2970,8 @@ function pose(man) {
       ex = lerp(ex, .3, w); ey = lerp(ey, sy + .02 + .07 * g, w); ef = lerp(ef, sf + .1, w);
       hx = lerp(hx, .23, w); hy2 = lerp(hy2, sy + .2 + .13 * g, w); hf = lerp(hf, sf + .17, w);
     }
-    set(ei, ex * s, ey, ef);
-    set(hi, hx * s, hy2, hf);
+    set(ei, ex * s + cX, ey, ef);
+    set(hi, hx * s + cX, hy2, hf);
   }
   const pl = POLE[man.weapon];
   if (pl && man.alive && !(man.climb > .3) && !(man.hold > .3) && !(man.dead > .01)) {   // 창·언월도: 왼손으로 자루 앞쪽을 같이 잡는다
@@ -2990,7 +2999,7 @@ function sculptMan(man) {
   const one = (a, b, r0, r1, k, w0 = 0, w1 = 0) => [{ a, b, r0, r1, k0: k, k1: k, w0, w1 }];
   const groups = [one(hip, off(chest, 0, .055), .094, .112, .004, .088, .078)];
   for (const [s, ki, fi] of [[-1, P.LK, P.LF], [1, P.RK, P.RF]]) groups.push(limb(off(hip, .088 * s), q[ki], q[fi], .094, .086, 0, 0));
-  for (const k of man.hands) groups.push(limb(off(chest, .165 * k.side, .06, man.twist * k.side), q[k.e], q[k.i], .084, .066, .1, .014));
+  for (const k of man.hands) groups.push(limb(off(chest, .165 * k.side, .06, (man.twist + (man.gait || 0)) * k.side), q[k.e], q[k.i], .084, .066, .1, .014));
   groups.push(one(off(chest, 0, .1), head, .078, .078, .07), one(head, head, .218, .218, .03));
   sculpt(man.body, groups, [-1, 0, 0]);
   if (man.wear && man.wear.top) paintTop(man);
@@ -2998,7 +3007,7 @@ function sculptMan(man) {
 
 // 자세가 바뀌었을 때만 다시 빚는다
 function refresh(m) {
-  let sig = m.twist * 7 + m.body.CELL * 1000;
+  let sig = m.twist * 7 + (m.gait || 0) * 5.3 + m.body.CELL * 1000;
   for (let i = 0; i < 11; i++) sig += m.parts[i][0] * (i + 1) + m.parts[i][1] * (i * 1.7 + 2) + m.parts[i][2] * (i * 2.3 + 3);
   if (m.sig !== null && Math.abs(sig - m.sig) < 1e-4) return;
   m.sig = sig; sculptMan(m);
