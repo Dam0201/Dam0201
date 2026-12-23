@@ -3583,16 +3583,12 @@ const scenery = (() => {
   };
   const island = new THREE.Mesh(new THREE.BoxGeometry(ROOM * 2, .3, ROOM * 2), new THREE.MeshLambertMaterial({ color: 0xd9dade, emissive: 0x2a2a2a })); island.position.y = -.15; island.receiveShadow = true; white.add(island, under(['#c9ccd3', '#b9bcc4', '#a9adb6', '#999ea8', '#8a8f9a']));
   const grid = new THREE.GridHelper(ROOM * 2, ROOM * 2, 0x9aa0ae, 0xaab0bd); grid.material.transparent = true; grid.material.opacity = .32; grid.position.y = .004; white.add(grid);
-  { // 아래쪽 구름
-    const N = 70, cloud = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8a96a3 }), N), m4 = new THREE.Matrix4();
-    for (let i = 0; i < N; i++) { const a = (i / 5 | 0) * 2.4, r = 20 + (i / 5 | 0) * 4.5, k = i % 5, s = 3.5 + (i * 7 % 4); m4.makeScale(s * 1.5, s * .55, s); m4.setPosition(Math.cos(a) * r + (k - 2) * 3.4, -20 - (i * 3 % 5), Math.sin(a) * r + (k % 2) * 3); cloud.setMatrixAt(i, m4); } cloud.frustumCulled = false; scene.add(cloud);
-  }
   // 하늘: 맵마다 위아래 색이 다른 둥근 하늘
   const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Color() } },
     vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 low; uniform vec3 sun; varying vec3 v; void main(){ vec3 n = normalize(v); float h = clamp(n.y * 1.6 + .08, 0., 1.); vec3 c = mix(low, top, pow(h, .7)); float s = max(0., dot(n, normalize(vec3(.5, .35, -.6)))); c += sun * pow(s, 40.) * .9 + sun * pow(s, 4.) * .18; gl_FragColor = vec4(c, 1.); }' });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 48, 24), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-  const SKY = { white: [0x4f9fe8, 0xcfe6fb, 0xfff6d8], forest: [0x6cc0e6, 0xdcefd6, 0xfff2c4], city: [0x3b4a8c, 0xf3b182, 0xffc98a], snow: [0x9fb4c8, 0xeef2f6, 0xffffff], candy: [0xff9fcf, 0xffe4f1, 0xfff3d6] };
+  const SKY = { white: [0x4f9fe8, 0xcfe6fb, 0xfff6d8], forest: [0x5cb8ea, 0xcfeac6, 0xfff2c4], city: [0x3b4a8c, 0xf3b182, 0xffc98a], snow: [0x9fb4c8, 0xeef2f6, 0xffffff], candy: [0xff9fcf, 0xffe4f1, 0xfff3d6] };
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x8c93a3, transparent: true, opacity: .55 }), ringGeo = new THREE.RingGeometry(.75, .85, 40);
   const hash = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
   // 각진 땅을 매끈하게: 같은 자리의 꼭짓점을 하나로 모으고 색은 섞는다 (윗면과 옆면은 따로)
@@ -3614,7 +3610,7 @@ const scenery = (() => {
       const near = Math.min(...seats.map(([a, b]) => Math.hypot(x - a, z - b))), y = d >= R ? 0 : (hash(i * 3 + 1, j * 7 + 2) - .45) * .3 * Math.min(1, (R - d) / 1.5) * Math.min(1, Math.max(0, near - 1) / 1.5);
       const v = { x, y, z, raw }; cache.set(k, v); return v;
     };
-    const greens = ['#7cbb58', '#6fae4e', '#86c463', '#68a84a', '#92c76a'], N = Math.ceil(R / s) + 2, M = Math.ceil(R / (s * .866)) + 2;
+    const greens = ['#64bf3e', '#58b236', '#71cb48', '#4fa831', '#7fd455'], N = Math.ceil(R / s) + 2, M = Math.ceil(R / (s * .866)) + 2;
     for (let j = -M; j < M; j++) for (let i = -N; i < N; i++) {
       const o = j & 1, list = o ? [[V(i, j), V(i + 1, j), V(i + 1, j + 1)], [V(i, j), V(i + 1, j + 1), V(i, j + 1)]] : [[V(i, j), V(i + 1, j), V(i, j + 1)], [V(i + 1, j), V(i + 1, j + 1), V(i, j + 1)]];
       for (const [p, q, r] of list) { if ((p.raw + q.raw + r.raw) / 3 > R + .4) continue; c.set(greens[(hash(i * 5 + j, j * 3 - i) * greens.length) | 0]).multiplyScalar(.94 + hash(i, j * 9) * .1); tri(p, q, r, c); }
@@ -3640,22 +3636,23 @@ const scenery = (() => {
     const stoneGeo = new THREE.DodecahedronGeometry(.16, 0), stones = new THREE.InstancedMesh(stoneGeo, new THREE.MeshLambertMaterial({ color: 0xa3a39c }), 40);
     spot(40, 37, (k, x, z, h) => { q4.setFromAxisAngle(up, h * 6); m4.compose(v3.set(x, .02, z), q4, sc.set(.7 + h, .45 + h * .4, .7 + h * .6)); stones.setMatrixAt(k, m4); });
     for (const m of [grass, flowers, stones]) { m.frustumCulled = false; g.add(m); }
-    // 섬 아래 저 멀리 빽빽한 숲, 그 둘레를 산이 감싼다 (보기만 한다. 떨어지면 그대로 죽는다)
-    { const FL = -38, M0 = R + 92, M1 = 260, NR = 34, NA = 200, P = [], Cl = [], idx = [];
+    // 섬 아래 저 멀리 빽빽한 숲, 그 둘레를 초록 산이 감싼다 (보기만 한다. 떨어지면 그대로 죽는다)
+    { const FL = -38, M0 = R + 92, M1 = 260, NR = 48, NA = 260, P = [], Cl = [], idx = [];
       const floor = (x, z) => FL + Math.sin(x * .031 + 1.3) * Math.cos(z * .029 - .4) * 3 + Math.sin(x * .07 + z * .061) * 1.4;
-      const peak = (t, r) => { const e = Math.max(0, Math.min(1, (r - M0) / 45)), s = e * e * (3 - 2 * e), n = .55 + .25 * Math.sin(t * 5 + 1.1) + .15 * Math.sin(t * 11 + 2.3) * Math.cos(r * .05) + .08 * Math.sin(t * 23 + r * .09); return s * (34 + 52 * n) * (1 - .25 * Math.max(0, (r - 200) / 60)); };
-      const gl = new THREE.Color('#3f7f36'), gm = new THREE.Color('#5f9a4a'), rock = new THREE.Color('#8f9a8c'), snow = new THREE.Color('#f2f5f7');
+      const peak = (t, r) => { const e = Math.max(0, Math.min(1, (r - M0) / 45)), s = e * e * (3 - 2 * e), n = .55 + .25 * Math.sin(t * 5 + 1.1) + .15 * Math.sin(t * 11 + 2.3) * Math.cos(r * .05) + .08 * Math.sin(t * 23 + r * .09) + .04 * Math.sin(t * 47 + r * .2); return s * (34 + 52 * n) * (1 - .25 * Math.max(0, (r - 200) / 60)); };
+      const deep = new THREE.Color('#2f6a28'), gl = new THREE.Color('#3f8f30'), gm = new THREE.Color('#5aae3c'), moss = new THREE.Color('#7cc24c'), snow = new THREE.Color('#eef7ea'), TL = 22;   /* 나무가 자라는 높이 */
       for (let k = 0; k <= NR; k++) for (let a = 0; a < NA; a++) { const f = k / NR, r = f * f * M1, t = a / NA * Math.PI * 2, x = Math.sin(t) * r, z = Math.cos(t) * r, h = peak(t, r), y = floor(x, z) + h; P.push(x, y, z);
-        const u = h / 80; c.copy(gl).lerp(gm, Math.min(1, u * 2.5)); if (u > .4) c.lerp(rock, Math.min(1, (u - .4) * 4)); if (y > 34) c.lerp(snow, Math.min(1, (y - 34) / 6)); c.multiplyScalar(.95 + hash(a, k) * .08); Cl.push(c.r, c.g, c.b);
+        if (y < TL) c.copy(deep).lerp(gl, Math.max(0, Math.min(1, (y - FL) / 40))); else c.copy(gm).lerp(moss, Math.min(1, (y - TL) / 18)); if (y > 50) c.lerp(snow, Math.min(1, (y - 50) / 5)); c.multiplyScalar(.93 + hash(a, k) * .12); Cl.push(c.r, c.g, c.b);
         if (k < NR) { const i0 = k * NA + a, i1 = k * NA + (a + 1) % NA; idx.push(i0, i1 + NA, i1, i0, i0 + NA, i1 + NA); } }
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3)); lg.setIndex(idx); lg.computeVertexNormals();
       const land = new THREE.Mesh(lg, new THREE.MeshLambertMaterial({ vertexColors: true })); land.frustumCulled = false; g.add(land);
-      // 빽빽한 숲: 둥근 나무 꼭대기가 빈틈없이 덮는다 (산 아랫자락까지)
-      const T = 1300, ball = new THREE.IcosahedronGeometry(1, 1), crown = new THREE.InstancedMesh(ball, new THREE.MeshLambertMaterial({ color: 0xffffff }), T * 2);
-      const leaf = ['#3f8a34', '#4f9a3c', '#5fa844', '#367a2e', '#6db84c', '#2f6e2a']; let n = 0;
-      for (let i = 0; i < T; i++) { const r = Math.sqrt(hash(i, 91)) * (M0 + 30), t = hash(i, 92) * Math.PI * 2, x = Math.sin(t) * r, z = Math.cos(t) * r, y = floor(x, z) + peak(t, r), sz = 3.2 + hash(i, 93) * 2.6;
-        for (let b = 0; b < 2; b++) { const ox = b ? (hash(i, 94) - .5) * sz : 0, oz = b ? (hash(i, 95) - .5) * sz : 0, rr = sz * (b ? .7 : 1); m4.compose(v3.set(x + ox, y + sz * (.9 + b * .7), z + oz), q4.identity(), sc.set(rr, rr * (.85 + hash(i, 96) * .3), rr)); crown.setMatrixAt(n, m4); crown.setColorAt(n++, c.set(leaf[(hash(i, 99 + b) * leaf.length) | 0]).multiplyScalar(.92 + hash(i, 97) * .14)); } }
-      crown.count = n; crown.frustumCulled = false; crown.castShadow = false; g.add(crown); }
+      // 빽빽한 숲: 둥근 나무가 겹겹이, 산비탈은 나무가 자라는 높이까지. 화질이 낮으면 그리는 수를 줄인다
+      const T = 3400, crown = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshLambertMaterial({ color: 0xffffff }), T * 2);
+      const leaf = ['#3f9a2e', '#4aa836', '#56b83e', '#358a28', '#62c246', '#2e7f24', '#6fcf4e']; let n = 0;
+      for (let i = 0, tries = 0; i < T && tries < T * 4; tries++) { const r = Math.sqrt(hash(tries, 91)) * M1 * .92, t = hash(tries, 92) * Math.PI * 2, x = Math.sin(t) * r, z = Math.cos(t) * r, y = floor(x, z) + peak(t, r); if (y > TL - hash(tries, 98) * 8) continue; i++;
+        const sz = (3 + hash(tries, 93) * 2.4) * (1 + Math.max(0, r - 120) / 160);
+        for (let b = 0; b < 2; b++) { const ox = b ? (hash(tries, 94) - .5) * sz * .8 : 0, oz = b ? (hash(tries, 95) - .5) * sz * .8 : 0, rr = sz * (b ? .68 : 1); m4.compose(v3.set(x + ox, y + sz * (.85 + b * .75), z + oz), q4.identity(), sc.set(rr, rr * (.85 + hash(tries, 96) * .3), rr)); crown.setMatrixAt(n, m4); crown.setColorAt(n++, c.set(leaf[(hash(tries, 99 + b) * leaf.length) | 0]).multiplyScalar((b ? 1.06 : .86) * (.92 + hash(tries, 97) * .14))); } }
+      const full = n; crown.count = n; crown.frustumCulled = false; crown.castShadow = false; crown.onBeforeRender = () => { crown.count = Math.floor(full * [1, .75, .5, .32][quality.level] / 2) * 2; }; g.add(crown); }
     scene.add(g); return g;
   }
   // 각진 면을 모아 한 덩어리로: 면마다 밝기를 조금씩 달리한다
@@ -3825,7 +3822,7 @@ const scenery = (() => {
     tick(dt) { sky.position.copy(camera.position); if (cold && cold.visible) cold.userData.tick(Math.min(dt, .1)); if (sweet && sweet.visible) sweet.userData.tick(); },
     set(name) {
       now = name; const round = name === 'forest', urban = name === 'city'; white.visible = name === 'white'; if (round && !woods) woods = forest(); if (woods) woods.visible = round; if (urban && !city) city = town(); if (city) city.visible = urban; const icy = name === 'snow'; if (icy && !cold) cold = snowland(); if (cold) cold.visible = icy; const sugar = name === 'candy'; if (sugar && !sweet) sweet = candyland(); if (sweet) sweet.visible = sugar;
-      const sk = SKY[name] || SKY.white; skyMat.uniforms.top.value.set(sk[0]); skyMat.uniforms.low.value.set(sk[1]); skyMat.uniforms.sun.value.set(sk[2]); scene.background.set(sk[1]); fog.color.set(sk[1]); mist.color.set(sk[1]); scene.fog = round ? deep : sugar ? fog : icy ? mist : haze; deep.color.set(sk[1]); haze.color.set(sk[1]); haze.far = urban ? 150 : 190;
+      const sk = SKY[name] || SKY.white; skyMat.uniforms.top.value.set(sk[0]); skyMat.uniforms.low.value.set(sk[1]); skyMat.uniforms.sun.value.set(sk[2]); scene.background.set(sk[1]); fog.color.set(sk[1]); mist.color.set(sk[1]); scene.fog = round ? deep : sugar ? fog : icy ? mist : haze; deep.color.set(0xc4e6c0); haze.color.set(sk[1]); haze.far = urban ? 150 : 190;
       while (rings.children.length) rings.remove(rings.children[0]);
       for (const [x, z] of World.MAPS[name].seats) { const r = new THREE.Mesh(ringGeo, ringMat); r.rotation.x = -Math.PI / 2; r.position.set(x, .012, z); rings.add(r); }
       renderer.shadowMap.needsUpdate = true;
