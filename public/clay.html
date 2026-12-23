@@ -347,6 +347,7 @@ const WEAPONS = {
   potion: { n: 11, name: '회복약', heal: 50, item: true, gap: 1 }
 };
 // 맞았을 때 나는 소리의 종류 (칼날·나무 둔기·쇠 둔기·주먹·총알·부드러운 것·얼음·마법)
+const thud = (v, y) => { const t = performance.now(); if (t - (v.thudT || 0) < 80) return; v.thudT = t; sound.play('hit_punch', v.x, y, v.z); };   /* 맞을 때 퍽 (한 번에 한 번만) */
 const HITSND = (() => { const o = {}, put = (k, l) => l.split(' ').forEach(w => o[w] = k);
   put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
   put('punch', 'fist glove'); put('bullet', 'pistol dual smg vector rifle heavy minigun shotgun sniper giant revolver crossbow bow finger'); put('soft', 'snowball paint fan car barrel'); put('ice', 'ice cold'); put('magic', 'staff laser wisp flame summon sleep');
@@ -3161,7 +3162,7 @@ function place(m, dt) {
   const em = m.emote || {}, fl = (m.flip < 1 ? m.flip * m.flip * (3 - 2 * m.flip) * Math.PI * 2 : 0) + (em.fl || 0), rx = -m.fallDir * down * Math.PI / 2 + fw + .1 * m.run * (1 - m.skid) * (m.alive ? 1 : 0) + fl, end = Math.max(0, Math.min(1, (t - 1.9) / .5));
   const rat = m.alive && m.kick > .1 && m.aim > .5 && STANCE(m.weapon) === 'hip' && WEAPONS[m.weapon] && !WEAPONS[m.weapon].wind ? m.kick * .03 : 0, rj = () => (Math.random() - .5) * rat;   // 미니건: 와다다
   m.group.position.set(m.x - s * .9 * Math.sin(fl) + rj(), m.y + .12 * down + .9 * (1 - Math.cos(fl)) + (em.up || 0), m.z - c * .9 * Math.sin(fl)); m.bodyY = (m.bodyY || 0) + ((m.bodyYaw || 0) - (m.bodyY || 0)) * Math.min(1, dt * 11); const wd = m.alive && !m.emote ? m.amp * (1 - m.air) * (1 - m.climb) * (1 - m.skid) : 0, wp = Math.sin(m.phase * Math.PI * 2);   /* 뒤뚱뒤뚱 걷기 */
-  m.group.rotation.set(rx + rj() * 1.5 + Math.abs(wp) * .04 * wd, m.yaw + (em.rot || 0) + m.bodyY + wp * .09 * wd, (m.alive ? m.roll * (1 - m.climb) - sd : 0) + rj() * 2 + wp * .12 * wd, 'YXZ');
+  m.group.rotation.set(rx + rj() * 1.5 + Math.abs(wp) * .015 * wd, m.yaw + (em.rot || 0) + m.bodyY + wp * .02 * wd, (m.alive ? m.roll * (1 - m.climb) - sd : 0) + rj() * 2 + wp * .03 * wd, 'YXZ');
   m.breath = (m.breath || Math.random() * 6) + dt * 2.2; const st = m.alive && !m.frozen ? Math.max(-.04, Math.min(.07, m.vy * .008)) * m.air - .08 * Math.sin(Math.PI * m.land) + .007 * Math.sin(m.breath) * (1 - m.amp) : 0;
   m.size = m.size || 1; m.size += ((m.bigTo || 1) - m.size) * (1 - Math.exp(-dt * 7)); if (Math.abs(m.size - (m.bigTo || 1)) < .002) m.size = m.bigTo || 1; m.big = m.size;   // 버섯: 커지고 작아지기
   m.group.scale.set((1 - st * .5) * (1 - end) * m.size, ((1 + st) * (1 - end) + .0001) * m.size, (1 - st * .5) * (1 - end) * m.size);
@@ -3448,7 +3449,7 @@ const net = (() => {
     broke(m) { const p = manOf(m.id); if (!p) return; sound.play('broke', p.x, p.y + 1, p.z); fx.burst(p.x + Math.sin(p.yaw) * .5, p.y + 1, p.z + Math.cos(p.yaw) * .5, '#6b707d', 8, .07, 2); if (m.id === id) game.say(`${WEAPONS[m.w].name}: 다 써서 부러졌어요`); },
     ice(m) { const p = manOf(m.id); if (p && m.ms) { fx.burst(p.x, p.y + 1, p.z, m.nap ? '#b48cff' : '#bfeaff', 14, .12, 3); if (m.nap) sound.play('nap', p.x, p.y + 1, p.z); } if (m.id === id) game.freeze(m.ms, m.nap); },
     call(m) { const p = manOf(m.id); if (m.id !== id && p) sound.play('summon', p.x, p.y + 1, p.z); fx.burst(m.x, m.y + .4, m.z, '#8fe0a8', 18, .1, 3); },
-    pet(m) { fx.burst(m.x, m.y + .5, m.z, '#ffffff', m.dead ? 14 : 5, .08, 2.5); sound.play(m.dead ? 'poof' : 'hit', m.x, m.y, m.z); if (m.by === id) game.mark(0); },
+    pet(m) { fx.burst(m.x, m.y + .5, m.z, '#ffffff', m.dead ? 14 : 5, .08, 2.5); sound.play(m.dead ? 'poof' : 'hit_punch', m.x, m.y, m.z); if (m.by === id) game.mark(0); },
     paint(m) { ui.paint(m.ms); sound.play('splat', me.x, me.y + 1, me.z); },
     blind(m) { game.blind(m.ms); },
     buff(m) { const p = manOf(m.id); if (!p) return; p.bigTo = m.k === 'big' ? 2 : m.k === 'small' ? .5 : 1; p.fast = m.k === 'fast'; p.star = m.k === 'star';
@@ -3464,11 +3465,11 @@ const net = (() => {
       if (m.id !== id && !hand && !NOFLASH.includes(m.w)) fx.pop(a[0], a[1], a[2], WEAPONS[m.w].pellets || m.w === 'sniper' || m.w === 'giant' ? .9 : .6);   // 총구에서 팡
       for (const e of m.e) { const puff = () => m.w === 'paint' ? fx.burst(e[0], e[1], e[2], ['#ff4f9a', '#35b8f0', '#ffc62e', '#4ccf6e'][Math.random() * 4 | 0], 12, .1, 2.5) : (fx.burst(e[0], e[1], e[2], '#c9ccd6', 3, .05, 1.4), fx.burst(e[0], e[1], e[2], '#ffd36a', 3, .03, 3), fx.pop(e[0], e[1], e[2], .28, 0xffe0a0, 60)); if (Math.hypot(e[0] - a[0], e[2] - a[2]) > 80) { if (m.id !== id) fly(a, e); continue; } if (m.id === id) puff(); else fly(a, e, puff); }   // 내 총알도 쏘는 순간 이미 날아갔다
     },
-    hit(m) { const v = manOf(m.id); if (!v) return; shove(v, m.x, m.z); sound.play('hit', v.x, v.y + 1, v.z); if (m.id === id) { game.knock(m.x, m.z, m.y); if (m.g) game.body.gust = m.g; } },
+    hit(m) { const v = manOf(m.id); if (!v) return; shove(v, m.x, m.z); thud(v, v.y + 1); if (m.id === id) { game.knock(m.x, m.z, m.y); if (m.g) game.body.gust = m.g; } },
     dmg(m) {
       const v = manOf(m.id); if (!v) return; const by = manOf(m.by); if (by && by !== v) shove(v, v.x - by.x, v.z - by.z); else v.flinch = 1;
       const kind = HITSND(m.w), y = v.y + (m.head ? World.eye(v) : World.gunAt(v) - .1), big = Math.min(1.8, .6 + (m.d || 20) / 40);
-      if (m.w !== 'cold' && m.w !== 'trap') sound.play('hit_' + kind, v.x, y, v.z);   // 무기마다 다른 타격음
+      if (m.w !== 'cold' && m.w !== 'trap') thud(v, y);   /* 때리는 소리는 모두 퍽 */
       fx.burst(v.x, y, v.z, '#ffffff', Math.round(7 * big), .07, 2.2 * big); fx.burst(v.x, y, v.z, '#e8e3da', Math.round(4 * big), .12, 1.4 * big);   // 점토 부스러기
       if (kind === 'blade') fx.burst(v.x, y, v.z, '#ffffff', 6, .035, 5); else if (kind === 'metal' || kind === 'bullet') fx.burst(v.x, y, v.z, '#ffd27a', kind === 'metal' ? 8 : 3, .035, 4.5); else if (kind === 'wood' || kind === 'punch') fx.burst(v.x, v.y + .3, v.z, '#d5d8df', 5, .1, 1.6);
       if (m.by === id && m.id !== id) { ui.pop(v, m.d, m.head); game.punch(kind, big); }
@@ -3920,7 +3921,7 @@ const game = {
   seen(id, w) { if (id !== this.watch || me.alive) return; recoil = Math.min(1.5, recoil + (WEAPONS[w].auto ? .45 : 1)); flash = .05; if (!WEAPONS[w].melee && !WEAPONS[w].hand) kickCam(WEAPONS[w], w); this.side = -this.side; },
   punch(kind, big) { if (kind !== 'bullet' && kind !== 'magic') this.jolt = Math.min(1.4, .7 + big * .4); const k = (kind === 'bullet' ? .006 : kind === 'magic' || kind === 'soft' ? .01 : .026) * big; camKT = Math.min(.2, camKT + k); camY += (Math.random() - .5) * k * 1.2; camR += (Math.random() - .5) * k * 1.6; if (kind !== 'bullet') shake = Math.max(shake, .25 * big); },
   quake(d) { shake = Math.max(shake, Math.min(4, 9 / (1 + d * .6))); },
-  hurt(hp, by) { const lost = Math.max(0, this.hp - hp); this.hp = hp; shake = Math.min(1.4, .5 + lost / 40); const o = net.manOf(by); ui.hurt(o && by !== net.id ? angle(yaw - Math.atan2(o.x - me.x, o.z - me.z)) : null, lost); sound.play('hit'); },
+  hurt(hp, by) { const lost = Math.max(0, this.hp - hp); this.hp = hp; shake = Math.min(1.4, .5 + lost / 40); const o = net.manOf(by); ui.hurt(o && by !== net.id ? angle(yaw - Math.atan2(o.x - me.x, o.z - me.z)) : null, lost); thud(me, me.y + 1); },
   mark(head) { ui.mark(head); sound.play(head ? 'head' : 'mark'); },
   died(by) { this.hp = 0; ui.paint(0); this.watch = by && by !== net.id ? by : 0; ui.big('탈락', '클릭: 다른 사람 보기 · 우클릭: 1인칭 전환'); },
   leave() { menu.toggle(false); ui.stat(null); ui.paint(0); playing = false; this.name = ''; if (document.exitPointerLock) document.exitPointerLock(); }
