@@ -3004,7 +3004,7 @@ function pose(man) {
   const BD = BODY[bodyOf(man.weapon)], wind = hold * (1 - out), hit = hold * out, kk = man.kick * man.aim, side = BD === BODY.box || BD === BODY.loose ? man.hitSide : 1, live0 = man.alive ? 1 : 0;
   const ga = aims(man.weapon) ? man.aim : 1, bw = (1 - man.skid) * (1 - man.climb) * live0, bv = k => ((BD.w || {})[k] || 0) * wind + ((BD.h || {})[k] || 0) * hit + ((BD.k || {})[k] || 0) * kk;
   const bd = { hp: (BD.hp || 0) * ga * bw, sp: (BD.sp || 0) * ga, st: (BD.st || 0) * ga, ck: ((BD.ck || 0) * ga * (1 - man.duck) + bv('ck')) * bw, ln: ((BD.ln || 0) * ga + bv('ln')) * bw, tw: ((BD.tw || 0) * ga + bv('tw') * side) * bw, up: bv('up') * bw, step: bv('step') * bw };
-  man.bodyYaw = bv('yaw') * side * bw; man.bodyLn = bv('ln') * bw; man.twist += bd.tw; man.bodyTw = bd.tw;
+  man.bodyYaw = bv('yaw') * side * bw; man.bodyLn = bv('ln') * bw; man.twist = Math.max(-.2, Math.min(.2, man.twist + bd.tw)); man.bodyTw = bd.tw;   /* 어깨가 몸통에서 떨어져 나가지 않을 만큼만 비튼다 */
   const set = (i, r, y, f) => { const p = man.parts[i]; p[0] = -r; p[1] = y; p[2] = f; };
   // 발이 벌어질 때, 착지할 때 몸이 낮아진다
   const C1 = man.duck, K1 = man.skid;   // 앉기, 슬라이딩
@@ -3102,6 +3102,10 @@ function pose(man) {
     const Q = man.spr || (man.spr = man.parts.map(p => [p[0], p[1], p[2], 0, 0, 0])), lagX = Math.max(-1, Math.min(1, (man.spin || 0) * .06)), lagF = -Math.max(-1, Math.min(1, (man.acc || 0) * .025));
     for (const [i, k, c, lx] of SPR) { const p = man.parts[i], q = Q[i], tg = [p[0] + lagX * lx, p[1], p[2] + lagF * lx];
       for (let j = 0; j < 3; j++) { q[3 + j] += ((tg[j] - q[j]) * k - q[3 + j] * c) * DT; q[j] += q[3 + j] * DT; if (Math.abs(q[j] - tg[j]) > 1.2) { q[j] = tg[j]; q[3 + j] = 0; } p[j] = q[j]; } }
+  }
+  {   /* 팔 길이를 지킨다: 위팔·아래팔이 늘어나거나 줄어 어깨가 빠져 보이지 않게 */
+    const ch = man.parts[P.CHEST], fit = (a, p, lo, hi) => { const v = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], L = Math.hypot(v[0], v[1], v[2]) || 1e-4, k = Math.max(lo, Math.min(hi, L)) / L; for (let j = 0; j < 3; j++) p[j] = a[j] + v[j] * k; };
+    for (const h of man.hands) { const s = [ch[0] - .165 * h.side, ch[1] + .06, ch[2] + (man.twist + (man.gait || 0)) * h.side], e = man.parts[h.e], o = [...e]; fit(s, e, .23, .26); const hd = man.parts[h.i]; for (let j = 0; j < 3; j++) hd[j] += e[j] - o[j]; fit(e, hd, .2, .25); }
   }
   {   /* 배: 골반과 가슴 사이에서 늦게 따라가며 허리가 휜다 */
     const hp = man.parts[P.HIP], ch = man.parts[P.CHEST], tg = [(hp[0] + ch[0]) / 2, (hp[1] + ch[1] + .055) / 2, (hp[2] + ch[2]) / 2], b = man.belly || (man.belly = [...tg, 0, 0, 0]);
