@@ -3101,6 +3101,10 @@ function pose(man) {
     for (const [i, k, c, lx] of SPR) { const p = man.parts[i], q = Q[i], tg = [p[0] + lagX * lx, p[1], p[2] + lagF * lx];
       for (let j = 0; j < 3; j++) { q[3 + j] += ((tg[j] - q[j]) * k - q[3 + j] * c) * DT; q[j] += q[3 + j] * DT; if (Math.abs(q[j] - tg[j]) > 1.2) { q[j] = tg[j]; q[3 + j] = 0; } p[j] = q[j]; } }
   }
+  {   /* 배: 골반과 가슴 사이에서 늦게 따라가며 허리가 휜다 */
+    const hp = man.parts[P.HIP], ch = man.parts[P.CHEST], tg = [(hp[0] + ch[0]) / 2, (hp[1] + ch[1] + .055) / 2, (hp[2] + ch[2]) / 2], b = man.belly || (man.belly = [...tg, 0, 0, 0]);
+    for (let j = 0; j < 3; j++) { b[3 + j] += ((tg[j] - b[j]) * 170 - b[3 + j] * 12) * DT; b[j] += b[3 + j] * DT; if (Math.abs(b[j] - tg[j]) > .5) { b[j] = tg[j]; b[3 + j] = 0; } }
+  }
   const pl = POLE[man.weapon];
   if (pl && man.alive && !(man.climb > .3) && !(man.hold > .3) && !(man.dead > .01)) {   // 창·언월도: 왼손으로 자루 앞쪽을 같이 잡는다
     const gr = gripRot(man), rh = man.parts[P.RH], lh = man.parts[P.LH], le = man.parts[P.LE]; poleV.set(0, 0, pl).applyEuler(poleE.set(gr[0], gr[1], 0, 'YXZ'));
@@ -3114,9 +3118,9 @@ function sculptMan(man) {
   const off = (p, r, y = 0, f = 0) => [p[0] - r, p[1] + y, p[2] + f];
   const hip = q[P.HIP], chest = q[P.CHEST], head = q[P.HEAD];
   // 곧은 뼈 두 개를 관절 근처에서만 둥글게 잇는다. k = 몸과 이어지는 부드러움(뿌리에서만), thin = 뿌리를 가늘게 해 볼록함 방지
-  const limb = (a, m, b, r0, r1, k, thin) => {
-    const mix = (p, r, t) => p.map((v, i) => v + (r[i] - v) * t), A = mix(m, a, .42), B = mix(m, b, .42);
-    const pts = [a, mix(a, A, .33), mix(a, A, .67)], N = 6;
+  const limb = (a, m, b, r0, r1, k, thin, bend = .42, N = 6) => {   /* bend 가 클수록 관절이 아니라 팔다리 전체가 휘어진다 */
+    const mix = (p, r, t) => p.map((v, i) => v + (r[i] - v) * t), A = mix(m, a, bend), B = mix(m, b, bend);
+    const pts = [a, mix(a, A, .33), mix(a, A, .67)];
     for (let i = 0; i <= N; i++) { const t = i / N; pts.push(A.map((v, j) => v * (1 - t) * (1 - t) + m[j] * 2 * t * (1 - t) + B[j] * t * t)); }
     pts.push(b);
     const at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(...pts[i].map((v, j) => v - pts[i - 1][j])));
@@ -3125,9 +3129,11 @@ function sculptMan(man) {
     return pts.slice(1).map((p, i) => ({ a: pts[i], b: p, r0: R(i), r1: R(i + 1), k0: K(i), k1: K(i + 1) }));
   };
   const one = (a, b, r0, r1, k, w0 = 0, w1 = 0) => [{ a, b, r0, r1, k0: k, k1: k, w0, w1 }];
-  const groups = [one(hip, off(chest, 0, .055), .094, .112, .004, .088, .078)];
-  for (const [s, ki, fi] of [[-1, P.LK, P.LF], [1, P.RK, P.RF]]) groups.push(limb(off(hip, .088 * s), q[ki], q[fi], .094, .086, 0, 0));
-  for (const k of man.hands) groups.push(limb(off(chest, .165 * k.side, .06, (man.twist + (man.gait || 0)) * k.side), q[k.e], q[k.i], .084, .066, .1, .014));
+  const top = off(chest, 0, .055), bl = (!man.emote && man.belly) || [(hip[0] + top[0]) / 2, (hip[1] + top[1]) / 2, (hip[2] + top[2]) / 2], spine = [];   /* 허리: 골반→배→가슴을 휘는 곡선으로 */
+  for (let i = 0, M = 4, at = t => [0, 1, 2].map(j => hip[j] * (1 - t) * (1 - t) + bl[j] * 2 * t * (1 - t) + top[j] * t * t); i < M; i++) { const t0 = i / M, t1 = (i + 1) / M; spine.push({ a: at(t0), b: at(t1), r0: lerp(.094, .112, t0), r1: lerp(.094, .112, t1), k0: .004, k1: .004, w0: lerp(.088, .078, t0), w1: lerp(.088, .078, t1) }); }
+  const groups = [spine];
+  for (const [s, ki, fi] of [[-1, P.LK, P.LF], [1, P.RK, P.RF]]) groups.push(limb(off(hip, .088 * s), q[ki], q[fi], .094, .086, 0, 0, .6, 7));
+  for (const k of man.hands) groups.push(limb(off(chest, .165 * k.side, .06, (man.twist + (man.gait || 0)) * k.side), q[k.e], q[k.i], .084, .066, .1, .014, .85, 9));
   groups.push(one(off(chest, 0, .1), head, .078, .078, .07), one(head, head, .218, .218, .03));
   sculpt(man.body, groups, [-1, 0, 0]);
   if (man.wear && man.wear.top) paintTop(man);
@@ -3135,7 +3141,7 @@ function sculptMan(man) {
 
 // 자세가 바뀌었을 때만 다시 빚는다
 function refresh(m) {
-  let sig = m.twist * 7 + (m.gait || 0) * 5.3 + m.body.CELL * 1000;
+  let sig = m.twist * 7 + (m.gait || 0) * 5.3 + m.body.CELL * 1000 + (m.belly ? m.belly[0] * 3.1 + m.belly[1] * 4.3 + m.belly[2] * 5.9 : 0);
   for (let i = 0; i < 11; i++) sig += m.parts[i][0] * (i + 1) + m.parts[i][1] * (i * 1.7 + 2) + m.parts[i][2] * (i * 2.3 + 3);
   if (m.sig !== null && Math.abs(sig - m.sig) < 1e-4) return;
   m.sig = sig; sculptMan(m);
