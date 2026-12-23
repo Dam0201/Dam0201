@@ -418,6 +418,7 @@ function attach(wss, over) {
 
   // ---------- 공격 한 번 ----------
   function fire(r, p, m) {
+    if (Date.now() < (p.tipped || 0)) return;
     const now = Date.now(); if (!p.alive || p.heldBy || p.holding || now < p.ice || r.phase === 'ready' || r.phase === 'end') return;
     if (![m.yaw, m.pt].every(Number.isFinite)) return;
     const w = r.phase === 'fight' ? held(p) : 'fist', alt = !!(m.alt && W[w].alt), su = p.suit || 0, g = alt ? W[w].alt : w === 'card' ? { ...W.card, ...W.card.suits[su] } : W[w], key = w + (alt ? '+' : '');
@@ -429,7 +430,7 @@ function attach(wss, over) {
         if (p.room !== r || p.heldBy || !p.alive) return;
         const keep = p.yaw; p.yaw = yaw; let list = around(r, p, g.melee, g.sweep ? 0 : g.narrow || .35, null, 1.6); p.yaw = keep; if (!g.sweep && !g.narrow) list = list.slice(0, 1);
         for (const o of list) { const block = guarded(r, o, p, hit); if (g.push) knock(r, o, yaw, g.push * (block ? .4 : 1), g.lift || (g.push > 10 ? 3.5 : 0)); if (!block) {
-            const was = o.hp; hurt(r, o, hit, p, w);
+            const was = o.hp; hurt(r, o, hit, p, w); if (g.flip && o.alive && !o.pet) { o.tipped = Date.now() + g.flip; all(r, { t: 'tip', id: o.id, ms: g.flip }); }   /* 뒤집개: 홀라당 뒤집혀 넘어진다 */
             if (g.steal && !o.pet && p.alive && p.hp < hpTop(p)) { mend(r, p, (was - Math.max(0, o.hp)) * g.steal, w); }
           } }
         if (g.crush && r.phase === 'fight') {   // 거대 해머: 내리친 자리 둘레의 건설물을 모두
@@ -553,6 +554,7 @@ function attach(wss, over) {
   function think(r, p, now) {
     const b = p.body, a = p.ai; if (!p.alive || r.phase === 'ready' || r.phase === 'end') return;
     if (now < p.ice) { b.vx = b.vz = 0; return; }
+    if (now < (p.tipped || 0)) { for (let i = 0; i < 2; i++) World.step(r.space, b, { f: 0, s: 0, yaw: p.yaw }, TICK / 2000); return; }   /* 뒤집혀 넘어진 동안은 못 움직인다 */
     if (r.tut) { const h = humans(r)[0]; b.vx = b.vz = 0; if (h) p.yaw = Math.atan2(h.x - p.x, h.z - p.z); return; }   // 튜토리얼 허수아비: 가만히 서서 바라보기만
     if (p.heldBy) { Object.assign(b, { x: p.x, y: p.y, z: p.z, vy: 0, climb: null }); return; }
     if (now > a.t || Math.hypot(a.x - p.x, a.z - p.z) < .8) { const L = Math.min(World.edge(r.space) - 3, Math.max(1, r.zone - 2)); a.t = now + 3500; for (let k = 0; k < 8; k++) { [a.x, a.z] = World.randomIn(r.space, L); if (World.floorAt(r.space, a.x, a.z, 20) > -1) break; } }
