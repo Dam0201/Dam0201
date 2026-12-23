@@ -1119,6 +1119,7 @@ function attach(wss, over) {
     for (const q of [...r.space.objs.values()]) if (World.PIECES[q.k].barrel && Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z) < 3) smash(r, q.id, 1e9);
   }
   // 자동차: 도로를 따라 달리다 끝나면 사라지고, 잠시 뒤 세운 자리에서 다시 나온다. 닿으면 날아가고 다친다
+  const SPAWN_SAFE = 4000;
   function drive(r, now) {
     const dt = TICK / 1000, out = [];
     for (const o of r.space.objs.values()) {
@@ -1127,7 +1128,8 @@ function attach(wss, over) {
       if (!c.on) { if (now > c.back) Object.assign(c, { x: o.x, y: o.y, z: o.z, on: true }); }
       else if (!World.drive(r.space, c, dt)) { c.on = false; c.back = now + World.CAR.wait; }
       const b = c.on ? World.carBox(c) : [o.x, -99, o.z, o.x, -98, o.z]; for (let i = 0; i < 6; i++) box[i] = b[i];   // 총알·광선도 지금 자리에서 맞는다
-      if (c.on) for (const p of [...alive(r), ...r.pets]) {
+      const safe = r.phase === 'ready' || (r.phase === 'fight' && now - (r.started || 0) < SPAWN_SAFE);   // 자리에 막 선 사람은 치지 않는다 (스폰킬 방지)
+      if (c.on && !safe) for (const p of [...alive(r), ...r.pets]) {
         const m = World.bodyBox(p); if (!(m[0] < b[3] && m[3] > b[0] && m[1] < b[4] && m[4] > b[1] && m[2] < b[5] && m[5] > b[2]) || now < (c.hit.get(p.id) || 0)) continue;
         c.hit.set(p.id, now + 900); const side = (p.x - c.x) * c.dz - (p.z - c.z) * c.dx;
         knock(r, p, Math.atan2(c.dx, c.dz) + (side > 0 ? -.5 : .5), World.CAR.push, World.CAR.up); hurt(r, p, World.CAR.dmg, r.players.get(o.by) || null, 'car');
