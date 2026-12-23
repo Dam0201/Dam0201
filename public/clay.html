@@ -2994,9 +2994,10 @@ function pose(man) {
   const run1 = Math.min(1, man.amp * 2) * (1 - man.air), a = man.amp, air = man.air, run = man.run * (1 - air), D = duty(man), S = cycle(man) * D * a;
   // 때리기: 당겼다가 → 뻗고 → 거둔다
   const h = man.hit, ease = (p, q) => { const t = Math.max(0, Math.min(1, (h - p) / (q - p))); return t * t * (3 - 2 * t); };
+  if (h < (man.lastH ?? 1)) man.fv = Math.random(); man.lastH = h;   /* 새로 휘두를 때마다 휘두르는 모양을 바꾼다 */
   const hold = h < 1 ? ease(0, .16) * (1 - ease(.62, 1)) : 0, out = h < 1 ? ease(.14, .36) : 0;
   const way = swingOf(man.weapon), path = hold && way && man.hitSide > 0 ? along(way, out) : null;
-  man.twist = hold * (way ? lerp(-.12, .13, out) : lerp(-.07, .12, out)) * man.hitSide;
+  man.twist = hold * (way ? lerp(-.12, .13, out) : lerp(-.07, .12, out) * (man.weapon === 'fist' ? 2.4 : 1)) * man.hitSide;
   const BD = BODY[bodyOf(man.weapon)], wind = hold * (1 - out), hit = hold * out, kk = man.kick * man.aim, side = BD === BODY.box ? man.hitSide : 1, live0 = man.alive ? 1 : 0;
   const ga = aims(man.weapon) ? man.aim : 1, bw = (1 - man.skid) * (1 - man.climb) * live0, bv = k => ((BD.w || {})[k] || 0) * wind + ((BD.h || {})[k] || 0) * hit + ((BD.k || {})[k] || 0) * kk;
   const bd = { hp: (BD.hp || 0) * ga * bw, sp: (BD.sp || 0) * ga, st: (BD.st || 0) * ga, ck: ((BD.ck || 0) * ga * (1 - man.duck) + bv('ck')) * bw, ln: ((BD.ln || 0) * ga + bv('ln')) * bw, tw: ((BD.tw || 0) * ga + bv('tw') * side) * bw, up: bv('up') * bw, step: bv('step') * bw };
@@ -3041,7 +3042,13 @@ function pose(man) {
     const R0 = s > 0;
     if ((man.weapon === 'fist' || man.weapon === 'glove') && man.alive) { const w = (1 - air * .7) * (1 - C) * (1 - K1) * (1 - man.hold) * .9;
       ex = lerp(ex, .23, w); ey = lerp(ey, sy - .21, w); ef = lerp(ef, sf + .06 + sw * .05, w); hx = lerp(hx, R0 ? .1 : .12, w); hy2 = lerp(hy2, sy + (R0 ? .0 : .03), w); hf = lerp(hf, sf + (R0 ? .2 : .25) + sw * .04, w); }
-    if (hold && !path) {
+    if (hold && !path && man.weapon === 'fist') {   /* 맨손: 팔을 풍차처럼 마구 휘두른다. 반대팔도 같이 허우적 */
+      const hit = s === man.hitSide, fv = man.fv || 0, u = Math.max(0, Math.min(1, h / .45)), e2 = u * u * (3 - 2 * u);
+      const th = hit ? -.7 - 4.7 * e2 : 2.4 - 3.6 * e2, r = hit ? .47 : .36, al = hit ? lerp(-.15, 1.15, fv) : lerp(.2, .7, fv), w = hold * (hit ? 1 : .8);
+      const ux = Math.sin(al), uy = Math.cos(al), c = Math.cos(th), sn = Math.sin(th), tx = .165 - r * c * ux - (hit ? .06 * e2 : 0), ty = sy - r * c * uy, tf = sf + r * sn;
+      hx = lerp(hx, tx, w); hy2 = lerp(hy2, ty, w); hf = lerp(hf, tf, w);
+      ex = lerp(ex, .165 + (tx - .165) * .5 + .07, w); ey = lerp(ey, sy + (ty - sy) * .5 - .03, w); ef = lerp(ef, sf + (tf - sf) * .5 - .02, w);
+    } else if (hold && !path) {
       const hit = s === man.hitSide, w = hold * (hit ? 1 : .8), o = hit ? out : 0;
       ex = lerp(ex, lerp(.31, .16, o), w); ey = lerp(ey, sy - lerp(.19, .02, o), w); ef = lerp(ef, sf + lerp(hit ? -.1 : .06, .245, o), w);
       hx = lerp(hx, lerp(.24, .07, o), w); hy2 = lerp(hy2, sy - lerp(hit ? .06 : .02, -.01, o), w); hf = lerp(hf, sf + lerp(hit ? .1 : .22, .49, o), w);
@@ -3088,6 +3095,11 @@ function pose(man) {
     set(ei, ex * s + cX, ey, ef);
     set(hi, hx * s + cX, hy2, hf);
   }
+  {   /* 병맛 출렁임: 팔·머리가 몸을 한 박자 늦게 따라가며 출렁인다 (보이는 것만, 조작과 판정은 그대로) */
+    const Q = man.spr || (man.spr = man.parts.map(p => [p[0], p[1], p[2], 0, 0, 0])), lagX = Math.max(-1, Math.min(1, (man.spin || 0) * .06)), lagF = -Math.max(-1, Math.min(1, (man.acc || 0) * .025));
+    for (const [i, k, c, lx] of SPR) { const p = man.parts[i], q = Q[i], tg = [p[0] + lagX * lx, p[1], p[2] + lagF * lx];
+      for (let j = 0; j < 3; j++) { q[3 + j] += ((tg[j] - q[j]) * k - q[3 + j] * c) * DT; q[j] += q[3 + j] * DT; if (Math.abs(q[j] - tg[j]) > .35) { q[j] = tg[j]; q[3 + j] = 0; } p[j] = q[j]; } }
+  }
   const pl = POLE[man.weapon];
   if (pl && man.alive && !(man.climb > .3) && !(man.hold > .3) && !(man.dead > .01)) {   // 창·언월도: 왼손으로 자루 앞쪽을 같이 잡는다
     const gr = gripRot(man), rh = man.parts[P.RH], lh = man.parts[P.LH], le = man.parts[P.LE]; poleV.set(0, 0, pl).applyEuler(poleE.set(gr[0], gr[1], 0, 'YXZ'));
@@ -3128,6 +3140,7 @@ function refresh(m) {
   m.sig = sig; sculptMan(m);
 }
 // 들고 있는 것의 기울기 [x, y] (휘두르는 중이면 그 자세)
+const SPR = [[P.CHEST, 650, 30, .02], [P.HEAD, 240, 12, .06], [P.LE, 420, 21, .06], [P.RE, 420, 21, .06], [P.LH, 300, 16, .12], [P.RH, 300, 16, .12], [P.LK, 800, 45, 0], [P.RK, 800, 45, 0]];   /* [부위, 단단함, 멈춤, 늦게 따라가는 정도] */
 const POLE = { spear: .36, glaive: .32, scythe: .3 }, poleE = new THREE.Euler(), poleV = new THREE.Vector3();
 function gripRot(m) {
   const hw = m.hit < 1 ? swingOf(m.weapon) : '', ho = Math.max(0, Math.min(1, (m.hit - .14) / .3)), he = m.hit < .12 ? m.hit / .12 : m.hit > .7 ? (1 - m.hit) / .3 : 1, rest = m.weapon === 'fist' || m.weapon === 'glove' || m.weapon === 'gauntlet' || m.weapon === 'claws' ? 0 : m.weapon === 'spear' ? -.35 : both(m.weapon) ? -.95 : -.4;
@@ -3140,7 +3153,8 @@ function place(m, dt) {
   const s = Math.sin(m.yaw), c = Math.cos(m.yaw), f2 = m.alive ? m.flinch * m.flinch * .3 : 0, fw = (m.px * s + m.pz * c) * f2, sd = (m.px * c - m.pz * s) * f2;
   const em = m.emote || {}, fl = (m.flip < 1 ? m.flip * m.flip * (3 - 2 * m.flip) * Math.PI * 2 : 0) + (em.fl || 0), rx = -m.fallDir * down * Math.PI / 2 + fw + .1 * m.run * (1 - m.skid) * (m.alive ? 1 : 0) + fl, end = Math.max(0, Math.min(1, (t - 1.9) / .5));
   const rat = m.alive && m.kick > .1 && m.aim > .5 && STANCE(m.weapon) === 'hip' && WEAPONS[m.weapon] && !WEAPONS[m.weapon].wind ? m.kick * .03 : 0, rj = () => (Math.random() - .5) * rat;   // 미니건: 와다다
-  m.group.position.set(m.x - s * .9 * Math.sin(fl) + rj(), m.y + .12 * down + .9 * (1 - Math.cos(fl)) + (em.up || 0), m.z - c * .9 * Math.sin(fl)); m.bodyY = (m.bodyY || 0) + ((m.bodyYaw || 0) - (m.bodyY || 0)) * Math.min(1, dt * 30); m.group.rotation.set(rx + rj() * 1.5, m.yaw + (em.rot || 0) + m.bodyY, (m.alive ? m.roll * (1 - m.climb) - sd : 0) + rj() * 2, 'YXZ');
+  m.group.position.set(m.x - s * .9 * Math.sin(fl) + rj(), m.y + .12 * down + .9 * (1 - Math.cos(fl)) + (em.up || 0), m.z - c * .9 * Math.sin(fl)); m.bodyY = (m.bodyY || 0) + ((m.bodyYaw || 0) - (m.bodyY || 0)) * Math.min(1, dt * 30); const wd = m.alive && !m.emote ? m.amp * (1 - m.air) * (1 - m.climb) * (1 - m.skid) : 0, wp = Math.sin(m.phase * Math.PI * 2);   /* 뒤뚱뒤뚱 걷기 */
+  m.group.rotation.set(rx + rj() * 1.5 + Math.abs(wp) * .04 * wd, m.yaw + (em.rot || 0) + m.bodyY + wp * .09 * wd, (m.alive ? m.roll * (1 - m.climb) - sd : 0) + rj() * 2 + wp * .12 * wd, 'YXZ');
   m.breath = (m.breath || Math.random() * 6) + dt * 2.2; const st = m.alive && !m.frozen ? Math.max(-.04, Math.min(.07, m.vy * .008)) * m.air - .08 * Math.sin(Math.PI * m.land) + .007 * Math.sin(m.breath) * (1 - m.amp) : 0;
   m.size = m.size || 1; m.size += ((m.bigTo || 1) - m.size) * (1 - Math.exp(-dt * 7)); if (Math.abs(m.size - (m.bigTo || 1)) < .002) m.size = m.bigTo || 1; m.big = m.size;   // 버섯: 커지고 작아지기
   m.group.scale.set((1 - st * .5) * (1 - end) * m.size, ((1 + st) * (1 - end) + .0001) * m.size, (1 - st * .5) * (1 - end) * m.size);
@@ -4242,6 +4256,8 @@ function tick() {
 const R0 = [.25, 0, 0], B0 = [.8, 0, -.25], H0 = [.27, -.25, -.5], G0 = [.15, -.11, -.4], G1 = [-.17, -.1, -.42];   // G = 주먹 가드 (턱 앞)
 const MOVE = {
   punch: [[0, G0, R0, 0], [.1, [.19, -.16, -.36], [.4, 0, 0], 1], [.24, [.03, -.12, -.63], R0, 2], [.38, [.04, -.125, -.61], R0, 0], [1, G0, R0]],
+  flail: [[0, G0, R0, 0], [.1, [.3, -.32, -.22], [-.6, 0, -.3], 0], [.22, [.32, .1, -.3], [1.2, 0, -.4], 1], [.34, [.06, -.02, -.7], [-.2, 0, .2], 2], [.48, [-.12, -.2, -.64], [-.6, 0, .4], 0], [.62, [-.1, -.3, -.55], [-.9, 0, .4], 0], [1, G0, R0]],   /* 맨손: 위에서 내리꽂듯 마구 휘두르기 */
+  flail2: [[0, G0, R0, 0], [.1, [.44, -.2, -.18], [0, -.8, -.3], 0], [.22, [.46, -.02, -.42], [.2, -.6, -.2], 1], [.34, [.04, -.04, -.72], [.1, .5, .3], 2], [.48, [-.26, -.1, -.6], [0, .9, .4], 0], [.62, [-.24, -.2, -.5], [0, 1, .4], 0], [1, G0, R0]],   /* 옆에서 크게 후려치기 */
   claw: [[0, [.25, -.2, -.5], R0, 0], [.16, [.36, -.02, -.44], [1, -.35, -.7], 1], [.36, [-.06, -.32, -.74], [-.3, .55, .8], 2], [.52, [-.1, -.34, -.68], [-.25, .5, .75], 0], [1, [.25, -.2, -.5], R0]],
   stab: [[0, H0, R0, 0], [.16, [.31, -.23, -.4], [.5, -.22, -.28], 0], [.22, [.3, -.23, -.41], [.46, -.22, -.28], 1], [.34, [.06, -.13, -.8], [.1, .35, .3], 2], [.48, [.07, -.14, -.77], [.12, .35, .3], 0], [1, H0, R0]],
   squeeze: [[0, H0, R0, 2], [.35, [.24, -.21, -.6], [.05, 0, 0], 0], [1, H0, R0]],
@@ -4294,8 +4310,8 @@ const hands = (() => {
         if (w === 'portal' || w === 'blower') { /* 큰 하얀 총은 오른쪽 아래로 비켜 든다 */ r = [r[0] + .07, r[1] - .07, r[2] - .05]; q = [q[0] + .04, q[1] - .06, q[2]]; }
         if (w === 'grenade' || w === 'crossbow') { /* 개머리판이 화면을 가리지 않게 */ r = [r[0] + .03, r[1] - .02, r[2] - .1]; q = [q[0], q[1] - .02, q[2] - .06]; } } if (w === 'saw') { r[2] -= .05; if (fireHeld) { r[0] += (Math.random() - .5) * .012; r[1] += (Math.random() - .5) * .012; } } /* 전기톱: 켜면 손이 부르르 */ if (game.charge) { const c = Math.min(1, (now - game.charge) / g0.charge); if (w === 'bow') { q = [r[0] - .02, r[1] + .04, r[2] + .02 + c * .14]; } else { r[0] += (Math.random() - .5) * .012 * c; r[1] += (Math.random() - .5) * .012 * c; } } }
     else {                                      // 휘두르기: 정한 자세들을 이어서 (당기고 → 빠르게 → 끝까지 → 돌아오기)
-      st = styleOf(w); const [p0, e] = curve(MOVE[st], m.hit < 1 ? m.hit : 0), p = w === 'glove' ? [p0[0] + .06, p0[1] - .08, p0[2] - .05] : p0, left = m.hitSide < 0 && (st === 'punch' || st === 'claw');
-      if (st === 'punch' || st === 'claw') { const back = m.hit < 1 ? Math.sin(Math.PI * m.hit) * .04 : 0; const G = w === 'glove' ? [.21, -.19, -.45] : st === 'punch' ? G0 : [.25, -.2, -.5], Gq = w === 'glove' ? [-.23, -.18, -.47] : st === 'punch' ? G1 : [-.25, -.22, -.48]; r = left ? [G[0], G[1] + back * .3, G[2] + back * .6] : p; q = left ? [-p[0], p[1], p[2]] : [Gq[0], Gq[1] + back * .3, Gq[2] + back * .6]; rot = left ? [.25, 0, 0] : e; rot2 = left ? [e[0], -e[1], -e[2]] : [.25, 0, 0]; }
+      st = w === 'fist' ? ((m.fv || 0) > .5 ? 'flail2' : 'flail') : styleOf(w); const fl = st === 'flail' || st === 'flail2', pn = st === 'punch' || st === 'claw' || fl; const [p0, e] = curve(MOVE[st], m.hit < 1 ? m.hit : 0), p = w === 'glove' ? [p0[0] + .06, p0[1] - .08, p0[2] - .05] : p0, left = m.hitSide < 0 && pn;
+      if (pn) { const back = m.hit < 1 ? Math.sin(Math.PI * m.hit) * (fl ? .13 : .04) : 0; const G = w === 'glove' ? [.21, -.19, -.45] : st === 'punch' || fl ? G0 : [.25, -.2, -.5], Gq = w === 'glove' ? [-.23, -.18, -.47] : st === 'punch' || fl ? G1 : [-.25, -.22, -.48]; const bY = fl ? -.7 : .3, bZ = fl ? .15 : .6, bX = fl ? .5 : 0; r = left ? [G[0] + back * bX, G[1] + back * bY, G[2] + back * bZ] : p; q = left ? [-p[0], p[1], p[2]] : [Gq[0] - back * bX, Gq[1] + back * bY, Gq[2] + back * bZ]; rot = left ? [.25, 0, 0] : e; rot2 = left ? [e[0], -e[1], -e[2]] : [.25, 0, 0]; }
       else { r = p; rot = e; if (w === 'lance') { rot = [e[0] + .08, e[1] + .12, e[2]]; if (w === 'lance') r = [p[0] + .02, p[1] - .04, p[2] + .08]; } const wb = m.hit < 1 ? Math.sin(Math.PI * Math.min(1, m.hit / .46)) : 0;
         q = w === 'glaive' || w === 'spear' || w === 'scythe' ? (v.set(0, 0, .17).applyEuler(pole.set(...rot)), [r[0] + v.x, r[1] + v.y, r[2] + v.z]) : both(w) ? (v.set(0, 0, .12).applyEuler(pole.set(...rot)), [r[0] + v.x - .02, r[1] + v.y - .02, r[2] + v.z]) : st === 'throw' ? [lerp(-.34, -.2, wb), lerp(-.48, -.2, wb), lerp(-.4, -.64, wb)] : st === 'card' ? [-.22, -.3, -.46] : [-.34, -.48, -.4]; }
       hide = m.hit < 1 && (st === 'card' ? m.hit > .4 && m.hit < .8 : st === 'throw' ? m.hit > .46 && m.hit < .82 : false);
