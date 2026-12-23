@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>THE GREAT CLAY MAN</title>
 <meta name="claude:search" content="하얀 점토인간들이 하늘에 뜬 섬에 건설물을 세운 뒤 서른 가지 무기로 싸워 마지막 한 명이 이기는 1인칭 3D 서바이벌 게임입니다. 벽 등반과 매달리기가 되고, 봇과 혼자 연습하거나 게임 서버에서 4~8명이 함께 할 수 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <style>
 *{margin:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
 html,body{height:100%;overflow:hidden;background:#eee;font-family:"Malgun Gothic",sans-serif;color:#2f3036}
@@ -143,6 +144,74 @@ body.cut #hud,body.cut #info,body.cut #menuBtn,body.cut #roomCode,body.cut #stat
 .touch #shop{left:10px;top:8px;transform:none;width:min(380px,54vw);max-height:calc(100vh - 16px);overflow:auto;padding:12px 14px}
 .touch #where,.touch #copy,.touch #exit{display:none!important}.touch #hint{font-size:15px;top:58%}
 @media (max-height:520px){#logo{top:3vh;font-size:clamp(26px,5.6vw,50px)}#mainMenu,#browse,#create{top:57%}#mainMenu{gap:9px}#mainMenu button{font-size:19px;padding:11px 18px}#browse,#create{max-height:calc(100vh - 72px);overflow:auto}#bigT{font-size:clamp(28px,6vw,44px)}#bigS{font-size:14px}#clock{font-size:26px}}
+/* ===== 통일 테마: 어두운 판 + 크림색 카드 + 굵고 좁은 글씨, 고른 것은 파란 테두리, 돈은 노란 점 ===== */
+:root{--ink:#1c1c1d;--panel:#2b2b2d;--panel2:#3a3a3d;--line:#45454a;--card:#e8e4da;--card2:#d9d4c8;--lip:#a8a294;--txt:#eceae4;--dim:#a19f97;--gold:#f2c230;--blue:#2f86f0;--red:#e2533f;--F:"Oswald","Do Hyeon","Malgun Gothic",sans-serif}
+html,body{font-family:var(--F);color:var(--txt);background:var(--ink)}
+button,input{font-family:var(--F)!important;letter-spacing:.02em}
+.coin{background:var(--gold)!important;border:0!important;width:.62em!important;height:.62em!important;box-shadow:none}
+/* 어두운 판 */
+#stat,#lobby,#tut,#buff,#held,#hint,#ammo,#life,#goldTop,#feed div,.card,#menuBox,#wait{background:var(--panel)!important;color:var(--txt)!important;border:1px solid var(--line);border-radius:6px!important;box-shadow:0 10px 28px rgba(0,0,0,.35)!important;text-shadow:none!important}
+#menuBox.bare{background:none!important;border:0;box-shadow:none!important}
+.card h1,.bHead h1,#menuBox h2{font-size:30px!important;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--txt)}
+.card p,#menuBox h2 small,#menuBox h3,.mNote,.mTip,#mapTip,#tip,#tut span,#bigS,#help,#home,#stat span,.bRoom small{color:var(--dim)!important}
+#menuBox h3{text-transform:uppercase;letter-spacing:.06em}
+/* 버튼: 기본은 진회색, 중요한 건 크림색 (카드처럼 아래 턱 그림자) */
+.card button,.mBtn,.seg button,#maps button,#sTabs button,.pill,#slots button,#tutB button,.mBack,#take,#tools button,#info .pill{background:var(--panel2)!important;color:var(--txt)!important;border:0!important;border-radius:5px!important;box-shadow:0 3px 0 #18181a!important;font-weight:700;text-shadow:none!important}
+.card button:hover,.mBtn:hover,.seg button:hover,#maps button:hover,.pill:hover,#sTabs button:hover{background:#48484c!important}
+#go,#cGo,.card button.hot,#sBuy,.mBtn.go,#wait.go,#join{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 4px 0 var(--lip)!important;text-transform:uppercase;font-size:20px!important;letter-spacing:.04em}
+#go:hover,#cGo:hover,#sBuy:hover,.mBtn.go:hover,#join:hover{background:#f4f1e9!important}
+.mBtn.red,.mCard.red{color:#ff8b78!important}
+/* 고른 것: 파란 테두리 */
+.seg button.on,#maps button.on,#sTabs button.on,#slots .on,#slots button.pic.on,#sList .item.sel{outline:3px solid var(--blue)!important;outline-offset:-3px;background:#2b3a52!important;color:#fff!important}
+#sList .item.worn::after{content:"✓";position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;line-height:20px;text-align:center}
+/* 크림색 카드: 상점 물건, 방 목록, 무기 칸 */
+#sList .item,.bRoom{position:relative;background:var(--card)!important;color:var(--ink)!important;border:0!important;border-radius:6px!important;box-shadow:0 4px 0 var(--lip)!important}
+#sList .item:hover,.bRoom:hover{background:#f4f1e9!important}#sList small{color:#4a4842!important}#sList small.no{color:#c4412e!important}#sList small.ok{color:#1f6fd0!important}
+#slots button.pic{background:var(--card)!important;box-shadow:0 4px 0 var(--lip)!important}#slots button.pic i{color:var(--ink)!important;text-shadow:none!important}
+#slots button.pic.on{background:#f4f1e9!important;outline-offset:2px;transform:translateY(-4px)}
+.bRoom em{background:var(--ink)!important;color:var(--txt)!important;border-radius:4px}.bRoom em.busy{background:#8a6a1a!important}
+/* 큰 메뉴 버튼 (시작 화면, 일시정지) */
+#mainMenu button,.mCard{background:var(--panel)!important;color:var(--txt)!important;border:1px solid var(--line)!important;border-radius:6px!important;box-shadow:0 5px 0 #121213!important;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+#mainMenu button:first-child{background:var(--card)!important;color:var(--ink)!important;border-color:var(--card)!important;box-shadow:0 5px 0 var(--lip)!important}
+#mainMenu button:hover,.mCard:hover{background:#3a3a3e!important;transform:translateX(6px)}#mainMenu button:first-child:hover{background:#f4f1e9!important}
+/* 입력칸 */
+.card input,.mName,#chatIn{background:#1f1f21!important;color:var(--txt)!important;border:1px solid var(--line)!important;border-radius:5px!important}
+.card input::placeholder{color:#77756e}
+.pill:empty{display:none!important}
+#slots button:not(.pic){background:var(--card)!important;color:var(--ink)!important;box-shadow:0 4px 0 var(--lip)!important;font-size:15px}#slots button.on:not(.pic){background:var(--panel)!important;color:var(--txt)!important;box-shadow:0 4px 0 #121213!important;transform:translateY(-3px)}
+#sList small:not(:empty){background:var(--ink);color:var(--txt)!important;border-radius:4px;padding:2px 8px;min-height:0}#sList small.no{color:#ff8b78!important}#sList small.ok{background:var(--blue);color:#fff!important}
+*{scrollbar-color:#55555a #232325;scrollbar-width:thin}
+/* 시작 화면 */
+#start{background:linear-gradient(90deg,rgba(24,24,26,.86) 0%,rgba(24,24,26,.55) 42%,rgba(24,24,26,0) 72%)!important}
+#logo{font-family:"Oswald",var(--F);font-weight:700;color:var(--card)!important;-webkit-text-stroke:0!important;text-shadow:0 6px 0 #121213,0 14px 30px rgba(0,0,0,.4)!important;letter-spacing:.05em}
+#msg{color:#ff8b78!important}
+/* 게임 화면 글씨: 흰 번짐 대신 어두운 그림자 */
+#phase,#clock,#hp,#note,#few,#bigT,#bigS,#zone{text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35)!important;color:var(--txt)}
+#clock{font-size:34px;font-weight:700}#clock.soon{color:#ff6a55!important}#zone{color:#ffb35c!important}#zone.out{background:var(--red)!important;color:#fff!important;border-radius:4px}
+#bigT{font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#fff!important}
+#note.bad,#few{color:#ff6a55!important}
+#life{padding:10px 14px 12px;width:210px!important}#hp{font-size:40px!important;color:var(--txt)!important}#bar{background:#1a1a1b!important;border-radius:3px!important;height:12px!important}#fill{background:#4fc36d!important;border-radius:0!important}#fill.low{background:var(--red)!important}
+#ammoN{font-weight:700}#ammoB{background:#1a1a1b!important;border-radius:3px!important}#ammoF{background:var(--gold)!important}#ammoB::after{background:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--pip,100%) - 2px),var(--panel) calc(var(--pip,100%) - 2px),var(--panel) var(--pip,100%))!important}
+#ammo.low{background:#6a2219!important}
+#feed .mine{background:var(--card)!important;color:var(--ink)!important}
+#stat .sum span:last-child{color:var(--gold)!important}#stat .kill,#stat .head{border-color:var(--line)!important}
+#chatLog div{background:rgba(28,28,30,.82)!important;border-radius:4px!important}#chatLog div b{color:var(--gold)!important}#chatLog div.mine b{color:#7db8ff!important}
+#goldTop{color:var(--txt)!important;font-weight:700}
+#goldPop,#winT{font-family:"Oswald",var(--F);color:var(--gold)!important;-webkit-text-stroke:0!important;text-shadow:0 6px 0 #121213,0 14px 30px rgba(0,0,0,.4)!important}
+#wait{clip-path:none!important;border-radius:0 0 6px 6px!important;top:0;color:var(--txt)!important}#wait.go{color:var(--ink)!important}
+#hint kbd{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 3px 0 var(--lip)!important;border-radius:4px}
+#hint.ok{background:#2b3a52!important}#tut.ok{background:#2b3a52!important}#tut small{color:#7db8ff!important}
+#buff i{background:#1a1a1b!important;border-radius:2px}
+/* 메뉴 판 안 */
+.mPeople div,.mKey:nth-child(odd){background:#333336!important;border-radius:4px}.mPeople em{background:var(--blue)!important;border-radius:4px}.mPeople em.bot{background:#5d5d63!important}
+.mBtn.wait{background:#5a4a1e!important;color:#ffd77a!important}.mBtn.none{color:#77756e!important}
+#menu{background:rgba(12,12,14,.55)!important}
+/* 왼쪽 큰 버튼 (메뉴·상점·옷장): 크림색 타일 */
+.sideB{background:var(--card)!important;border-radius:8px!important;padding:8px 10px 6px!important;box-shadow:0 5px 0 var(--lip),0 10px 22px rgba(0,0,0,.25)!important}
+.sideB:hover{background:#f4f1e9!important}.sideT{color:var(--ink)!important;font-weight:700;text-transform:uppercase}
+/* 휴대폰 버튼 */
+.touch .tBtn,.touch #stick{background:rgba(28,28,30,.55)!important;border-color:rgba(232,228,218,.7)!important}
+#gauge{background:#1a1a1b!important;border-radius:3px!important}#gaugeIn{background:var(--card)!important}#gaugeIn.charge{background:var(--gold)!important}#gaugeIn.full{background:var(--red)!important}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
