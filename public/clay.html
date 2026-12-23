@@ -212,6 +212,7 @@ button,input{font-family:var(--F)!important;letter-spacing:.02em}
 /* 휴대폰 버튼 */
 .touch .tBtn,.touch #stick{background:rgba(28,28,30,.55)!important;border-color:rgba(232,228,218,.7)!important}
 #gauge{background:#1a1a1b!important;border-radius:3px!important}#gaugeIn{background:var(--card)!important}#gaugeIn.charge{background:var(--gold)!important}#gaugeIn.full{background:var(--red)!important}
+body.shopOn.spinHover,body.shopOn.spinHover canvas{cursor:grab}body.spinning,body.spinning *{cursor:grabbing!important;user-select:none}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
@@ -4524,23 +4525,30 @@ const hero = (() => {
   m.grip.position.set(R[0], R[1] + .02, R[2] + .02); m.grip.rotation.order = 'YXZ'; m.grip.rotation.set(-Math.atan2(L[1] - R[1], Math.hypot(L[0] - R[0], L[2] - R[2])), Math.atan2(L[0] - R[0], L[2] - R[2]), 0);
   const H = Q[P.HEAD]; for (const e of m.eyes) { e.m.position.set(H[0] - .075 * e.s, H[1] + .02, H[2] + .203); e.m.scale.set(1, 1.3, .6); }
   m.group.position.set(0, -.42, 0); m.group.rotation.y = -.45;
-  let t = 0, blink = 2; const sitQ = Q.map(p => p.slice());
+  let t = 0, blink = 2, spin = 0, vs = 0, drag = null, box = [0, 0, 0, 0]; const sitQ = Q.map(p => p.slice());
   const eyesAt = () => { const H2 = Q[P.HEAD]; for (const e of m.eyes) e.m.position.set(H2[0] - .075 * e.s, H2[1] + .02, H2[2] + .203); fitWear(m); };
-  const sit = () => { if (!m.emote) return; m.emote = null; sitQ.forEach((p, i) => { Q[i][0] = p[0]; Q[i][1] = p[1]; Q[i][2] = p[2]; }); rock.visible = true; m.grip.visible = true; m.group.position.set(0, -.42, 0); m.group.rotation.set(0, -.45, 0); sculptMan(m); eyesAt(); };
+  const sit = () => { if (!m.emote) return; m.emote = null; sitQ.forEach((p, i) => { Q[i][0] = p[0]; Q[i][1] = p[1]; Q[i][2] = p[2]; }); rock.visible = true; m.grip.visible = true; m.group.position.set(0, -.42, 0); m.group.rotation.set(0, -.45 + spin, 0); sculptMan(m); eyesAt(); };
+  /* 상점·꾸미기에서 캐릭터를 끌어서 돌린다 (놓으면 조금 더 돌다 멈춘다) */
+  const inBox = e => e.clientX >= box[0] && e.clientX <= box[0] + box[2] && e.clientY >= box[1] && e.clientY <= box[1] + box[3];
+  addEventListener('pointerdown', e => { if (!shop.on || !box[2] || e.target.closest('#shop') || !inBox(e)) return; drag = { x: e.clientX, id: e.pointerId }; vs = 0; document.body.classList.add('spinning'); e.preventDefault(); });
+  addEventListener('pointermove', e => { if (shop.on && !drag) document.body.classList.toggle('spinHover', !!box[2] && !e.target.closest('#shop') && inBox(e)); if (!drag || e.pointerId !== drag.id) return; const d = (e.clientX - drag.x) * .012; drag.x = e.clientX; spin += d; vs = vs * .5 + d * 30; });
+  const up = () => { if (!drag) return; drag = null; document.body.classList.remove('spinning'); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
   return {
+  reset() { spin = vs = 0; drag = null; document.body.classList.remove('spinning', 'spinHover'); },
   wear(w) { const on = m.emote; dress(m, w); m.body.mesh.material = m.topMat || clayMat; if (!on) eyesAt(); },
   play(k) { m.emote = { k, t: 0 }; rock.visible = false; m.grip.visible = false; },
   sit,
   draw(dt) {
-    t += dt; blink -= dt; const shut = blink < 0; if (blink < -.12) blink = 2 + Math.random() * 3; for (const e of m.eyes) e.m.scale.y = shut ? .15 : 1.3;
+    t += dt; if (!drag) { spin += vs * dt; vs *= Math.exp(-dt * 4); } blink -= dt; const shut = blink < 0; if (blink < -.12) blink = 2 + Math.random() * 3; for (const e of m.eyes) e.m.scale.y = shut ? .15 : 1.3;
     if (m.emote) {
       const em = m.emote; em.t += dt; emotePose(m); sculptMan(m); eyesAt();
-      const fl = em.fl || 0, ry = -.25 + (em.rot || 0), S = .85; m.group.scale.setScalar(S); m.group.rotation.set(fl, ry, 0, 'YXZ');
+      const fl = em.fl || 0, ry = -.25 + (em.rot || 0) + spin, S = .85; m.group.scale.setScalar(S); m.group.rotation.set(fl, ry, 0, 'YXZ');
       m.group.position.set(-Math.sin(ry) * .9 * Math.sin(fl) * S, -.62 + (.9 * (1 - Math.cos(fl)) + (em.up || 0)) * S, -Math.cos(ry) * .9 * Math.sin(fl) * S);
       if (em.t > 4.4) sit();
-    } else { const k = Math.sin(t * 1.6) * .008; m.group.scale.set(1 - k * .5, 1 + k, 1 - k * .5); m.group.rotation.y = -.45 + Math.sin(t * .4) * .06; }
+    } else { const k = Math.sin(t * 1.6) * .008; m.group.scale.set(1 - k * .5, 1 + k, 1 - k * .5); m.group.rotation.y = -.45 + spin + Math.sin(t * .4) * .06; }
     renderer.getSize(v); const w = Math.min(v.x * .48, v.y * .95), h = Math.min(v.y, w * 1.25), x = v.x - w - v.x * .04, y = (v.y - h) * .35;
-    if (v.x < 640) return;   // 좁은 화면에서는 버튼만
+    box = [x, v.y - y - h, w, h]; if (v.x < 640) { box[2] = 0; return; }   // 좁은 화면에서는 버튼만
     cam.aspect = w / h; cam.position.set(0, 1.05, 4.3); cam.lookAt(0, .5, 0); cam.updateProjectionMatrix();
     renderer.autoClear = false; renderer.clearDepth(); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
     renderer.render(sc, cam); renderer.setScissorTest(false); renderer.setViewport(0, 0, v.x, v.y); renderer.autoClear = true;
@@ -4601,7 +4609,7 @@ const shop = (() => {
   const self = {
     get on() { return on; }, get mode() { return mode; },
     open(m) { if (menu.open) menu.toggle(false); on = true; document.body.classList.add('shopOn'); mode = m; $('shopH').textContent = m === 'buy' ? '상점' : '꾸미기'; $('shop').hidden = false; tab = 'hat'; sel = null; for (const k in keys) keys[k] = false; fireHeld = altHeld = false; if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); render(); },
-    close() { if (!on) return; on = false; document.body.classList.remove('shopOn'); $('shop').hidden = true; sel = null; hero.sit(); hero.wear(looks.wear); },
+    close() { if (!on) return; on = false; document.body.classList.remove('shopOn'); $('shop').hidden = true; sel = null; hero.sit(); hero.reset(); hero.wear(looks.wear); },
   };
   $('shopBtn').addEventListener('click', () => { $('shopBtn').blur(); self.open('buy'); });
   $('wearBtn').addEventListener('click', () => { $('wearBtn').blur(); self.open('wear'); });
