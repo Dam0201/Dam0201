@@ -2924,6 +2924,7 @@ const turn = (m, to, rate) => { m.yaw += angle(to - m.yaw) * (1 - Math.exp(-DT *
 // 휘두르는 모양: 베기, 크게 돌려 치기, 던지기 (나머지는 찌르기)
 const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw', greatsword: 'wide', scythe: 'wide', lamp: 'chop', mallet: 'chop', pencil: 'chop', knife: 'stab', spear: 'stab', lance: 'stab', crowbar: 'slash', recorder: 'slash', meteor: 'throw', mine: 'throw', santa: 'throw', wisp: 'throw', flail: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && SWING[w] !== 'stab' && w !== 'fan';
 const BODY = {
+  loose: { hp: .1, sp: .03, st: .08, ck: .03, ln: .02, tw: 0, w: { tw: -.08, yaw: -.15 }, h: { tw: .22, ln: .12, ck: .05, yaw: .35, step: .12 } },   /* 맨손: 힘 빼고 서 있다가 마구 휘두른다 */
   box: { hp: 0.35, sp: 0.08, st: 0.3, ck: 0.17, ln: 0.13, tw: .05, w: { tw: -.06, ck: .02, yaw: -.12 }, h: { tw: .2, ln: .13, ck: .05, yaw: .32, step: .12 } },          // 권투: 엇디디고 무릎을 굽혀 몸을 낮춘다, 허리를 돌리며 내지른다
   slash: { hp: 0.3, sp: 0.08, st: 0.28, ck: 0.13, ln: 0.08, tw: .04, w: { tw: -.22, ln: -.03, yaw: -.55, up: .02 }, h: { tw: .3, ln: .16, ck: .09, yaw: .62, step: .22 } },   // 검: 몸을 뒤로 감았다가 한 발 내디디며 벤다
   wide: { hp: 0.55, sp: 0.2, st: 0.14, ck: 0.17, ln: 0.06, tw: -.05, w: { tw: -.32, ln: -.05, ck: .02, yaw: -.85 }, h: { tw: .36, ln: .1, ck: .08, yaw: 1, step: .14 } },    // 방망이·대검: 다리를 넓게, 온몸을 비틀어 돌린다
@@ -2938,7 +2939,7 @@ const BODY = {
   hip: { hp: 0.25, sp: 0.2, st: 0.14, ck: 0.18, ln: -0.12, k: { ln: -.03 } },                      // 허리춤: 다리를 넓게, 무게에 맞서 뒤로 버틴다
   shoulder: { hp: 0.5, sp: 0.12, st: 0.32, ck: 0.16, ln: 0.08, tw: .04, k: { ln: -.26, ck: .05, step: -.07 } },   // 로켓: 버티고 서 있다가 뒤로 밀려난다
   cast: { hp: 0.35, sp: 0.1, st: 0.24, ck: 0.08, ln: 0.04, k: { ln: .13, step: .07 } }             // 지팡이: 앞으로 밀어내며 쏜다
-}, bodyOf = w => w === 'saw' ? 'hip' : aims(w) ? STANCE(w) : w === 'fist' || w === 'glove' || w === 'claws' || w === 'gauntlet' ? 'box' : w === 'shield' ? 'shield' : ({ slash: 'slash', wide: 'wide', chop: 'chop', stab: 'stab', throw: 'throw', card: 'throw' })[swingOf(w)] || 'light';
+}, bodyOf = w => w === 'saw' ? 'hip' : aims(w) ? STANCE(w) : w === 'fist' ? 'loose' : w === 'glove' || w === 'claws' || w === 'gauntlet' ? 'box' : w === 'shield' ? 'shield' : ({ slash: 'slash', wide: 'wide', chop: 'chop', stab: 'stab', throw: 'throw', card: 'throw' })[swingOf(w)] || 'light';
 const swingTime = w => { const g = WEAPONS[w] || {}; return g.hand ? .34 : g.melee && !g.pose ? Math.max(.16, Math.min(.46, g.gap * .00075)) : HIT; };
 // 휘두르는 손이 지나는 길: 시작 → 끝, 가운데에서 앞으로 부푼다 (바깥쪽, 위, 앞)
 const PATH = { slash: [[.34, .36, -.08], [-.2, -.3, .3], [.02, .04, .26]], wide: [[.46, .02, -.16], [-.34, -.04, .16], [0, 0, .36]], throw: [[.27, .36, -.2], [.06, -.12, .42], [0, .16, .1]], card: [[-.12, .02, .16], [.46, .02, .34], [0, .04, .16]], chop: [[.2, .55, -.05], [.06, -.3, .36], [0, .1, .25]], stab: [[.26, -.12, -.14], [.1, .03, .52], [0, .03, 0]] };
@@ -2998,7 +2999,7 @@ function pose(man) {
   const hold = h < 1 ? ease(0, .16) * (1 - ease(.62, 1)) : 0, out = h < 1 ? ease(.14, .36) : 0;
   const way = swingOf(man.weapon), path = hold && way && man.hitSide > 0 ? along(way, out) : null;
   man.twist = hold * (way ? lerp(-.12, .13, out) : lerp(-.07, .12, out) * (man.weapon === 'fist' ? 2.4 : 1)) * man.hitSide;
-  const BD = BODY[bodyOf(man.weapon)], wind = hold * (1 - out), hit = hold * out, kk = man.kick * man.aim, side = BD === BODY.box ? man.hitSide : 1, live0 = man.alive ? 1 : 0;
+  const BD = BODY[bodyOf(man.weapon)], wind = hold * (1 - out), hit = hold * out, kk = man.kick * man.aim, side = BD === BODY.box || BD === BODY.loose ? man.hitSide : 1, live0 = man.alive ? 1 : 0;
   const ga = aims(man.weapon) ? man.aim : 1, bw = (1 - man.skid) * (1 - man.climb) * live0, bv = k => ((BD.w || {})[k] || 0) * wind + ((BD.h || {})[k] || 0) * hit + ((BD.k || {})[k] || 0) * kk;
   const bd = { hp: (BD.hp || 0) * ga * bw, sp: (BD.sp || 0) * ga, st: (BD.st || 0) * ga, ck: ((BD.ck || 0) * ga * (1 - man.duck) + bv('ck')) * bw, ln: ((BD.ln || 0) * ga + bv('ln')) * bw, tw: ((BD.tw || 0) * ga + bv('tw') * side) * bw, up: bv('up') * bw, step: bv('step') * bw };
   man.bodyYaw = bv('yaw') * side * bw; man.bodyLn = bv('ln') * bw; man.twist += bd.tw; man.bodyTw = bd.tw;
@@ -3040,7 +3041,7 @@ function pose(man) {
     let ex = .165 + Math.sin(o1) * .25, ey = sy - Math.cos(o1) * Math.cos(sw) * .25, ef = sf + Math.cos(o1) * Math.sin(sw) * .25;
     let hx = ex + Math.sin(o2) * .24, hy2 = ey - Math.cos(o2) * Math.cos(el) * .24, hf = ef + Math.cos(o2) * Math.sin(el) * .24;
     const R0 = s > 0;
-    if ((man.weapon === 'fist' || man.weapon === 'glove') && man.alive) { const w = (1 - air * .7) * (1 - C) * (1 - K1) * (1 - man.hold) * .9;
+    if (man.weapon === 'glove' && man.alive) { const w = (1 - air * .7) * (1 - C) * (1 - K1) * (1 - man.hold) * .9;
       ex = lerp(ex, .23, w); ey = lerp(ey, sy - .21, w); ef = lerp(ef, sf + .06 + sw * .05, w); hx = lerp(hx, R0 ? .1 : .12, w); hy2 = lerp(hy2, sy + (R0 ? .0 : .03), w); hf = lerp(hf, sf + (R0 ? .2 : .25) + sw * .04, w); }
     if (hold && !path && man.weapon === 'fist') {   /* 맨손: 팔을 풍차처럼 마구 휘두른다. 반대팔도 같이 허우적 */
       const hit = s === man.hitSide, fv = man.fv || 0, u = Math.max(0, Math.min(1, h / .45)), e2 = u * u * (3 - 2 * u);
@@ -4253,11 +4254,12 @@ function tick() {
 
 // ---------- 1인칭 휘두르기 자세 ----------
 // [시간, 오른손 위치, 든 것의 기울기, 다음 자세로 가는 방식: 0 부드럽게 · 1 점점 빠르게(내지르기) · 2 빠르게 나가서 멈추기]
+const L0 = [.26, -.3, -.42], L1 = [-.26, -.3, -.42];   /* 맨손: 힘 빼고 아래로 늘어뜨린 손 */
 const R0 = [.25, 0, 0], B0 = [.8, 0, -.25], H0 = [.27, -.25, -.5], G0 = [.15, -.11, -.4], G1 = [-.17, -.1, -.42];   // G = 주먹 가드 (턱 앞)
 const MOVE = {
   punch: [[0, G0, R0, 0], [.1, [.19, -.16, -.36], [.4, 0, 0], 1], [.24, [.03, -.12, -.63], R0, 2], [.38, [.04, -.125, -.61], R0, 0], [1, G0, R0]],
-  flail: [[0, G0, R0, 0], [.1, [.3, -.32, -.22], [-.6, 0, -.3], 0], [.22, [.32, .1, -.3], [1.2, 0, -.4], 1], [.34, [.06, -.02, -.7], [-.2, 0, .2], 2], [.48, [-.12, -.2, -.64], [-.6, 0, .4], 0], [.62, [-.1, -.3, -.55], [-.9, 0, .4], 0], [1, G0, R0]],   /* 맨손: 위에서 내리꽂듯 마구 휘두르기 */
-  flail2: [[0, G0, R0, 0], [.1, [.44, -.2, -.18], [0, -.8, -.3], 0], [.22, [.46, -.02, -.42], [.2, -.6, -.2], 1], [.34, [.04, -.04, -.72], [.1, .5, .3], 2], [.48, [-.26, -.1, -.6], [0, .9, .4], 0], [.62, [-.24, -.2, -.5], [0, 1, .4], 0], [1, G0, R0]],   /* 옆에서 크게 후려치기 */
+  flail: [[0, L0, R0, 0], [.1, [.3, -.32, -.22], [-.6, 0, -.3], 0], [.22, [.32, .1, -.3], [1.2, 0, -.4], 1], [.34, [.06, -.02, -.7], [-.2, 0, .2], 2], [.48, [-.12, -.2, -.64], [-.6, 0, .4], 0], [.62, [-.1, -.3, -.55], [-.9, 0, .4], 0], [1, L0, R0]],   /* 맨손: 위에서 내리꽂듯 마구 휘두르기 */
+  flail2: [[0, L0, R0, 0], [.1, [.44, -.2, -.18], [0, -.8, -.3], 0], [.22, [.46, -.02, -.42], [.2, -.6, -.2], 1], [.34, [.04, -.04, -.72], [.1, .5, .3], 2], [.48, [-.26, -.1, -.6], [0, .9, .4], 0], [.62, [-.24, -.2, -.5], [0, 1, .4], 0], [1, L0, R0]],   /* 옆에서 크게 후려치기 */
   claw: [[0, [.25, -.2, -.5], R0, 0], [.16, [.36, -.02, -.44], [1, -.35, -.7], 1], [.36, [-.06, -.32, -.74], [-.3, .55, .8], 2], [.52, [-.1, -.34, -.68], [-.25, .5, .75], 0], [1, [.25, -.2, -.5], R0]],
   stab: [[0, H0, R0, 0], [.16, [.31, -.23, -.4], [.5, -.22, -.28], 0], [.22, [.3, -.23, -.41], [.46, -.22, -.28], 1], [.34, [.06, -.13, -.8], [.1, .35, .3], 2], [.48, [.07, -.14, -.77], [.12, .35, .3], 0], [1, H0, R0]],
   squeeze: [[0, H0, R0, 2], [.35, [.24, -.21, -.6], [.05, 0, 0], 0], [1, H0, R0]],
@@ -4311,7 +4313,7 @@ const hands = (() => {
         if (w === 'grenade' || w === 'crossbow') { /* 개머리판이 화면을 가리지 않게 */ r = [r[0] + .03, r[1] - .02, r[2] - .1]; q = [q[0], q[1] - .02, q[2] - .06]; } } if (w === 'saw') { r[2] -= .05; if (fireHeld) { r[0] += (Math.random() - .5) * .012; r[1] += (Math.random() - .5) * .012; } } /* 전기톱: 켜면 손이 부르르 */ if (game.charge) { const c = Math.min(1, (now - game.charge) / g0.charge); if (w === 'bow') { q = [r[0] - .02, r[1] + .04, r[2] + .02 + c * .14]; } else { r[0] += (Math.random() - .5) * .012 * c; r[1] += (Math.random() - .5) * .012 * c; } } }
     else {                                      // 휘두르기: 정한 자세들을 이어서 (당기고 → 빠르게 → 끝까지 → 돌아오기)
       st = w === 'fist' ? ((m.fv || 0) > .5 ? 'flail2' : 'flail') : styleOf(w); const fl = st === 'flail' || st === 'flail2', pn = st === 'punch' || st === 'claw' || fl; const [p0, e] = curve(MOVE[st], m.hit < 1 ? m.hit : 0), p = w === 'glove' ? [p0[0] + .06, p0[1] - .08, p0[2] - .05] : p0, left = m.hitSide < 0 && pn;
-      if (pn) { const back = m.hit < 1 ? Math.sin(Math.PI * m.hit) * (fl ? .13 : .04) : 0; const G = w === 'glove' ? [.21, -.19, -.45] : st === 'punch' || fl ? G0 : [.25, -.2, -.5], Gq = w === 'glove' ? [-.23, -.18, -.47] : st === 'punch' || fl ? G1 : [-.25, -.22, -.48]; const bY = fl ? -.7 : .3, bZ = fl ? .15 : .6, bX = fl ? .5 : 0; r = left ? [G[0] + back * bX, G[1] + back * bY, G[2] + back * bZ] : p; q = left ? [-p[0], p[1], p[2]] : [Gq[0] - back * bX, Gq[1] + back * bY, Gq[2] + back * bZ]; rot = left ? [.25, 0, 0] : e; rot2 = left ? [e[0], -e[1], -e[2]] : [.25, 0, 0]; }
+      if (pn) { const back = m.hit < 1 ? Math.sin(Math.PI * m.hit) * (fl ? .13 : .04) : 0; const G = w === 'glove' ? [.21, -.19, -.45] : st === 'punch' ? G0 : fl ? L0 : [.25, -.2, -.5], Gq = w === 'glove' ? [-.23, -.18, -.47] : st === 'punch' ? G1 : fl ? L1 : [-.25, -.22, -.48]; const bY = fl ? -.7 : .3, bZ = fl ? .15 : .6, bX = fl ? .5 : 0; r = left ? [G[0] + back * bX, G[1] + back * bY, G[2] + back * bZ] : p; q = left ? [-p[0], p[1], p[2]] : [Gq[0] - back * bX, Gq[1] + back * bY, Gq[2] + back * bZ]; rot = left ? [.25, 0, 0] : e; rot2 = left ? [e[0], -e[1], -e[2]] : [.25, 0, 0]; }
       else { r = p; rot = e; if (w === 'lance') { rot = [e[0] + .08, e[1] + .12, e[2]]; if (w === 'lance') r = [p[0] + .02, p[1] - .04, p[2] + .08]; } const wb = m.hit < 1 ? Math.sin(Math.PI * Math.min(1, m.hit / .46)) : 0;
         q = w === 'glaive' || w === 'spear' || w === 'scythe' ? (v.set(0, 0, .17).applyEuler(pole.set(...rot)), [r[0] + v.x, r[1] + v.y, r[2] + v.z]) : both(w) ? (v.set(0, 0, .12).applyEuler(pole.set(...rot)), [r[0] + v.x - .02, r[1] + v.y - .02, r[2] + v.z]) : st === 'throw' ? [lerp(-.34, -.2, wb), lerp(-.48, -.2, wb), lerp(-.4, -.64, wb)] : st === 'card' ? [-.22, -.3, -.46] : [-.34, -.48, -.4]; }
       hide = m.hit < 1 && (st === 'card' ? m.hit > .4 && m.hit < .8 : st === 'throw' ? m.hit > .46 && m.hit < .82 : false);
