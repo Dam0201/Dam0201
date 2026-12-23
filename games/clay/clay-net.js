@@ -192,7 +192,7 @@ function attach(wss, over) {
   // quiet = 건설 시간에 망치로 치운 것 (드럼통도 안 터진다)
   // ---------- 무기와 블럭 재질 ----------
   // 무기가 블럭에 주는 피해 배율. Infinity = 바로 없어짐 (불에 타거나 녹음), 음수 = 그만큼 고쳐짐
-  const HOW = { greatsword: 'blade', scythe: 'blade', crowbar: 'blunt', lamp: 'blunt', recorder: 'blunt', rock: 'blunt', lasso: 'blunt', flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', 'bayonet+': 'blade', hole: 'pull' };
+  const HOW = { greatsword: 'blade', scythe: 'blade', crowbar: 'blunt', lamp: 'blunt', recorder: 'blunt', rock: 'blunt', lasso: 'blunt', flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', aura: 'blade', 'bayonet+': 'blade', hole: 'pull' };
   const VS = {
     fire: { wood: Infinity, grass: Infinity, shroom: Infinity, ice: Infinity, snow: Infinity, stone: .3, metal: .3 },   // 나무·풀은 타 버리고, 얼음·눈은 녹아 버린다
     heat: { ice: 4, snow: 4, wood: 1.5, grass: 2, metal: .5 },                     // 레이저는 얼음·눈을 빨리 녹인다
@@ -311,6 +311,7 @@ function attach(wss, over) {
       }
       if (g.yoyo) { yoyo(r, b, g, a, now); if (r.phase !== 'fight') return; continue; }
       if (g.twister) { twister(r, b, g, a, now); continue; }
+      if (g.wave) { wave(r, b, g, a, now); if (r.phase !== 'fight') return; continue; }
       World.fly(b, TICK / 1000);
       const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); let t = h.n ? h.t : null, who = null, head = false;
       for (const o of foes(r, b.by)) if (o !== b.by) { const q = World.rayBody(a, d, o); if (q && q.t < (t === null ? l : t)) { t = q.t; who = o; head = q.head; } }
@@ -337,6 +338,18 @@ function attach(wss, over) {
     if (!b.back) { const h = World.ray(r.space, a, d, l); if (h.n) { b.back = true; [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.dmg, b.w, [b.x, b.y, b.z]); } }
     for (const o of foes(r, p)) if (o !== p && !b.hit.has(o.id)) { const q = World.rayBody(a, d, o); if (q && q.t <= l) { b.hit.add(o.id); b.back = true; const src = { x: a[0] - b.vx, z: a[2] - b.vz }; if (!guarded(r, o, src, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 3); hurt(r, o, g.dmg * (q.head ? R.head : 1), p, b.w, q.head); } if (r.phase !== 'fight') return; } }
     if (b.went >= g.yoyo) b.back = true; if (b.back && !b.turned) { b.turned = true; if (!g.wisp) b.hit.clear(); }
+  }
+  // 마검의 검기: 곧게 날아가며 닿는 모두를 한 번씩 베고 지나간다. 건설물에 닿으면 흩어진다
+  function wave(r, b, g, a, now) {
+    if (now > b.end) return unshot(r, b);
+    World.fly(b, TICK / 1000); const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); b.hit = b.hit || new Set();
+    const L = h.n ? h.t : l, half = g.wave.w / 2;
+    for (const o of foes(r, b.by)) if (o !== b.by && !b.hit.has(o.id)) for (const hy of [.45, 1.25]) {
+      const c = [o.x, o.y + hy * (o.big || 1), o.z], s = Math.max(0, Math.min(L, (c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1] + (c[2] - a[2]) * d[2])), p = a.map((q, k) => q + d[k] * s);
+      if (Math.hypot(p[0] - c[0], p[2] - c[2]) > half + .25 || Math.abs(p[1] - c[1]) > .75) continue;
+      b.hit.add(o.id); if (!guarded(r, o, { x: a[0] - b.vx, z: a[2] - b.vz }, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 4); hurt(r, o, g.dmg, b.by, b.w); } if (r.phase !== 'fight') return; break;
+    }
+    if (h.n) { const at = a.map((q, k) => q + d[k] * Math.max(0, h.t - .05)); const i = r.shots.indexOf(b); if (i >= 0) r.shots.splice(i, 1); all(r, { t: 'end', id: b.id, w: b.w, x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.wall, b.w, at); }
   }
   // 토네이도: 바닥을 타고 천천히 나아가며 닿는 사람을 하늘로 띄운다
   function twister(r, b, g, a, now) {
@@ -470,7 +483,7 @@ function attach(wss, over) {
     if (g.proj) {
       const { o, v } = World.launch(r.space, me, m.yaw, m.pt, g, c), id = r.uid++;
       if (g.twister) { const f = World.floorAt(r.space, o[0], o[2], me.y + .6); o[1] = f > -5 ? f : me.y; const l = Math.hypot(v[0], v[2]) || 1; v[0] = v[0] / l * g.proj.speed; v[2] = v[2] / l * g.proj.speed; v[1] = 0; }
-      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.twister ? g.twister.ms : g.open || 6000) });
+      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.twister ? g.twister.ms : g.wave ? g.wave.len / g.proj.speed * 1000 : g.open || 6000) });
       all(r, { t: 'toss', id, by: p.id, w, o: o.map(n), v: v.map(n), c }); spend(r, p); return;
     }
     if (g.summon) {

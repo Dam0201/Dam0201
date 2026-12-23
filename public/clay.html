@@ -342,6 +342,7 @@ const WEAPONS = {
   crowbar: { n: 4, name: '지렛대', dmg: 36, gap: 480, melee: 2.3, move: 1.1, push: 4, wall: 80, tip: '건설물을 잘 뜯어내요' },
   lamp: { n: 3, name: '가로등', dmg: 90, gap: 1300, melee: 4.2, narrow: .75, push: 7, lift: 3, wall: 120, move: .75, tip: '사람보다 큰 가로등으로 내리찍어요' },
   rock: { n: 3, name: '짱돌', dmg: 120, gap: 800, ammo: 1, hand: true, proj: { speed: 15, lift: 4.5, grav: 16, fat: .55 }, knock: 12, tip: '엄청 크고 무거운 돌을 던져요' },
+  aura: { n: 3, name: '마검', dmg: 35, gap: 750, swing: true, move: 1.05, wall: 30, proj: { speed: 24, grav: 0, lift: 0 }, wave: { len: 16, w: 1.6 }, tip: '휘두르면 검기가 날아가 앞의 모두를 베어요' },
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
   barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
@@ -350,7 +351,7 @@ const WEAPONS = {
 // 맞았을 때 나는 소리의 종류 (칼날·나무 둔기·쇠 둔기·주먹·총알·부드러운 것·얼음·마법)
 const thud = (v, y) => { const t = performance.now(); if (t - (v.thudT || 0) < 80) return; v.thudT = t; sound.play('hit_punch', v.x, y, v.z); };   /* 맞을 때 퍽 (한 번에 한 번만) */
 const HITSND = (() => { const o = {}, put = (k, l) => l.split(' ').forEach(w => o[w] = k);
-  put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
+  put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card aura'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
   put('punch', 'fist glove'); put('bullet', 'pistol dual smg vector rifle heavy minigun shotgun sniper giant revolver crossbow bow finger'); put('soft', 'snowball paint fan car barrel'); put('ice', 'ice cold'); put('magic', 'staff laser wisp flame summon sleep');
   return w => o[w] || 'soft'; })();
 if (typeof module !== 'undefined') module.exports = WEAPONS;
@@ -1069,7 +1070,7 @@ function attach(wss, over) {
   // quiet = 건설 시간에 망치로 치운 것 (드럼통도 안 터진다)
   // ---------- 무기와 블럭 재질 ----------
   // 무기가 블럭에 주는 피해 배율. Infinity = 바로 없어짐 (불에 타거나 녹음), 음수 = 그만큼 고쳐짐
-  const HOW = { greatsword: 'blade', scythe: 'blade', crowbar: 'blunt', lamp: 'blunt', recorder: 'blunt', rock: 'blunt', lasso: 'blunt', flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', 'bayonet+': 'blade', hole: 'pull' };
+  const HOW = { greatsword: 'blade', scythe: 'blade', crowbar: 'blunt', lamp: 'blunt', recorder: 'blunt', rock: 'blunt', lasso: 'blunt', flame: 'fire', molotov: 'fire', laser: 'heat', ice: 'frost', fist: 'blunt', bat: 'blunt', shield: 'blunt', duck: 'blunt', knife: 'blade', katana: 'blade', claws: 'blade', saw: 'blade', axe: 'blade', shuriken: 'blade', blood: 'blade', aura: 'blade', 'bayonet+': 'blade', hole: 'pull' };
   const VS = {
     fire: { wood: Infinity, grass: Infinity, shroom: Infinity, ice: Infinity, snow: Infinity, stone: .3, metal: .3 },   // 나무·풀은 타 버리고, 얼음·눈은 녹아 버린다
     heat: { ice: 4, snow: 4, wood: 1.5, grass: 2, metal: .5 },                     // 레이저는 얼음·눈을 빨리 녹인다
@@ -1188,6 +1189,7 @@ function attach(wss, over) {
       }
       if (g.yoyo) { yoyo(r, b, g, a, now); if (r.phase !== 'fight') return; continue; }
       if (g.twister) { twister(r, b, g, a, now); continue; }
+      if (g.wave) { wave(r, b, g, a, now); if (r.phase !== 'fight') return; continue; }
       World.fly(b, TICK / 1000);
       const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); let t = h.n ? h.t : null, who = null, head = false;
       for (const o of foes(r, b.by)) if (o !== b.by) { const q = World.rayBody(a, d, o); if (q && q.t < (t === null ? l : t)) { t = q.t; who = o; head = q.head; } }
@@ -1214,6 +1216,18 @@ function attach(wss, over) {
     if (!b.back) { const h = World.ray(r.space, a, d, l); if (h.n) { b.back = true; [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.dmg, b.w, [b.x, b.y, b.z]); } }
     for (const o of foes(r, p)) if (o !== p && !b.hit.has(o.id)) { const q = World.rayBody(a, d, o); if (q && q.t <= l) { b.hit.add(o.id); b.back = true; const src = { x: a[0] - b.vx, z: a[2] - b.vz }; if (!guarded(r, o, src, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 3); hurt(r, o, g.dmg * (q.head ? R.head : 1), p, b.w, q.head); } if (r.phase !== 'fight') return; } }
     if (b.went >= g.yoyo) b.back = true; if (b.back && !b.turned) { b.turned = true; if (!g.wisp) b.hit.clear(); }
+  }
+  // 마검의 검기: 곧게 날아가며 닿는 모두를 한 번씩 베고 지나간다. 건설물에 닿으면 흩어진다
+  function wave(r, b, g, a, now) {
+    if (now > b.end) return unshot(r, b);
+    World.fly(b, TICK / 1000); const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l), h = World.ray(r.space, a, d, l); b.hit = b.hit || new Set();
+    const L = h.n ? h.t : l, half = g.wave.w / 2;
+    for (const o of foes(r, b.by)) if (o !== b.by && !b.hit.has(o.id)) for (const hy of [.45, 1.25]) {
+      const c = [o.x, o.y + hy * (o.big || 1), o.z], s = Math.max(0, Math.min(L, (c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1] + (c[2] - a[2]) * d[2])), p = a.map((q, k) => q + d[k] * s);
+      if (Math.hypot(p[0] - c[0], p[2] - c[2]) > half + .25 || Math.abs(p[1] - c[1]) > .75) continue;
+      b.hit.add(o.id); if (!guarded(r, o, { x: a[0] - b.vx, z: a[2] - b.vz }, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 4); hurt(r, o, g.dmg, b.by, b.w); } if (r.phase !== 'fight') return; break;
+    }
+    if (h.n) { const at = a.map((q, k) => q + d[k] * Math.max(0, h.t - .05)); const i = r.shots.indexOf(b); if (i >= 0) r.shots.splice(i, 1); all(r, { t: 'end', id: b.id, w: b.w, x: n(at[0]), y: n(at[1]), z: n(at[2]), c: 1 }); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.wall, b.w, at); }
   }
   // 토네이도: 바닥을 타고 천천히 나아가며 닿는 사람을 하늘로 띄운다
   function twister(r, b, g, a, now) {
@@ -1347,7 +1361,7 @@ function attach(wss, over) {
     if (g.proj) {
       const { o, v } = World.launch(r.space, me, m.yaw, m.pt, g, c), id = r.uid++;
       if (g.twister) { const f = World.floorAt(r.space, o[0], o[2], me.y + .6); o[1] = f > -5 ? f : me.y; const l = Math.hypot(v[0], v[2]) || 1; v[0] = v[0] / l * g.proj.speed; v[2] = v[2] / l * g.proj.speed; v[1] = 0; }
-      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.twister ? g.twister.ms : g.open || 6000) });
+      r.shots.push({ id, by: p, w, c, x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2], grav: g.proj.grav, end: now + (g.twister ? g.twister.ms : g.wave ? g.wave.len / g.proj.speed * 1000 : g.open || 6000) });
       all(r, { t: 'toss', id, by: p.id, w, o: o.map(n), v: v.map(n), c }); spend(r, p); return;
     }
     if (g.summon) {
@@ -1888,6 +1902,9 @@ const MODELS = {
     prof(g, M.steel, [[.06, -.016], [.24, -.014], [.32, .012], [.29, .022], [.06, .022]], .005, 0, 0, 0, .0015); part(g, M.dark, .007, .004, .2, 0, .02, .17); },
   katana: g => { tube(g, M.black, .018, .019, .22, 0, 0, 0); for (let i = 0; i < 7; i++) part(g, M.white, .04, .012, .012, 0, 0, -.09 + i * .03, 0, 0, Math.PI / 4); tube(g, M.gold, .02, .02, .02, 0, 0, -.115); tube(g, M.gold, .052, .052, .012, 0, 0, .118, 20); part(g, M.gold, .014, .036, .03, 0, 0, .138);
     prof(g, M.steel, curveBlade(.125, .76, .034, .026, .07), .006, 0, 0, 0, .0015); },
+  aura: g => { tube(g, M.black, .02, .02, .21, 0, 0, 0); for (let i = 0; i < 6; i++) part(g, M.purple, .044, .011, .011, 0, 0, -.085 + i * .034, 0, 0, Math.PI / 4); blob(g, M.purple, .032, 0, 0, -.115);   /* 마검: 검은 날에 보랏빛이 흐르는 곧은 검 */
+    prof(g, M.black, [[.1, -.13], [.125, -.1], [.118, 0], [.125, .1], [.1, .13], [.135, .06], [.135, -.06]], .032); blob(g, M.cyan, .022, .035, 0, .118); blob(g, M.cyan, .022, -.035, 0, .118);
+    prof(g, M.dark, [[.13, -.044], [.6, -.036], [.72, 0], [.6, .036], [.13, .044]], .013, 0, 0, 0, .003); prof(g, M.purple, [[.15, -.012], [.6, -.008], [.66, 0], [.6, .008], [.15, .012]], .022, 0, 0, 0, 0); },
   bat: g => { tube(g, M.dark, .018, .02, .16, 0, 0, 0); tube(g, M.wood, .02, .048, .5, 0, 0, .33); blob(g, M.wood, .048, 0, 0, .58); },
   claws: g => { part(g, M.yellow, .11, .05, .07, 0, .02, .02); for (const x of [-.035, 0, .035]) part(g, M.steel, .009, .022, .34, x, .02, .22); },
   saw: g => { part(g, M.orange, .12, .13, .22, 0, .05, .04); part(g, M.dark, .03, .03, .2, 0, .15, .06); part(g, M.steel, .02, .09, .46, 0, .04, .36); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) part(g, M.dark, .026, .02, .02, 0, .04 + s * .052, .17 + i * .048); },
@@ -2492,7 +2509,10 @@ const shots = (() => {
   const map = new Map(), balls = [], darts = [], geo = new THREE.SphereGeometry(1, 24, 16), glow = {}; let fake = -1;
   const LOOK = { flail: 'flailB', fan: 'tornado', grenade: 'shell', bow: 'arrow', crossbow: 'arrow', rocket: 'missile' }, ORB = { staff: [0x9a5be0, .16], cannon: [0x37c7e8, .3], ice: [0x8fdcff, .14], sleep: [0xb48cff, .09], paint: [0xff4f9a, .085], hole: [0x160a26, .32] };
   const wind = new THREE.MeshLambertMaterial({ color: 0xe6edf3, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
+  const auraM = [new THREE.MeshBasicMaterial({ color: 0x6a1fe0, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: 0xb98cff, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: 0xf6efff, depthWrite: false, side: THREE.DoubleSide })];
+  const auraG = [.2, .11, .04].map(t => { const g = new THREE.TorusGeometry(.95, t, 6, 26, Math.PI); g.scale(1, 1, .3); g.rotateZ(Math.PI); g.rotateX(-Math.PI / 2); g.scale(1, 1, .55); return g; });   /* 검기: 앞으로 볼록한 초승달 */
   const make = (w, c) => {
+    if (w === 'aura') { const g = new THREE.Group(), s = new THREE.Group(); auraG.forEach((q, i) => { const k = new THREE.Mesh(q, auraM[i]); k.renderOrder = 5 + i; s.add(k); }); s.rotation.z = (Math.random() - .5) * .9; g.add(s); return g; }
     if (w === 'fan') { const g = new THREE.Group(); for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(.18 + i * i * .028, .05 + i * .012, 6, 18), wind); m.rotation.x = Math.PI / 2; m.position.set(Math.sin(i * 1.7) * .08 * i / 6, .15 + i * .36, Math.cos(i * 1.7) * .08 * i / 6); g.add(m); } return g; }
     if (ORB[w]) { const m = new THREE.Mesh(geo, glow[w] = glow[w] || new THREE.MeshBasicMaterial({ color: ORB[w][0] })); m.scale.setScalar(ORB[w][1] * (.35 + .65 * c)); return m; }
     const g = gunModel(LOOK[w] || w); g.scale.setScalar(LOOK[w] ? 1.2 : 1.6); return g;
@@ -2516,6 +2536,7 @@ const shots = (() => {
       const b = map.get(m.id); if (b) { gone(b); map.delete(m.id); } const { w, x, y, z } = m, g = WEAPONS[w]; if (!g) return;
       const far = Math.hypot(x - me.x, y - me.y, z - me.z);
       if (w === 'flail') { fx.burst(x, y, z, '#9a8f84', 12, .12, 3); sound.play('land', x, y, z); game.quake(Math.hypot(x - me.x, z - me.z) * 4 + 2); return; }
+      if (w === 'aura') { fx.burst(x, y, z, '#a46bff', 14, .1, 3); fx.burst(x, y, z, '#efe4ff', 8, .06, 2); sound.play('hit_blade', x, y, z); return; }
       if (w === 'wisp') { fx.burst(x, y + .2, z, '#7fe8ff', 14, .1, 2.5); fx.burst(x, y + .2, z, '#2f6bff', 8, .14, 1.5); sound.play('wispOut', x, y, z); return; }
       if (w === 'santa') { game.quake(Math.hypot(x - me.x, z - me.z) * 1.2 + 1); for (const c of ['#ff4a4a', '#ffd23a', '#ffffff', '#3fbf5f']) fx.burst(x, y + .5, z, c, 8, .14, 5); }
       if (w === 'meteor') { game.quake(Math.hypot(x - me.x, z - me.z) * .4); for (const c of ['#ff7a1a', '#ffd23a', '#5a4a44', '#3b3232']) fx.burst(x, y + 1, z, c, 26, .3, 9); fx.ring(x, y, z, 12, 0xff9a4a); sound.play('meteorHit', x, y, z); }
@@ -2542,6 +2563,7 @@ const shots = (() => {
           const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1, h = World.ray(blocks.space, a, v.map(q => q / l), l); if (h.n && b.w !== 'yoyo' && b.w !== 'wisp') { b.stop = true; b.x = a[0]; b.y = a[1]; b.z = a[2]; }
         }
         b.g.position.set(b.x, b.y, b.z); if ((b.w === 'rock' || b.w === 'lasso') && !b.stop) b.g.rotation.x += dt * (b.w === 'rock' ? 6 : 14);
+        if (b.w === 'aura') { b.g.rotation.y = Math.atan2(b.vx, b.vz); const k = Math.min(1, b.age * 6); b.g.scale.set(.4 + .8 * k + b.age * .5, 1, 1); if (Math.random() < dt * 50) fx.burst(b.x, b.y, b.z, Math.random() < .5 ? '#b07bff' : '#e8dcff', 1, .07, .8); }
         if (b.w === 'fan') { b.g.rotation.set(0, b.g.rotation.y + dt * 15, 0); b.g.children.forEach((m, i) => { m.position.x = Math.sin(b.age * 6 + i) * .06 * i; }); if (Math.random() < dt * 30) fx.burst(b.x, b.y + .2, b.z, '#d8dde4', 1, .12, 1.5); } else if (b.w === 'yoyo') { b.g.rotation.y = Math.atan2(b.vx, b.vz); b.g.rotation.order = 'YXZ'; b.g.rotation.x += dt * 30; } else if (b.w === 'bow' || b.w === 'rocket') b.g.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz); else if (b.w === 'shuriken') b.g.rotation.y += dt * 30; else if (!ORB[b.w]) { b.g.rotation.y = Math.atan2(b.vx, b.vz); b.g.rotation.order = 'YXZ'; b.g.rotation.x += dt * (b.w === 'axe' ? 16 : 9); }
         if (!b.stop && Math.random() < dt * 40) { if (b.w === 'rocket') fx.burst(b.x, b.y, b.z, '#9a9ca6', 1, .16, .6); if (b.w === 'hole') fx.burst(b.x, b.y, b.z, '#8a5fc7', 2, .1, 1); if (b.w === 'staff') fx.burst(b.x, b.y, b.z, '#c79bff', 1, .08, .6); if (b.w === 'wisp') { fx.burst(b.x, b.y + .2, b.z, Math.random() < .5 ? '#7fe8ff' : '#3f8bff', 2, .07, .35); fx.burst(b.x, b.y + .2, b.z, '#e8fdff', 1, .04, .2); } if (b.w === 'molotov') fx.burst(b.x, b.y, b.z, '#ff8a1e', 1, .1, .6); }
       }
@@ -2875,7 +2897,7 @@ const sound = (() => {
   };
   const MELODY = [440, 523.25, 587.33, 659.25, 587.33, 523.25, 440, 392, 440, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440]; let melody = 0;
   const CL = {}; if (typeof SOUND_FILES !== 'undefined') for (const k in SOUND_FILES) { const m = /^(hit_[a-z]+)_\d+$/.exec(k); if (m) (CL[m[1]] = CL[m[1]] || []).push(k); }   // 녹음된 타격음 (종류마다 여러 개)
-  const SAME = { hit_blade: 'stab', hit_wood: 'hit', hit_metal: 'crack', hit_punch: 'hit', hit_bullet: 'hit', hit_soft: 'land', hit_ice: 'crack', hit_magic: 'hit', greatsword: 'katana', scythe: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', vacuum: 'vacuumS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
+  const SAME = { hit_blade: 'stab', hit_wood: 'hit', hit_metal: 'crack', hit_punch: 'hit', hit_bullet: 'hit', hit_soft: 'land', hit_ice: 'crack', hit_magic: 'hit', greatsword: 'katana', scythe: 'katana', aura: 'katana', lamp: 'bat', crowbar: 'bat', lasso: 'bomb', rock: 'bomb', blower: 'blowerS', vacuum: 'vacuumS', meteor: 'magic', santa: 'magic', flail: 'bomb', mine: 'put', yoyo: 'knife', lance: 'knife', fan: 'wind', glove: 'fist', cane: 'bat', pencil: 'bat', mallet: 'bat', glaive: 'katana', spear: 'knife', crossbow: 'bow', revolver: 'sniper' };
   const at = new THREE.Vector3(), LOUD = { pistol: 1, smg: 1, shotgun: 1, sniper: 1, boom: .3, giant: .3, rocket: 1, rifle: 1, heavy: 1, minigun: 1, dual: 1, bayonet: 1, vector: 1, laser: 1, cannon: 1, bang: 1 };
   return {
     wake, toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : .76 * vm; return muted; },
@@ -2926,7 +2948,7 @@ function removeMan(m) { scene.remove(m.group); for (const q of [m.hatMesh, m.cap
 const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
 const turn = (m, to, rate) => { m.yaw += angle(to - m.yaw) * (1 - Math.exp(-DT * rate)); };
 // 휘두르는 모양: 베기, 크게 돌려 치기, 던지기 (나머지는 찌르기)
-const SWING = { katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw', greatsword: 'wide', scythe: 'wide', lamp: 'chop', mallet: 'chop', pencil: 'chop', knife: 'stab', spear: 'stab', lance: 'stab', crowbar: 'slash', recorder: 'slash', meteor: 'throw', mine: 'throw', santa: 'throw', wisp: 'throw', flail: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && SWING[w] !== 'stab' && w !== 'fan';
+const SWING = { aura: 'slash', katana: 'slash', blood: 'slash', bat: 'wide', cane: 'slash', glaive: 'wide', fan: 'wide', yoyo: 'throw', greatsword: 'wide', scythe: 'wide', lamp: 'chop', mallet: 'chop', pencil: 'chop', knife: 'stab', spear: 'stab', lance: 'stab', crowbar: 'slash', recorder: 'slash', meteor: 'throw', mine: 'throw', santa: 'throw', wisp: 'throw', flail: 'throw' }, swingOf = w => SWING[w] || (w === 'card' ? 'card' : (WEAPONS[w] || {}).hand ? 'throw' : ''), both = w => w === 'spear' || !!SWING[w] && SWING[w] !== 'throw' && SWING[w] !== 'stab' && w !== 'fan';
 const BODY = {
   loose: { hp: .1, sp: .03, st: .08, ck: .03, ln: .02, tw: 0, w: { tw: -.08, yaw: -.15 }, h: { tw: .22, ln: .12, ck: .05, yaw: .35, step: .12 } },   /* 맨손: 힘 빼고 서 있다가 마구 휘두른다 */
   box: { hp: 0.35, sp: 0.08, st: 0.3, ck: 0.17, ln: 0.13, tw: .05, w: { tw: -.06, ck: .02, yaw: -.12 }, h: { tw: .2, ln: .13, ck: .05, yaw: .32, step: .12 } },          // 권투: 엇디디고 무릎을 굽혀 몸을 낮춘다, 허리를 돌리며 내지른다

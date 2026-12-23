@@ -80,6 +80,7 @@ const WEAPONS = {
   crowbar: { n: 4, name: '지렛대', dmg: 36, gap: 480, melee: 2.3, move: 1.1, push: 4, wall: 80, tip: '건설물을 잘 뜯어내요' },
   lamp: { n: 3, name: '가로등', dmg: 90, gap: 1300, melee: 4.2, narrow: .75, push: 7, lift: 3, wall: 120, move: .75, tip: '사람보다 큰 가로등으로 내리찍어요' },
   rock: { n: 3, name: '짱돌', dmg: 120, gap: 800, ammo: 1, hand: true, proj: { speed: 15, lift: 4.5, grav: 16, fat: .55 }, knock: 12, tip: '엄청 크고 무거운 돌을 던져요' },
+  aura: { n: 3, name: '마검', dmg: 35, gap: 750, swing: true, move: 1.05, wall: 30, proj: { speed: 24, grav: 0, lift: 0 }, wave: { len: 16, w: 1.6 }, tip: '휘두르면 검기가 날아가 앞의 모두를 베어요' },
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
   barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
@@ -88,7 +89,7 @@ const WEAPONS = {
 // 맞았을 때 나는 소리의 종류 (칼날·나무 둔기·쇠 둔기·주먹·총알·부드러운 것·얼음·마법)
 const thud = (v, y) => { const t = performance.now(); if (t - (v.thudT || 0) < 80) return; v.thudT = t; sound.play('hit_punch', v.x, y, v.z); };   /* 맞을 때 퍽 (한 번에 한 번만) */
 const HITSND = (() => { const o = {}, put = (k, l) => l.split(' ').forEach(w => o[w] = k);
-  put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
+  put('blade', 'knife katana claws saw bayonet blood glaive spear greatsword scythe lance shuriken axe card aura'); put('wood', 'bat cane mallet pencil recorder duck yoyo'); put('metal', 'crowbar lamp flail shield gauntlet rock');
   put('punch', 'fist glove'); put('bullet', 'pistol dual smg vector rifle heavy minigun shotgun sniper giant revolver crossbow bow finger'); put('soft', 'snowball paint fan car barrel'); put('ice', 'ice cold'); put('magic', 'staff laser wisp flame summon sleep');
   return w => o[w] || 'soft'; })();
 if (typeof module !== 'undefined') module.exports = WEAPONS;
