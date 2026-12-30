@@ -442,7 +442,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 52) / 100, Math.round(z * 52) / 100]), round: 20, wall: true, solid: [[-1.7, 0, -1.7, 1.7, 5.2, 1.7], [-3.3, 0, 13.3, 3.3, 1.4, 14.7], [-1.9, 0, -15.9, 1.9, 2.3, -12.1], [13.6, 0, -.45, 14.4, 4.2, .45], [-15.6, 0, -1.6, -12.4, 1.7, 1.6]] }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 52) / 100, Math.round(z * 52) / 100]), round: 20, wall: true, solid: [[-1.7, 0, -1.7, 1.7, 6.6, 1.7], [-3.3, 0, 13.3, 3.3, 1.4, 14.7], [-1.9, 0, -15.9, 1.9, 2.3, -12.1], [13.6, 0, -.45, 14.4, 4.2, .45], [-15.6, 0, -1.6, -12.4, 1.7, 1.6]] }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
   // 초코 바다: 이 높이 밑으로 빠지면 천천히 가라앉고, 머리까지 잠기면 떨어진 것과 같다
   const SEA = { sink: .42, slow: .4 }, seaOf = s => mapOf(s).sea;
   // 초코 호수: 둥글게 파인 웅덩이에 초코가 고여 있다. 바다와 호수는 물처럼 뜨고 헤엄친다
@@ -3896,20 +3896,20 @@ const scenery = (() => {
     // 눈알: 흰자 + 엉뚱한 데를 보는 검은자. (x,y,z) 에서 d 쪽을 본다
     const eye = (k, x, y, z, d, r, seed) => { k.put(ball(1), x, y, z, 0, r, r, r, '#ffffff', .04); const a = hash(seed, 1) * 6.28, s = .45, ex = d[0] + Math.cos(a) * s, ey = Math.sin(a) * s, ez = d[2] + Math.sin(a * 1.7) * s, l = Math.hypot(ex, ey, ez); k.put(ball(1), x + ex / l * r * .72, y + ey / l * r * .72, z + ez / l * r * .72, 0, r * .5, r * .5, r * .5, '#1c1c22', .02); };
     // 바닥: 물레 위의 젖은 점토. 손가락으로 돌려 판 둥근 홈
-    let r = 0; for (let k = 0; r < R + 1.2; k++) { const w = k % 2 ? .35 : .9, r1 = Math.min(R + 1.2, r + w), n = Math.max(12, Math.round(Math.PI * 2 * r1 / 1.6)); for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, P = (q, a) => [Math.sin(a) * q, 0, Math.cos(a) * q]; c.set(k % 2 ? '#c4a78c' : '#d6bfa6').multiplyScalar(.96 + hash(i, k) * .08); if (r < .01) tri([0, 0, 0], P(r1, a0), P(r1, a1), c); else { tri(P(r, a0), P(r1, a0), P(r1, a1), c); tri(P(r, a0), P(r1, a1), P(r, a1), c); } } r = r1; }
-    put(new THREE.CylinderGeometry(R + 1.3, R + 1.3, .4, 48, 1), 0, -.21, 0, 0, 1, 1, 1, '#b8987c', .06);
+    let r = 0; for (let k = 0; r < R + 1.2; k++) { const w = k % 2 ? .35 : .9, r1 = Math.min(R + 1.2, r + w), n = Math.max(12, Math.round(Math.PI * 2 * r1 / 1.6)); for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, P = (q, a) => [Math.sin(a) * q, 0, Math.cos(a) * q]; c.set(k % 2 ? '#e4e0d9' : '#f5f3ef').multiplyScalar(.96 + hash(i, k) * .08); if (r < .01) tri([0, 0, 0], P(r1, a0), P(r1, a1), c); else { tri(P(r, a0), P(r1, a0), P(r1, a1), c); tri(P(r, a0), P(r1, a1), P(r, a1), c); } } r = r1; }
+    put(new THREE.CylinderGeometry(R + 1.3, R + 1.3, .4, 48, 1), 0, -.21, 0, 0, 1, 1, 1, '#ddd8d0', .06);
     // 바닥에 들러붙은 알록달록 점토 덩어리 (납작하게 눌림)
-    const PAL = ['#ff7a8a', '#ffd04d', '#62c7ff', '#7be07b', '#b98cff', '#ff9a4d', '#4fd6c0'], seats = World.MAPS.hall.seats, solid = World.MAPS.hall.solid;
+    const PAL = ['#ffdfe3', '#fff1c9', '#dcefff', '#e0f5da', '#ece2ff', '#ffe6d3', '#d8f5ef'], seats = World.MAPS.hall.seats, solid = World.MAPS.hall.solid;
     for (let i = 0, n = 0; n < 26 && i < 300; i++) { const a = hash(i, 41) * 6.28, q = 3 + hash(i, 42) * (R - 4), x = Math.sin(a) * q, z = Math.cos(a) * q, s = .35 + hash(i, 43) * .6; if (seats.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 1.6 + s) || solid.some(b => x > b[0] - 1 && x < b[3] + 1 && z > b[2] - 1 && z < b[5] + 1)) continue; n++; put(new THREE.CylinderGeometry(1, 1.05, 1, 9, 1), x, .03, z, a, s * (1 + hash(i, 44) * .5), .06, s, PAL[i % PAL.length], .1, .12, i); }
     // 둘레: 점토 가래를 똬리처럼 쌓은 벽 (화분 입구)
-    const COIL = ['#c8693f', '#d67d4e', '#bd5d37', '#dc8a5c', '#c46640'];
+    const COIL = ['#f3f0eb', '#e7e3dc', '#f8f6f2', '#ebe7e0', '#f1eee8'];
     for (let i = 0; i < 5; i++) put(rot(new THREE.TorusGeometry(R + 1.45 + (i % 2) * .14, .5, 7, 96), Math.PI / 2, 0), 0, .42 + i * .8, 0, i, 1, 1, 1, COIL[i], .12, .035, i + 5);
     // 화분 몸통: 밑으로 좁아지고, 가래 자국이 남아 있다
-    put(new THREE.CylinderGeometry(R + 2.1, R * .55, 11, 28, 4), 0, -5.9, 0, 0, 1, 1, 1, '#c66b43', .14, .035, 21);
-    for (let i = 0; i < 3; i++) { const t = (i + 1) / 4, rr = (R + 2.1) * (1 - t) + R * .55 * t; put(rot(new THREE.TorusGeometry(rr + .1, .35, 6, 64), Math.PI / 2, 0), 0, -.4 - t * 11, 0, i, 1, 1, 1, '#b25a35', .12, .03, 30 + i); }
-    put(ball(1), R * .2, -12.4, R * .15, 0, 1.2, 2.2, 1.1, '#c66b43', .1, .15, 9);   // 밑으로 흘러내린 점토 방울
+    put(new THREE.CylinderGeometry(R + 2.1, R * .55, 11, 28, 4), 0, -5.9, 0, 0, 1, 1, 1, '#ece8e2', .14, .035, 21);
+    for (let i = 0; i < 3; i++) { const t = (i + 1) / 4, rr = (R + 2.1) * (1 - t) + R * .55 * t; put(rot(new THREE.TorusGeometry(rr + .1, .35, 6, 64), Math.PI / 2, 0), 0, -.4 - t * 11, 0, i, 1, 1, 1, '#dcd7cf', .12, .03, 30 + i); }
+    put(ball(1), R * .2, -12.4, R * .15, 0, 1.2, 2.2, 1.1, '#ece8e2', .1, .15, 9);   // 밑으로 흘러내린 점토 방울
     // 밖에서 들여다보는 멍한 점토 머리들
-    const HEAD = [['#f3efe8', 0], ['#ff9fb2', 1], ['#9fd8ff', 2], ['#ffe08a', 3], ['#b9f0a0', 4], ['#d6b8ff', 5], ['#ffc49a', 6]];
+    const HEAD = [['#f3efe8', 0], ['#f6f3ee', 1], ['#efebe4', 2], ['#f5f2ec', 3], ['#f1ede7', 4], ['#f7f4ef', 5], ['#eeeae3', 6]];
     HEAD.forEach(([hex, kind], i) => { const a = (i + .3) / HEAD.length * Math.PI * 2 + .2, d = R + 6.5 + hash(i, 61) * 2, x = Math.sin(a) * d, z = Math.cos(a) * d, s = 3 + hash(i, 62) * 1.3, y = 3.4 + hash(i, 63) * 1.2, f = [-Math.sin(a), 0, -Math.cos(a)], sx = Math.cos(a), sz = -Math.sin(a);
       put(ball(1), x, y, z, a, s, s * (1.05 + hash(i, 64) * .3), s, hex, .1, .12, i + 70);
       const ey = y + s * .45, e1 = s * (.26 + hash(i, 65) * .1), e2 = s * (.16 + hash(i, 66) * .14), fx = x + f[0] * s * .78, fz = z + f[2] * s * .78;
@@ -3919,15 +3919,15 @@ const scenery = (() => {
       if (kind === 5) put(new THREE.TorusGeometry(s * .5, s * .08, 5, 12), x, y + s * 1.25, z, a, 1, 1, 1, '#ffd23f', .1);   // 천사 고리
     });
     // 엎드린 거대한 밀대 (올라탈 수 있다)
-    put(rot(new THREE.CylinderGeometry(.7, .7, 5, 10, 1), 0, Math.PI / 2), 0, .7, 14, 0, 1, 1, 1, '#d9a86a', .1, .02, 80);
+    put(rot(new THREE.CylinderGeometry(.7, .7, 5, 10, 1), 0, Math.PI / 2), 0, .7, 14, 0, 1, 1, 1, '#ead2ad', .1, .02, 80);
     for (const sg of [-1, 1]) { put(rot(new THREE.CylinderGeometry(.22, .25, 1.1, 7), 0, Math.PI / 2), sg * 3, .7, 14, 0, 1, 1, 1, '#a9743f', .1); put(ball(1), sg * 3.55, .7, 14, 0, .32, .32, .32, '#a9743f', .1); }
-    put(ball(1), -1.2, .5, 12.9, .4, .9, .45, .7, '#7be07b', .1, .15, 81); put(ball(1), 1.8, 1.5, 14.1, 0, .55, .4, .5, '#ff7a8a', .1, .15, 82);   // 밀대에 깔린 점토
+    put(ball(1), -1.2, .5, 12.9, .4, .9, .45, .7, '#e0f5da', .1, .15, 81); put(ball(1), 1.8, 1.5, 14.1, 0, .55, .4, .5, '#ffdfe3', .1, .15, 82);   // 밀대에 깔린 점토
     // 점토 공 무더기
-    [[-1, .9, -14.6, 1.05, '#ff7a8a'], [1, .85, -14.4, 1, '#62c7ff'], [0, .85, -13.1, .95, '#ffd04d'], [.1, 2.05, -14.2, .95, '#b98cff']].forEach(([x, y, z, s, hex], i) => put(ball(1), x, y, z, i, s, s * .92, s, hex, .1, .12, 90 + i));
+    [[-1, .9, -14.6, 1.05, '#f6f3ee'], [1, .85, -14.4, 1, '#ebe7e0'], [0, .85, -13.1, .95, '#ffe9ec'], [.1, 2.05, -14.2, .95, '#f3f0eb']].forEach(([x, y, z, s, hex], i) => put(ball(1), x, y, z, i, s, s * .92, s, hex, .1, .12, 90 + i));
     // 바닥에 꽂힌 거대한 조각칼
     put(rot(new THREE.CylinderGeometry(.22, .28, 3.2, 7), .16, -.1), 14, 1.6, 0, 0, 1, 1, 1, '#a9743f', .1); put(rot(new THREE.TorusGeometry(.6, .08, 5, 14), .16, -.1), 14.2, 3.7, .3, 0, 1, 1.3, 1, '#9ba0a8', .06);
     // 눈 달린 점토 덩어리 (바닥에서 멍하니)
-    put(ball(1), -14, .9, 0, 0, 1.8, 1.05, 1.6, '#9fd8ff', .1, .14, 99); eye(K, -12.6, 1.3, .55, [1, 0, 0], .42, 7); eye(K, -12.7, 1.15, -.6, [1, 0, 0], .3, 8); put(ball(0), -12.35, .65, 0, 0, .18, .1, .35, '#ff6f91', .08);
+    put(ball(1), -14, .9, 0, 0, 1.8, 1.05, 1.6, '#f3efe8', .1, .14, 99); eye(K, -12.6, 1.3, .55, [1, 0, 0], .42, 7); eye(K, -12.7, 1.15, -.6, [1, 0, 0], .3, 8); put(ball(0), -12.35, .65, 0, 0, .18, .1, .35, '#ff6f91', .08);
     // 멀리 떠 있는 섬들: 숲, 도시, 설산, 캔디
     const isles = [[.3, 92, -6, 11, '#6fae4a', 'tree'], [1.9, 100, 4, 10, '#8b93a3', 'tower'], [3.5, 95, -2, 12, '#f2f5f9', 'peak'], [5.0, 88, 6, 9, '#ffa8d0', 'pop']];
     for (const [a, d, y, s, top, kind] of isles) { const x = Math.sin(a) * d, z = Math.cos(a) * d; put(rot(new THREE.ConeGeometry(s, s * 1.4, 9, 2), Math.PI, 0), x, y - s * .7, z, a, 1, 1, 1, '#8c7f6c', .25, .14, a * 10 | 0); put(new THREE.CylinderGeometry(s * 1.02, s, .6, 12, 1), x, y + .1, z, a, 1, 1, 1, top, .14);
@@ -3939,21 +3939,20 @@ const scenery = (() => {
     g.add(K.mesh());
     // 가운데: 빙글빙글 도는 물레 위의 덜 만든 점토인간. 한 팔로 팻말을 번쩍 들고 있다
     const spin = new THREE.Group(), T = kit(), W = '#f3efe8';
-    T.put(new THREE.CylinderGeometry(2.3, 2.4, .5, 24, 1), 0, .25, 0, 0, 1, 1, 1, '#8d8f95', .08); T.put(new THREE.CylinderGeometry(1.7, 2, .7, 14, 1), 0, .85, 0, 0, 1, 1, 1, '#c66b43', .12, .06, 3);
-    T.put(ball(1), -.45, 1.6, .1, 0, .38, .55, .38, W, .06, .2, 4); T.put(ball(1), .5, 1.55, -.05, 0, .42, .5, .4, W, .06, .2, 5);   // 짧은 다리
-    T.put(ball(1), 0, 2.75, 0, .2, 1.25, 1.4, 1.05, W, .08, .14, 6);   // 몸통
-    T.put(ball(1), .25, 4.55, .1, -.3, .95, .85, .9, W, .08, .22, 7);   // 찌그러진 머리
-    eye(T, -.15, 4.8, .82, [0, 0, 1], .46, 11); eye(T, .66, 4.62, .74, [0, 0, 1], .3, 12); T.put(ball(0), .25, 4.2, .9, 0, .3, .12, .1, '#3a2a2a', .05);   // 짝짝이 눈, 벌린 입
-    T.put(rot(new THREE.CylinderGeometry(.28, .32, 1.6, 7), 0, .45), -1.45, 3.9, 0, 0, 1, 1, 1, W, .06, .15, 8);   // 번쩍 든 팔
-    T.put(rot(new THREE.CylinderGeometry(.25, .3, .9, 7), 0, -.9), 1.35, 2.7, .1, 0, 1, 1, 1, W, .06, .2, 9);   // 축 늘어진 짧은 팔
-    T.put(new THREE.CylinderGeometry(.09, .09, 2.6, 6), -1.75, 5.6, 0, 0, 1, 1, 1, '#a9743f', .1);   // 팻말 막대
+    T.put(new THREE.CylinderGeometry(2.3, 2.4, .5, 24, 1), 0, .25, 0, 0, 1, 1, 1, '#c9ccd2', .08); T.put(new THREE.CylinderGeometry(1.7, 2, .7, 14, 1), 0, .85, 0, 0, 1, 1, 1, '#e4e0d9', .12, .06, 3);
     spin.add(T.mesh());
+    const man = makeMan(true); scene.remove(man.group); const Qm = man.parts, at = (i, p) => { Qm[i][0] = p[0]; Qm[i][1] = p[1]; Qm[i][2] = p[2]; };
+    at(P.HIP, [0, .765, 0]); at(P.CHEST, [.02, 1.14, .01]); at(P.HEAD, [.05, 1.57, .03]); at(P.LK, [.12, .43, .05]); at(P.LF, [.13, .08, .03]); at(P.RK, [-.1, .43, .02]); at(P.RF, [-.12, .08, 0]);
+    at(P.LE, [.34, 1.42, .03]); at(P.LH, [.39, 1.65, .07]); at(P.RE, [-.27, 1.0, .06]); at(P.RH, [-.31, .79, .12]);   /* 한 팔은 팻말을 번쩍, 한 팔은 축 */
+    sculptMan(man); const HH = Qm[P.HEAD]; for (const e of man.eyes) { e.m.position.set(HH[0] - .075 * e.s, HH[1] + .02, HH[2] + .203); e.m.scale.set(1, 1.3, .6); }
+    man.group.position.y = 1.2; man.group.scale.setScalar(3); man.group.rotation.z = -.05; man.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); spin.add(man.group); let blink = 2;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0xc9a27a })); pole.position.set(1.17, 1.2 + 1.65 * 3 + .9, .21); spin.add(pole);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
     const board = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false }));
-    const B = kit(); B.put(new THREE.BoxGeometry(3.8, 2.05, .26, 3, 2, 1), 0, 0, 0, 0, 1, 1, 1, '#e7d3b5', .08, .06, 13); board.add(B.mesh(), face); face.position.z = .15; const back = face.clone(); back.position.z = -.15; back.rotation.y = Math.PI; board.add(back);
-    board.position.set(-1.75, 7.6, 0); board.rotation.z = .13; spin.add(board); g.add(spin); let shown = '';
-    g.userData.sign = name => { if (!name || name === shown || !World.MAPS[name]) return; shown = name; const x = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily; x.fillStyle = '#e7d3b5'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#9a6b47'; x.textAlign = 'center'; x.font = '700 40px ' + F; x.fillText('다음 맵', 256, 72); x.fillStyle = '#6a2f18'; x.font = '800 112px ' + F; x.fillText(World.MAPS[name].name, 256, 198, 470); tex.needsUpdate = true; };
-    g.userData.tick = dt => { spin.rotation.y += dt * .45; board.position.y = 7.6 + Math.sin(performance.now() * .004) * .08; };
+    const B = kit(); B.put(new THREE.BoxGeometry(3.8, 2.05, .26, 3, 2, 1), 0, 0, 0, 0, 1, 1, 1, '#f7f5f1', .08, .06, 13); board.add(B.mesh(), face); face.position.z = .15; const back = face.clone(); back.position.z = -.15; back.rotation.y = Math.PI; board.add(back);
+    board.position.set(1.17, 9.1, .21); board.rotation.z = -.1; spin.add(board); g.add(spin); let shown = '';
+    g.userData.sign = name => { if (!name || name === shown || !World.MAPS[name]) return; shown = name; const x = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily; x.fillStyle = '#f7f5f1'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#9aa0ae'; x.textAlign = 'center'; x.font = '700 40px ' + F; x.fillText('다음 맵', 256, 72); x.fillStyle = '#2b2d33'; x.font = '800 112px ' + F; x.fillText(World.MAPS[name].name, 256, 198, 470); tex.needsUpdate = true; };
+    g.userData.tick = dt => { spin.rotation.y += dt * .45; blink -= dt; for (const e of man.eyes) e.m.scale.y = blink < 0 ? .15 : 1.3; if (blink < -.12) blink = 1.5 + Math.random() * 3; board.position.y = 9.1 + Math.sin(performance.now() * .004) * .08; };
     scene.add(g); return g;
   }
   let woods = null, city = null, cold = null, sweet = null, hall = null, now = '';
