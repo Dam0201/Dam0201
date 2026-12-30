@@ -442,7 +442,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 31) / 100, Math.round(z * 31) / 100]), round: 12, wall: true }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
   // 초코 바다: 이 높이 밑으로 빠지면 천천히 가라앉고, 머리까지 잠기면 떨어진 것과 같다
   const SEA = { sink: .42, slow: .4 }, seaOf = s => mapOf(s).sea;
   // 초코 호수: 둥글게 파인 웅덩이에 초코가 고여 있다. 바다와 호수는 물처럼 뜨고 헤엄친다
@@ -914,12 +914,12 @@ function attach(wss, over) {
   const held = p => p.slot === 1 && p.w ? p.w : 'fist', n = v => Math.round(v * 1000) / 1000;
 
   function makeRoom(code) {
-    const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], mines: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
+    const r = { code, players: new Map(), next: 1, space: World.makeSpace('hall'), map: 'forest', items: new Map(), shots: [], mines: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
     r.set = { pub: true, min: R.min, max: R.max, build: R.build, pieces: R.pieces, dropEvery: R.dropEvery, zoneAt: R.zoneAt, fall: R.fall };   // 방마다 방장이 바꿀 수 있다
     rooms.set(code, r); return r;
   }
   const phaseMsg = r => ({ t: 'ph', phase: r.phase, left: r.until ? Math.max(0, r.until - Date.now()) : 0, winner: r.winner });
-  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map }); };
+  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map, pick: r.map }); };
 
   // ---------- 사람 ----------
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
@@ -951,7 +951,7 @@ function attach(wss, over) {
       }
     }
     enter(r, p, name);
-    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
+    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, pick: r.map, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
     for (const f of r.fields) send(p, fcard(f, Date.now())); for (const g of r.gates) send(p, gcard(g));
     send(p, phaseMsg(r)); reset(p); seat(r, p);
     all(r, { t: 'join', p: card(p) }, p); who(r);
@@ -972,6 +972,7 @@ function attach(wss, over) {
     r.pool = null;
     if (r.phase !== 'lobby') return;
     while (r.players.size < Math.max(2, r.set.min)) { const b = { ws: null }; enter(r, b, '봇 ' + (people(r).filter(q => q.bot).length + 1), true); b.body = World.makeBody(0, 0, 0); b.ai = { t: 0 }; all(r, { t: 'join', p: card(b) }); }
+    r.space.setMap(r.map); r.items.clear(); all(r, { t: 'clear' }); who(r);   /* 대기실에서 고른 맵으로 */
     const seats = World.seatsOf(r.space).map((_, i) => i).sort(() => Math.random() - .5);
     r.winner = null; r.zone = World.edge(r.space);
     for (const p of people(r)) { release(p, 0); p.alive = true; p.seat = seats.pop(); reset(p); seat(r, p); }
@@ -987,8 +988,8 @@ function attach(wss, over) {
       if (r.tut) for (const h of humans(r)) drop(r, 'pistol', h.x + Math.sin(h.yaw) * 2.5, h.y + 3, h.z + Math.cos(h.yaw) * 2.5, W.pistol.ammo || 0);   // 튜토리얼: 눈앞에 권총
     } else if (r.phase === 'end') {
       for (const p of people(r)) if (p.bot) { r.players.delete(p.id); all(r, { t: 'out', id: p.id }); }
-      r.space.clear(); r.items.clear(); r.winner = null; r.zone = World.edge(r.space);
-      all(r, { t: 'clear' });
+      r.space.setMap('hall'); r.items.clear(); r.winner = null; r.zone = World.edge(r.space);
+      all(r, { t: 'clear' }); who(r);
       for (const p of people(r)) { p.alive = true; reset(p); seat(r, p); }
       setPhase(r, 'lobby', 0); who(r);
     }
@@ -1479,7 +1480,7 @@ function attach(wss, over) {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'join') return join(p, m);
       if (m.t === 'wear') { const r = p.room; if (r && r.phase === 'lobby') { p.wear = World.wearOf(m.wear); all(r, { t: 'wear', id: p.id, wear: p.wear }, p); } return; }
-      if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.space.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
+      if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
       const r = p.room; if (!r) return;
       if (m.t === 'p') {
         if (m.n !== p.tp || ![m.x, m.y, m.z, m.yaw, m.pt].every(Number.isFinite)) return;
@@ -1496,7 +1497,7 @@ function attach(wss, over) {
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.pair = null; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== 'shroom' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
-      else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
+      else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && !World.MAPS[m.m].hall && m.m !== r.map) { r.map = m.m; who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
       else if (m.t === 'kick') { const h = humans(r)[0], q = r.players.get(m.id); if (h === p && q && q !== p && !q.bot) { send(q, { t: 'no', why: '방장이 방에서 내보냈어요' }); leave(q); } }
       else if (m.t === 'next') { if (r.tut && r.phase === 'build') advance(r, now); }   // 튜토리얼: 건설을 다 배우면 전투로
@@ -3458,7 +3459,7 @@ const net = (() => {
   const on = {
     chat(m) { ui.chat(nameOf(m.id), m.s, m.id === id); },
     in(m) {
-      clear(); off = null; jitter = 0; delay = 120; rtt = 0; game.inventory({ w: '', ammo: 0 }); id = m.id; code = m.code; retry = 0; me.alive = m.alive; me.dead = 0; game.name = ''; game.pieces = m.rules.pieces; game.built = 0; setMap(m.map || 'white');
+      clear(); off = null; jitter = 0; delay = 120; rtt = 0; game.inventory({ w: '', ammo: 0 }); id = m.id; code = m.code; retry = 0; me.alive = m.alive; me.dead = 0; game.name = ''; game.pieces = m.rules.pieces; game.built = 0; setMap(m.map || 'white'); if (m.pick) limits = Object.assign({}, limits, { pick: m.pick });
       m.players.forEach(add); m.blocks.forEach(blocks.add); m.items.forEach(i => items.set(i));
       ui.say(''); if (!local) try { history.replaceState(null, '', '#' + code); } catch (e) {}
       ui.room();
@@ -3648,7 +3649,7 @@ const scenery = (() => {
     vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 low; uniform vec3 sun; varying vec3 v; void main(){ vec3 n = normalize(v); float h = clamp(n.y * 1.6 + .08, 0., 1.); vec3 c = mix(low, top, pow(h, .7)); float s = max(0., dot(n, normalize(vec3(.5, .35, -.6)))); c += sun * pow(s, 40.) * .9 + sun * pow(s, 4.) * .18; gl_FragColor = vec4(c, 1.); }' });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 48, 24), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-  const SKY = { white: [0x4f9fe8, 0xcfe6fb, 0xfff6d8], forest: [0x5cb8ea, 0xcfeac6, 0xfff2c4], city: [0x3b4a8c, 0xf3b182, 0xffc98a], snow: [0x9fb4c8, 0xeef2f6, 0xffffff], candy: [0xff9fcf, 0xffe4f1, 0xfff3d6] };
+  const SKY = { white: [0x4f9fe8, 0xcfe6fb, 0xfff6d8], forest: [0x5cb8ea, 0xcfeac6, 0xfff2c4], city: [0x3b4a8c, 0xf3b182, 0xffc98a], snow: [0x9fb4c8, 0xeef2f6, 0xffffff], hall: [0x4a95e0, 0xd8ebfa, 0xffeec8], candy: [0xff9fcf, 0xffe4f1, 0xfff3d6] };
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x8c93a3, transparent: true, opacity: .55 }), ringGeo = new THREE.RingGeometry(.75, .85, 40);
   const hash = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
   // 각진 땅을 매끈하게: 같은 자리의 꼭짓점을 하나로 모으고 색은 섞는다 (윗면과 옆면은 따로)
@@ -3875,13 +3876,57 @@ const scenery = (() => {
       sprAt.forEach(([x, z, m], i) => spr.setMatrixAt(i, lakes.some(b => Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < World.LAKE.r + .1) ? hid : m)); spr.instanceMatrix.needsUpdate = true; };
     scene.add(g); return g;
   }
-  let woods = null, city = null, cold = null, sweet = null, now = '';
+  // 대기실: 작고 둥근 돌 광장. 둘레는 돌 난간이 막고, 멀리 다른 맵 섬들이 떠 있다
+  function lounge() {
+    const g = new THREE.Group(), R = World.MAPS.hall.round, pos = [], col = [], c = new THREE.Color(), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
+    const tri = (a, b, d, color) => { for (const p of [a, b, d]) { pos.push(p[0], p[1], p[2]); col.push(color.r, color.g, color.b); } };
+    // 기본 도형을 옮겨 붙인다. 면마다 색을 조금씩 다르게, wob 만큼 꼭짓점을 흔든다
+    const put = (geo, x, y, z, ry, sx, sy, sz, hex, j = .1, wob = 0, seed = 0) => {
+      geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position; M.compose(v.set(x, y, z), Q.setFromEuler(E.set(0, ry, 0)), S.set(sx, sy, sz));
+      const pt = i => { v.fromBufferAttribute(p, i); if (wob) { const k = hash(Math.round(v.x * 40) + seed, Math.round(v.y * 40) * 7 + Math.round(v.z * 40) * 13); v.multiplyScalar(1 + (k - .5) * wob); } v.applyMatrix4(M); return [v.x, v.y, v.z]; };
+      for (let i = 0; i < p.count; i += 3) { c.set(hex).multiplyScalar(1 - j / 2 + hash(i + seed * 31, seed + 3) * j); tri(pt(i), pt(i + 1), pt(i + 2), c); }
+    };
+    // 바닥: 겹겹이 둥근 돌판. 틈으로 밑판이 보여 줄눈이 된다
+    put(new THREE.CylinderGeometry(R + .7, R + .7, .34, 48, 1), 0, -.19, 0, 0, 1, 1, 1, '#a99e88', .06);
+    const ring = (r0, r1, n, hex, j, off) => { for (let i = 0; i < n; i++) { const a0 = (i + off) / n * Math.PI * 2 + .012 * 6 / r1, a1 = (i + 1 + off) / n * Math.PI * 2 - .012 * 6 / r1, P = (r, a) => [Math.sin(a) * r, 0, Math.cos(a) * r]; c.set(hex).multiplyScalar(1 - j / 2 + hash(i, r0 * 9) * j); const A = P(r0 + .05, a0), B = P(r1 - .05, a0), C = P(r1 - .05, a1), D = P(r0 + .05, a1); tri(A, B, C, c); tri(A, C, D, c); } };
+    for (let i = 0; i < 12; i++) { const a0 = i / 12 * Math.PI * 2, a1 = (i + 1) / 12 * Math.PI * 2; c.set(i % 2 ? '#c98f55' : '#d9a868'); tri([0, .001, 0], [Math.sin(a0) * 1.55, .001, Math.cos(a0) * 1.55], [Math.sin(a1) * 1.55, .001, Math.cos(a1) * 1.55], c); }
+    let r = 1.6; for (let k = 0; r < R + .6; k++) { const w = k % 3 === 2 ? .55 : 1.3, n = Math.max(10, Math.round(Math.PI * 2 * (r + w / 2) / (w > 1 ? 1.7 : 1.1))); ring(r, Math.min(R + .6, r + w), n, k % 3 === 2 ? '#c7b89c' : '#e8dfcc', .12, k * .37); r += w; }
+    // 둘레 돌 난간
+    const N = 34, RR = R + 1.45; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, h = 1.05 + hash(i, 2) * .35; put(new THREE.BoxGeometry(1, 1, 1, 2, 2, 1), Math.sin(a) * RR, h / 2 - .05, Math.cos(a) * RR, a, 1.5, h, 2.45, '#b4b0a6', .16, .14, i); put(new THREE.BoxGeometry(1, 1, 1), Math.sin(a) * RR, h + .02, Math.cos(a) * RR, a + hash(i, 4) * .2, 1.7, .22, 2.7, '#cfcac0', .1, .05, i + 50); }
+    // 깃대: 맵마다 색이 다른 깃발
+    const FL = ['#4caf50', '#7f8aa6', '#eaf2fb', '#ff8fc3', '#f4f1e9', '#4caf50', '#ffb347', '#5ec8ff'];
+    for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * Math.PI * 2, x = Math.sin(a) * RR, z = Math.cos(a) * RR; put(new THREE.CylinderGeometry(.1, .13, 5, 6), x, 2.5 + 1, z, 0, 1, 1, 1, '#7a5636', .1); put(new THREE.ConeGeometry(.2, .3, 6), x, 6.15, z, 0, 1, 1, 1, '#e8c24a', .1);
+      for (let s = 0; s < 4; s++) { const t0 = s / 4, t1 = (s + 1) / 4, wv = q => Math.sin(q * 3.2 + i) * .22, L = 1.8, H = 1.05, ta = a + Math.PI / 2, dx = Math.sin(ta), dz = Math.cos(ta), oy = 5.85; const P = (t, y) => [x + dx * t * L + Math.sin(a) * wv(t), y, z + dz * t * L + Math.cos(a) * wv(t)]; c.set(FL[i]).multiplyScalar(.9 + s % 2 * .12); const A = P(t0, oy), B = P(t1, oy - .06 * s), C = P(t1, oy - H + .05 * s), D = P(t0, oy - H + .05 * (s - 1 < 0 ? 0 : s - 1)); tri(A, B, C, c); tri(A, C, D, c); tri(A, C, B, c); tri(A, D, C, c); } }
+    // 섬 밑: 아래로 갈수록 좁아지는 각진 바위
+    put(new THREE.ConeGeometry(R + 2.6, 11, 14, 4).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI)), 0, -5.9, 0, 0, 1, 1, 1, '#8c7f6c', .22, .1, 7);
+    put(new THREE.CylinderGeometry(R + 2.7, R + 2.6, .7, 28, 1), 0, -.4, 0, 0, 1, 1, 1, '#7f9a5a', .14, .03, 8);
+    // 멀리 떠 있는 섬들: 숲, 도시, 설산, 캔디
+    const isles = [[.3, 58, -4, 8, '#6fae4a', 'tree'], [1.9, 64, 3, 7, '#8b93a3', 'tower'], [3.5, 60, -1, 9, '#f2f5f9', 'peak'], [5.0, 55, 5, 6.5, '#ffa8d0', 'pop']];
+    for (const [a, d, y, s, top, kind] of isles) { const x = Math.sin(a) * d, z = Math.cos(a) * d; put(new THREE.ConeGeometry(s, s * 1.4, 9, 2).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI)), x, y - s * .7, z, a, 1, 1, 1, '#8c7f6c', .25, .14, a * 10 | 0); put(new THREE.CylinderGeometry(s * 1.02, s, .6, 12, 1), x, y + .1, z, a, 1, 1, 1, top, .14);
+      for (let k = 0; k < 6; k++) { const b = k / 6 * Math.PI * 2 + a, q = s * (.25 + hash(k, a * 7) * .5), px = x + Math.sin(b) * q, pz = z + Math.cos(b) * q, h = 1 + hash(k, a * 9);
+        if (kind === 'tree') { put(new THREE.CylinderGeometry(.2, .25, 1.2, 5), px, y + 1, pz, 0, 1, 1, 1, '#6b4a2b', .1); put(new THREE.ConeGeometry(1.2, 3 * h, 6), px, y + 1.6 + 1.5 * h, pz, b, 1, 1, 1, '#3f8f3a', .2, .1, k); }
+        else if (kind === 'tower') put(new THREE.BoxGeometry(1.6, 3 * h + 1, 1.6), px, y + 1.9 * h + .9, pz, b, 1, 1, 1, k % 2 ? '#c9ccd6' : '#9aa1b3', .12);
+        else if (kind === 'peak') { if (k < 3) put(new THREE.ConeGeometry(2.6, 4.5 * h, 6), px, y + 2.2 * h + .4, pz, b, 1, 1, 1, '#ffffff', .1, .12, k); }
+        else { put(new THREE.CylinderGeometry(.08, .08, 2, 5), px, y + 1.3, pz, 0, 1, 1, 1, '#fff6ea', .05); put(new THREE.IcosahedronGeometry(.75, 0), px, y + 2.6, pz, b, 1, 1, .45, ['#ff5d8f', '#ffd23f', '#5ec8ff', '#7be07b'][k % 4], .1); } } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.receiveShadow = true; g.add(mesh);
+    // 가운데 떠 있는 팻말: 다음 판의 맵
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const board = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false })); board.add(face);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.1, .12), new THREE.MeshLambertMaterial({ color: 0x6b4a2b })); frame.position.z = 0; frame.scale.z = .8; face.position.z = .07; const back = face.clone(); back.position.z = -.07; back.rotation.y = Math.PI; board.add(frame, back);
+    board.position.y = 4.4; g.add(board); let shown = '';
+    g.userData.sign = name => { if (!name || name === shown || !World.MAPS[name]) return; shown = name; const x = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily; x.fillStyle = '#1d1f24'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#9aa0ae'; x.textAlign = 'center'; x.font = '700 40px ' + F; x.fillText('다음 맵', 256, 72); x.fillStyle = '#ffffff'; x.font = '800 110px ' + F; x.fillText(World.MAPS[name].name, 256, 196, 470); tex.needsUpdate = true; };
+    g.userData.tick = dt => { board.rotation.y += dt * .5; board.position.y = 4.4 + Math.sin(performance.now() * .0012) * .12; };
+    scene.add(g); return g;
+  }
+  let woods = null, city = null, cold = null, sweet = null, hall = null, now = '';
   const fog = new THREE.Fog(0xd3e6d6, 30, 120), deep = new THREE.Fog(0xcfe4ee, 55, 300), mist = new THREE.Fog(0xe6eef5, 35, 130), haze = new THREE.Fog(0xcfe6fb, 40, 190);   // 멀수록 푸르스름하게
   return {
     get now() { return now; },
-    tick(dt) { sky.position.copy(camera.position); if (cold && cold.visible) cold.userData.tick(Math.min(dt, .1)); if (sweet && sweet.visible) sweet.userData.tick(); },
+    tick(dt) { sky.position.copy(camera.position); if (cold && cold.visible) cold.userData.tick(Math.min(dt, .1)); if (sweet && sweet.visible) sweet.userData.tick(); if (hall && hall.visible) hall.userData.tick(Math.min(dt, .1)); },
+    sign(name) { if (hall) hall.userData.sign(name); },
     set(name) {
-      now = name; const round = name === 'forest', urban = name === 'city'; white.visible = name === 'white'; if (round && !woods) woods = forest(); if (woods) woods.visible = round; if (urban && !city) city = town(); if (city) city.visible = urban; const icy = name === 'snow'; if (icy && !cold) cold = snowland(); if (cold) cold.visible = icy; const sugar = name === 'candy'; if (sugar && !sweet) sweet = candyland(); if (sweet) sweet.visible = sugar;
+      now = name; const round = name === 'forest', urban = name === 'city'; white.visible = name === 'white'; if (round && !woods) woods = forest(); if (woods) woods.visible = round; if (urban && !city) city = town(); if (city) city.visible = urban; const icy = name === 'snow'; if (icy && !cold) cold = snowland(); if (cold) cold.visible = icy; const sugar = name === 'candy'; if (sugar && !sweet) sweet = candyland(); if (sweet) sweet.visible = sugar; const lob = name === 'hall'; if (lob && !hall) hall = lounge(); if (hall) hall.visible = lob;
       const sk = SKY[name] || SKY.white; skyMat.uniforms.top.value.set(sk[0]); skyMat.uniforms.low.value.set(sk[1]); skyMat.uniforms.sun.value.set(sk[2]); scene.background.set(sk[1]); fog.color.set(sk[1]); mist.color.set(sk[1]); scene.fog = round ? deep : sugar ? fog : icy ? mist : haze; deep.color.set(0xc4e6c0); haze.color.set(sk[1]); haze.far = urban ? 150 : 190;
       while (rings.children.length) rings.remove(rings.children[0]);
       for (const [x, z] of World.MAPS[name].seats) { const r = new THREE.Mesh(ringGeo, ringMat); r.rotation.x = -Math.PI / 2; r.position.set(x, .012, z); rings.add(r); }
@@ -4478,7 +4523,7 @@ const menu = (() => {
       }
       box.append(list);
       box.append(el('h3', '', '규칙'));
-      row(box, '맵', '', ['forest', 'city', 'snow', 'candy', 'white'].map(k => [k, World.MAPS[k].name]), space.map, m => net.send({ t: 'map', m }), undefined, can);
+      row(box, '맵', '', ['forest', 'city', 'snow', 'candy', 'white'].map(k => [k, World.MAPS[k].name]), net.limits.pick || space.map, m => net.send({ t: 'map', m }), undefined, can);
       for (const o of World.ROOMSET) row(box, o.name, o.tip, o.opts, set[o.k], v => net.send({ t: 'set', k: o.k, v }), v => o.k === 'max' && v < people, can);
       const bs = el('div', 'mBtns'); if (can) bs.append(el('button', 'mBtn go', '게임 시작', () => { toggle(false); net.send({ t: 'start' }); lock(); })); box.append(bs);
     },
@@ -4772,7 +4817,7 @@ const ui = (() => {
       show('lobby', false); show('help', false); $('tools').hidden = true; show('copy', false); $('exit').hidden = true;
       if (game.name === 'lobby') {
         text('who', [net.nameOf(net.id) + ' (나)', ...[...net.others()].map(o => o.name)].join(', '));
-        const { min, max } = net.limits, st = net.limits.set || {}; show('go', net.host); text('mapTip', `맵 ${World.MAPS[space.map].name} · 건설 ${st.build ? (World.ROOMSET[2].opts.find(q => q[0] === st.build) || [0, ''])[1] : ''}`);
+        const { min, max } = net.limits, st = net.limits.set || {}; show('go', net.host); scenery.sign(net.limits.pick || 'forest'); text('mapTip', `맵 ${World.MAPS[net.limits.pick || space.map].name} · 건설 ${st.build ? (World.ROOMSET[2].opts.find(q => q[0] === st.build) || [0, ''])[1] : ''}`);
         text('tip', !net.host ? '방장이 시작하면 바로 시작돼요' : net.count < min ? `${net.count} / ${max}` : `${net.count}명 모였어요`);
       }
     },

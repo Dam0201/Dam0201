@@ -34,12 +34,12 @@ function attach(wss, over) {
   const held = p => p.slot === 1 && p.w ? p.w : 'fist', n = v => Math.round(v * 1000) / 1000;
 
   function makeRoom(code) {
-    const r = { code, players: new Map(), next: 1, space: World.makeSpace(), items: new Map(), shots: [], mines: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
+    const r = { code, players: new Map(), next: 1, space: World.makeSpace('hall'), map: 'forest', items: new Map(), shots: [], mines: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
     r.set = { pub: true, min: R.min, max: R.max, build: R.build, pieces: R.pieces, dropEvery: R.dropEvery, zoneAt: R.zoneAt, fall: R.fall };   // 방마다 방장이 바꿀 수 있다
     rooms.set(code, r); return r;
   }
   const phaseMsg = r => ({ t: 'ph', phase: r.phase, left: r.until ? Math.max(0, r.until - Date.now()) : 0, winner: r.winner });
-  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map }); };
+  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map, pick: r.map }); };
 
   // ---------- 사람 ----------
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
@@ -71,7 +71,7 @@ function attach(wss, over) {
       }
     }
     enter(r, p, name);
-    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
+    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, pick: r.map, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
     for (const f of r.fields) send(p, fcard(f, Date.now())); for (const g of r.gates) send(p, gcard(g));
     send(p, phaseMsg(r)); reset(p); seat(r, p);
     all(r, { t: 'join', p: card(p) }, p); who(r);
@@ -92,6 +92,7 @@ function attach(wss, over) {
     r.pool = null;
     if (r.phase !== 'lobby') return;
     while (r.players.size < Math.max(2, r.set.min)) { const b = { ws: null }; enter(r, b, '봇 ' + (people(r).filter(q => q.bot).length + 1), true); b.body = World.makeBody(0, 0, 0); b.ai = { t: 0 }; all(r, { t: 'join', p: card(b) }); }
+    r.space.setMap(r.map); r.items.clear(); all(r, { t: 'clear' }); who(r);   /* 대기실에서 고른 맵으로 */
     const seats = World.seatsOf(r.space).map((_, i) => i).sort(() => Math.random() - .5);
     r.winner = null; r.zone = World.edge(r.space);
     for (const p of people(r)) { release(p, 0); p.alive = true; p.seat = seats.pop(); reset(p); seat(r, p); }
@@ -107,8 +108,8 @@ function attach(wss, over) {
       if (r.tut) for (const h of humans(r)) drop(r, 'pistol', h.x + Math.sin(h.yaw) * 2.5, h.y + 3, h.z + Math.cos(h.yaw) * 2.5, W.pistol.ammo || 0);   // 튜토리얼: 눈앞에 권총
     } else if (r.phase === 'end') {
       for (const p of people(r)) if (p.bot) { r.players.delete(p.id); all(r, { t: 'out', id: p.id }); }
-      r.space.clear(); r.items.clear(); r.winner = null; r.zone = World.edge(r.space);
-      all(r, { t: 'clear' });
+      r.space.setMap('hall'); r.items.clear(); r.winner = null; r.zone = World.edge(r.space);
+      all(r, { t: 'clear' }); who(r);
       for (const p of people(r)) { p.alive = true; reset(p); seat(r, p); }
       setPhase(r, 'lobby', 0); who(r);
     }
@@ -599,7 +600,7 @@ function attach(wss, over) {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'join') return join(p, m);
       if (m.t === 'wear') { const r = p.room; if (r && r.phase === 'lobby') { p.wear = World.wearOf(m.wear); all(r, { t: 'wear', id: p.id, wear: p.wear }, p); } return; }
-      if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.space.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
+      if (m.t === 'list') { if (p.room) return; const l = [...rooms.values()].filter(r => r.set.pub && !r.tut && humans(r).length).slice(0, 60).map(r => ({ code: r.code, host: humans(r)[0].name, map: r.map, n: humans(r).length, max: r.set.max, phase: r.phase })); return send(p, { t: 'list', rooms: l }); }   // 방 찾기: 공개 방 목록
       const r = p.room; if (!r) return;
       if (m.t === 'p') {
         if (m.n !== p.tp || ![m.x, m.y, m.z, m.yaw, m.pt].every(Number.isFinite)) return;
@@ -616,7 +617,7 @@ function attach(wss, over) {
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
       else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.pair = null; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== 'shroom' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
-      else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && m.m !== r.space.map) { r.space.setMap(m.m); r.items.clear(); r.zone = World.edge(r.space); all(r, { t: 'clear' }); for (const q of people(r)) seat(r, q); who(r); } }
+      else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && !World.MAPS[m.m].hall && m.m !== r.map) { r.map = m.m; who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
       else if (m.t === 'kick') { const h = humans(r)[0], q = r.players.get(m.id); if (h === p && q && q !== p && !q.bot) { send(q, { t: 'no', why: '방장이 방에서 내보냈어요' }); leave(q); } }
       else if (m.t === 'next') { if (r.tut && r.phase === 'build') advance(r, now); }   // 튜토리얼: 건설을 다 배우면 전투로
