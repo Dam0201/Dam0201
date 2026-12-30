@@ -442,7 +442,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 52) / 100, Math.round(z * 52) / 100]), round: 20, wall: true, solid: [[-1.7, 0, -1.7, 1.7, 6.6, 1.7], [-3.3, 0, 13.3, 3.3, 1.4, 14.7], [-1.9, 0, -15.9, 1.9, 2.3, -12.1], [13.6, 0, -.45, 14.4, 4.2, .45], [-15.6, 0, -1.6, -12.4, 1.7, 1.6]] }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 52) / 100, Math.round(z * 52) / 100]), round: 20, wall: true, solid: [[-1.7, 0, -1.7, 1.7, 6.6, 1.7]] }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
   // 초코 바다: 이 높이 밑으로 빠지면 천천히 가라앉고, 머리까지 잠기면 떨어진 것과 같다
   const SEA = { sink: .42, slow: .4 }, seaOf = s => mapOf(s).sea;
   // 초코 호수: 둥글게 파인 웅덩이에 초코가 고여 있다. 바다와 호수는 물처럼 뜨고 헤엄친다
@@ -3877,7 +3877,7 @@ const scenery = (() => {
       sprAt.forEach(([x, z, m], i) => spr.setMatrixAt(i, lakes.some(b => Math.hypot(x - (b[0] + b[3]) / 2, z - (b[2] + b[5]) / 2) < World.LAKE.r + .1) ? hid : m)); spr.instanceMatrix.needsUpdate = true; };
     scene.add(g); return g;
   }
-  // 대기실: 하늘에 뜬 거대한 점토 화분. 둘레는 똬리 점토 벽, 밖에서 눈알 달린 점토 머리들이 멍하니 들여다본다
+  // 대기실: 하늘에 뜬 거대한 흰 점토 화분. 가운데 물레 위에 점토인간 동상
   function lounge() {
     const g = new THREE.Group(), R = World.MAPS.hall.round, v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(), c = new THREE.Color();
     const kit = () => { const pos = [], col = [];
@@ -3898,44 +3898,10 @@ const scenery = (() => {
     // 바닥: 물레 위의 젖은 점토. 손가락으로 돌려 판 둥근 홈
     let r = 0; for (let k = 0; r < R + 1.2; k++) { const w = k % 2 ? .35 : .9, r1 = Math.min(R + 1.2, r + w), n = Math.max(12, Math.round(Math.PI * 2 * r1 / 1.6)); for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, P = (q, a) => [Math.sin(a) * q, 0, Math.cos(a) * q]; c.set(k % 2 ? '#e4e0d9' : '#f5f3ef').multiplyScalar(.96 + hash(i, k) * .08); if (r < .01) tri([0, 0, 0], P(r1, a0), P(r1, a1), c); else { tri(P(r, a0), P(r1, a0), P(r1, a1), c); tri(P(r, a0), P(r1, a1), P(r, a1), c); } } r = r1; }
     put(new THREE.CylinderGeometry(R + 1.3, R + 1.3, .4, 48, 1), 0, -.21, 0, 0, 1, 1, 1, '#ddd8d0', .06);
-    // 바닥에 들러붙은 알록달록 점토 덩어리 (납작하게 눌림)
-    const PAL = ['#ffdfe3', '#fff1c9', '#dcefff', '#e0f5da', '#ece2ff', '#ffe6d3', '#d8f5ef'], seats = World.MAPS.hall.seats, solid = World.MAPS.hall.solid;
-    for (let i = 0, n = 0; n < 26 && i < 300; i++) { const a = hash(i, 41) * 6.28, q = 3 + hash(i, 42) * (R - 4), x = Math.sin(a) * q, z = Math.cos(a) * q, s = .35 + hash(i, 43) * .6; if (seats.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 1.6 + s) || solid.some(b => x > b[0] - 1 && x < b[3] + 1 && z > b[2] - 1 && z < b[5] + 1)) continue; n++; put(new THREE.CylinderGeometry(1, 1.05, 1, 9, 1), x, .03, z, a, s * (1 + hash(i, 44) * .5), .06, s, PAL[i % PAL.length], .1, .12, i); }
-    // 둘레: 점토 가래를 똬리처럼 쌓은 벽 (화분 입구)
-    const COIL = ['#f3f0eb', '#e7e3dc', '#f8f6f2', '#ebe7e0', '#f1eee8'];
-    for (let i = 0; i < 5; i++) put(rot(new THREE.TorusGeometry(R + 1.45 + (i % 2) * .14, .5, 7, 96), Math.PI / 2, 0), 0, .42 + i * .8, 0, i, 1, 1, 1, COIL[i], .12, .035, i + 5);
     // 화분 몸통: 밑으로 좁아지고, 가래 자국이 남아 있다
     put(new THREE.CylinderGeometry(R + 2.1, R * .55, 11, 28, 4), 0, -5.9, 0, 0, 1, 1, 1, '#ece8e2', .14, .035, 21);
     for (let i = 0; i < 3; i++) { const t = (i + 1) / 4, rr = (R + 2.1) * (1 - t) + R * .55 * t; put(rot(new THREE.TorusGeometry(rr + .1, .35, 6, 64), Math.PI / 2, 0), 0, -.4 - t * 11, 0, i, 1, 1, 1, '#dcd7cf', .12, .03, 30 + i); }
     put(ball(1), R * .2, -12.4, R * .15, 0, 1.2, 2.2, 1.1, '#ece8e2', .1, .15, 9);   // 밑으로 흘러내린 점토 방울
-    // 밖에서 들여다보는 멍한 점토 머리들
-    const HEAD = [['#f3efe8', 0], ['#f6f3ee', 1], ['#efebe4', 2], ['#f5f2ec', 3], ['#f1ede7', 4], ['#f7f4ef', 5], ['#eeeae3', 6]];
-    HEAD.forEach(([hex, kind], i) => { const a = (i + .3) / HEAD.length * Math.PI * 2 + .2, d = R + 6.5 + hash(i, 61) * 2, x = Math.sin(a) * d, z = Math.cos(a) * d, s = 3 + hash(i, 62) * 1.3, y = 3.4 + hash(i, 63) * 1.2, f = [-Math.sin(a), 0, -Math.cos(a)], sx = Math.cos(a), sz = -Math.sin(a);
-      put(ball(1), x, y, z, a, s, s * (1.05 + hash(i, 64) * .3), s, hex, .1, .12, i + 70);
-      const ey = y + s * .45, e1 = s * (.26 + hash(i, 65) * .1), e2 = s * (.16 + hash(i, 66) * .14), fx = x + f[0] * s * .78, fz = z + f[2] * s * .78;
-      eye(K, fx + sx * s * .33, ey + hash(i, 67) * .4, fz + sz * s * .33, f, e1, i * 2); eye(K, fx - sx * s * .3, ey - hash(i, 68) * .3, fz - sz * s * .3, f, e2, i * 2 + 1);
-      if (kind === 1) put(new THREE.ConeGeometry(s * .35, s * .9, 7), x + sx * .5, y + s * 1.2, z + sz * .5, 0, 1, 1, 1, '#5ec8ff', .1);   // 꼬깔모자
-      if (kind === 3) put(ball(0), fx + f[0] * .4, y + s * .05, fz + f[2] * .4, a, s * .2, s * .12, s * .22, '#ff6f91', .08);   // 혀
-      if (kind === 5) put(new THREE.TorusGeometry(s * .5, s * .08, 5, 12), x, y + s * 1.25, z, a, 1, 1, 1, '#ffd23f', .1);   // 천사 고리
-    });
-    // 엎드린 거대한 밀대 (올라탈 수 있다)
-    put(rot(new THREE.CylinderGeometry(.7, .7, 5, 10, 1), 0, Math.PI / 2), 0, .7, 14, 0, 1, 1, 1, '#ead2ad', .1, .02, 80);
-    for (const sg of [-1, 1]) { put(rot(new THREE.CylinderGeometry(.22, .25, 1.1, 7), 0, Math.PI / 2), sg * 3, .7, 14, 0, 1, 1, 1, '#a9743f', .1); put(ball(1), sg * 3.55, .7, 14, 0, .32, .32, .32, '#a9743f', .1); }
-    put(ball(1), -1.2, .5, 12.9, .4, .9, .45, .7, '#e0f5da', .1, .15, 81); put(ball(1), 1.8, 1.5, 14.1, 0, .55, .4, .5, '#ffdfe3', .1, .15, 82);   // 밀대에 깔린 점토
-    // 점토 공 무더기
-    [[-1, .9, -14.6, 1.05, '#f6f3ee'], [1, .85, -14.4, 1, '#ebe7e0'], [0, .85, -13.1, .95, '#ffe9ec'], [.1, 2.05, -14.2, .95, '#f3f0eb']].forEach(([x, y, z, s, hex], i) => put(ball(1), x, y, z, i, s, s * .92, s, hex, .1, .12, 90 + i));
-    // 바닥에 꽂힌 거대한 조각칼
-    put(rot(new THREE.CylinderGeometry(.22, .28, 3.2, 7), .16, -.1), 14, 1.6, 0, 0, 1, 1, 1, '#a9743f', .1); put(rot(new THREE.TorusGeometry(.6, .08, 5, 14), .16, -.1), 14.2, 3.7, .3, 0, 1, 1.3, 1, '#9ba0a8', .06);
-    // 눈 달린 점토 덩어리 (바닥에서 멍하니)
-    put(ball(1), -14, .9, 0, 0, 1.8, 1.05, 1.6, '#f3efe8', .1, .14, 99); eye(K, -12.6, 1.3, .55, [1, 0, 0], .42, 7); eye(K, -12.7, 1.15, -.6, [1, 0, 0], .3, 8); put(ball(0), -12.35, .65, 0, 0, .18, .1, .35, '#ff6f91', .08);
-    // 멀리 떠 있는 섬들: 숲, 도시, 설산, 캔디
-    const isles = [[.3, 92, -6, 11, '#6fae4a', 'tree'], [1.9, 100, 4, 10, '#8b93a3', 'tower'], [3.5, 95, -2, 12, '#f2f5f9', 'peak'], [5.0, 88, 6, 9, '#ffa8d0', 'pop']];
-    for (const [a, d, y, s, top, kind] of isles) { const x = Math.sin(a) * d, z = Math.cos(a) * d; put(rot(new THREE.ConeGeometry(s, s * 1.4, 9, 2), Math.PI, 0), x, y - s * .7, z, a, 1, 1, 1, '#8c7f6c', .25, .14, a * 10 | 0); put(new THREE.CylinderGeometry(s * 1.02, s, .6, 12, 1), x, y + .1, z, a, 1, 1, 1, top, .14);
-      for (let k = 0; k < 6; k++) { const b = k / 6 * Math.PI * 2 + a, q = s * (.25 + hash(k, a * 7) * .5), px = x + Math.sin(b) * q, pz = z + Math.cos(b) * q, h = 1.3 + hash(k, a * 9) * 1.3;
-        if (kind === 'tree') { put(new THREE.CylinderGeometry(.3, .35, 1.6, 5), px, y + 1.2, pz, 0, 1, 1, 1, '#6b4a2b', .1); put(new THREE.ConeGeometry(1.6, 3 * h, 6), px, y + 2 + 1.5 * h, pz, b, 1, 1, 1, '#3f8f3a', .2, .1, k); }
-        else if (kind === 'tower') put(new THREE.BoxGeometry(2.2, 3 * h + 1, 2.2), px, y + 1.5 * h + .9, pz, b, 1, 1, 1, k % 2 ? '#c9ccd6' : '#9aa1b3', .12);
-        else if (kind === 'peak') { if (k < 3) put(new THREE.ConeGeometry(3.4, 4.5 * h, 6), px, y + 2.2 * h + .4, pz, b, 1, 1, 1, '#ffffff', .1, .12, k); }
-        else { put(new THREE.CylinderGeometry(.12, .12, 2.6, 5), px, y + 1.6, pz, 0, 1, 1, 1, '#fff6ea', .05); put(ball(0), px, y + 3.3, pz, b, 1, 1, .45, PAL[k % 4], .1); } } }
     g.add(K.mesh());
     // 가운데: 빙글빙글 도는 물레 위의 덜 만든 점토인간. 한 팔로 팻말을 번쩍 들고 있다
     const spin = new THREE.Group(), T = kit(), W = '#f3efe8';
