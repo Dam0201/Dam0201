@@ -160,7 +160,7 @@ const World = (() => {
   function rawBoxes(o) {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
-    if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
+    if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], P.look === 'cotton' ? {} : { soft: true, see: true })];   /* 솜사탕은 꽉 차서 속에 숨을 수 없다 (위엔 올라선다) */
     if (P.igloo) {   // 둥근 벽을 스물네 토막으로 두르고 네 방향은 굴(입구)로 비운다
       const B = (x0, y0, z0, x1, y1, z1) => [o.x + x0, o.y + y0, o.z + z0, o.x + x1, o.y + y1, o.z + z1], out = [], R = 1.72, h = .27, W = .62;
       for (let k = 0; k < 24; k++) { if (k % 6 === 0 || k % 6 === 1 || k % 6 === 5) continue; const a = k / 24 * Math.PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R; out.push(B(x - h, 0, z - h, x + h, 1.95, z + h)); }
@@ -178,12 +178,12 @@ const World = (() => {
     if (P.cookieMan) { const q = (...a) => turn(o, ...a); return [q(-.75, 0, -.3, -.15, 1.1, .3), q(.15, 0, -.3, .75, 1.1, .3), q(-.7, 1, -.3, .7, 2.1, .3), q(-1.2, 1.5, -.3, -.7, 2.05, .3), q(.7, 1.5, -.3, 1.2, 2.05, .3), q(-.55, 2.1, -.3, .55, 3.2, .3)]; }   // 다리 둘, 몸, 팔 둘, 머리
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
     if (P.xmas) return [[o.x - .35, o.y, o.z - .35, o.x + .35, o.y + 7, o.z + .35], f([o.x - 1.8, o.y + 1, o.z - 1.8, o.x + 1.8, o.y + 3.4, o.z + 1.8], { soft: true, see: true }), f([o.x - 1.25, o.y + 3.4, o.z - 1.25, o.x + 1.25, o.y + 5.4, o.z + 1.25], { soft: true, see: true }), f([o.x - .7, o.y + 5.4, o.z - .7, o.x + .7, o.y + 7.3, o.z + .7], { soft: true, see: true })];
-    if (P.icetower) { const q = (...a) => turn(o, ...a), ice = b => f(b, { slick: true, ice: true }), L = ICETOWER;
-      return [ice(q(-1.6, 0, -1.6, -1.3, L.top, 1.6)), ice(q(1.3, 0, -1.6, 1.6, L.top, 1.6)), ice(q(-1.3, 0, 1.3, 1.3, L.top, 1.6)),   // 양옆과 뒤 벽 (매끈해서 바깥으론 못 오른다)
+    if (P.icetower) { const q = (...a) => turn(o, ...a), ice = b => f(b, { ice: true }), L = ICETOWER;
+      return [ice(q(-1.6, 0, -1.6, -1.3, L.top, 1.6)), ice(q(1.3, 0, -1.6, 1.6, L.top, 1.6)), ice(q(-1.3, 0, 1.3, 1.3, L.top, 1.6)),   // 양옆과 뒤 벽 (바깥으로 기어오를 수 있다)
         ice(q(-1.3, 0, -1.6, -.55, L.top, -1.3)), ice(q(.55, 0, -1.6, 1.3, L.top, -1.3)), ice(q(-.55, L.door, -1.6, .55, L.top, -1.3)),   // 앞벽에 문
         f(q(-.35, 0, 1.1, .35, L.top + .3, 1.3), { ladder: true }),   // 뒤벽 안쪽 사다리
-        f(q(-1.75, L.top, -1.75, 1.75, L.top + .3, .5), { slick: true }), f(q(-1.75, L.top, .5, -.45, L.top + .3, 1.75), { slick: true }), f(q(.45, L.top, .5, 1.75, L.top + .3, 1.75), { slick: true }),   // 꼭대기 발판 (사다리 위만 뚫림)
-        ice(q(-1.75, L.top + .3, -1.75, 1.75, L.top + 1, -1.5)), ice(q(-1.75, L.top + .3, 1.5, 1.75, L.top + 1, 1.75)), ice(q(-1.75, L.top + .3, -1.5, -1.5, L.top + 1, 1.5)), ice(q(1.5, L.top + .3, -1.5, 1.75, L.top + 1, 1.5))]; }   // 난간
+        f(q(-1.6, L.top, -1.6, 1.6, L.top + .3, .5)), f(q(-1.6, L.top, .5, -.45, L.top + .3, 1.6)), f(q(.45, L.top, .5, 1.6, L.top + .3, 1.6)),   // 꼭대기 발판 (사다리 위만 뚫림)
+        ice(q(-1.6, L.top + .3, -1.6, 1.6, L.top + 1, -1.35)), ice(q(-1.6, L.top + .3, 1.35, 1.6, L.top + 1, 1.6)), ice(q(-1.6, L.top + .3, -1.35, -1.35, L.top + 1, 1.35)), ice(q(1.35, L.top + .3, -1.35, 1.6, L.top + 1, 1.35))]; }   // 난간 (벽과 한 면이라 타고 넘는다)
     if (P.bigball) { const R0 = 1.75, C = 2.35, T = .35, out = [], ring = (y0, y1, r) => { for (const [a, b] of [[.93, .38], [.38, .93], [.71, .71]]) out.push([o.x - r * a, o.y + y0, o.z - r * b, o.x + r * a, o.y + y1, o.z + r * b]); }; ring(0, 1, 1.7); for (let y = 1; y < C + R0 - 1e-6; y += T) { const y1 = Math.min(C + R0, y + T), c = y < C && y1 > C ? 0 : Math.min(Math.abs(y - C), Math.abs(y1 - C)); ring(y, y1, Math.sqrt(R0 * R0 - c * c)); } return out; }   // 받침대 + 유리 구슬
     if (P.trap) return [f([o.x - .25, o.y, o.z - .25, o.x + .25, o.y + .8, o.z + .25], { soft: true })];   // 몸은 지나간다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];

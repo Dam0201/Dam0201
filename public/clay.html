@@ -519,7 +519,7 @@ const World = (() => {
   function rawBoxes(o) {
     const [w, h, d] = dims(o.k, o.r);
     const P = PIECES[o.k], f = (b, q) => Object.assign(b, q);
-    if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], { soft: true, see: true })];
+    if (P.tree) return [[o.x - .4, o.y, o.z - .4, o.x + .4, o.y + 3.4, o.z + .4], f([o.x - 1.25, o.y + 2.4, o.z - 1.25, o.x + 1.25, o.y + 4.4, o.z + 1.25], P.look === 'cotton' ? {} : { soft: true, see: true })];   /* 솜사탕은 꽉 차서 속에 숨을 수 없다 (위엔 올라선다) */
     if (P.igloo) {   // 둥근 벽을 스물네 토막으로 두르고 네 방향은 굴(입구)로 비운다
       const B = (x0, y0, z0, x1, y1, z1) => [o.x + x0, o.y + y0, o.z + z0, o.x + x1, o.y + y1, o.z + z1], out = [], R = 1.72, h = .27, W = .62;
       for (let k = 0; k < 24; k++) { if (k % 6 === 0 || k % 6 === 1 || k % 6 === 5) continue; const a = k / 24 * Math.PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R; out.push(B(x - h, 0, z - h, x + h, 1.95, z + h)); }
@@ -537,12 +537,12 @@ const World = (() => {
     if (P.cookieMan) { const q = (...a) => turn(o, ...a); return [q(-.75, 0, -.3, -.15, 1.1, .3), q(.15, 0, -.3, .75, 1.1, .3), q(-.7, 1, -.3, .7, 2.1, .3), q(-1.2, 1.5, -.3, -.7, 2.05, .3), q(.7, 1.5, -.3, 1.2, 2.05, .3), q(-.55, 2.1, -.3, .55, 3.2, .3)]; }   // 다리 둘, 몸, 팔 둘, 머리
     if (P.car) return [f([o.x - .8, o.y, o.z - .8, o.x + .8, o.y + 1.3, o.z + .8], { soft: true, car: true })];   // 몸은 지나가지만 치인다. 총알은 막는다
     if (P.xmas) return [[o.x - .35, o.y, o.z - .35, o.x + .35, o.y + 7, o.z + .35], f([o.x - 1.8, o.y + 1, o.z - 1.8, o.x + 1.8, o.y + 3.4, o.z + 1.8], { soft: true, see: true }), f([o.x - 1.25, o.y + 3.4, o.z - 1.25, o.x + 1.25, o.y + 5.4, o.z + 1.25], { soft: true, see: true }), f([o.x - .7, o.y + 5.4, o.z - .7, o.x + .7, o.y + 7.3, o.z + .7], { soft: true, see: true })];
-    if (P.icetower) { const q = (...a) => turn(o, ...a), ice = b => f(b, { slick: true, ice: true }), L = ICETOWER;
-      return [ice(q(-1.6, 0, -1.6, -1.3, L.top, 1.6)), ice(q(1.3, 0, -1.6, 1.6, L.top, 1.6)), ice(q(-1.3, 0, 1.3, 1.3, L.top, 1.6)),   // 양옆과 뒤 벽 (매끈해서 바깥으론 못 오른다)
+    if (P.icetower) { const q = (...a) => turn(o, ...a), ice = b => f(b, { ice: true }), L = ICETOWER;
+      return [ice(q(-1.6, 0, -1.6, -1.3, L.top, 1.6)), ice(q(1.3, 0, -1.6, 1.6, L.top, 1.6)), ice(q(-1.3, 0, 1.3, 1.3, L.top, 1.6)),   // 양옆과 뒤 벽 (바깥으로 기어오를 수 있다)
         ice(q(-1.3, 0, -1.6, -.55, L.top, -1.3)), ice(q(.55, 0, -1.6, 1.3, L.top, -1.3)), ice(q(-.55, L.door, -1.6, .55, L.top, -1.3)),   // 앞벽에 문
         f(q(-.35, 0, 1.1, .35, L.top + .3, 1.3), { ladder: true }),   // 뒤벽 안쪽 사다리
-        f(q(-1.75, L.top, -1.75, 1.75, L.top + .3, .5), { slick: true }), f(q(-1.75, L.top, .5, -.45, L.top + .3, 1.75), { slick: true }), f(q(.45, L.top, .5, 1.75, L.top + .3, 1.75), { slick: true }),   // 꼭대기 발판 (사다리 위만 뚫림)
-        ice(q(-1.75, L.top + .3, -1.75, 1.75, L.top + 1, -1.5)), ice(q(-1.75, L.top + .3, 1.5, 1.75, L.top + 1, 1.75)), ice(q(-1.75, L.top + .3, -1.5, -1.5, L.top + 1, 1.5)), ice(q(1.5, L.top + .3, -1.5, 1.75, L.top + 1, 1.5))]; }   // 난간
+        f(q(-1.6, L.top, -1.6, 1.6, L.top + .3, .5)), f(q(-1.6, L.top, .5, -.45, L.top + .3, 1.6)), f(q(.45, L.top, .5, 1.6, L.top + .3, 1.6)),   // 꼭대기 발판 (사다리 위만 뚫림)
+        ice(q(-1.6, L.top + .3, -1.6, 1.6, L.top + 1, -1.35)), ice(q(-1.6, L.top + .3, 1.35, 1.6, L.top + 1, 1.6)), ice(q(-1.6, L.top + .3, -1.35, -1.35, L.top + 1, 1.35)), ice(q(1.35, L.top + .3, -1.35, 1.6, L.top + 1, 1.35))]; }   // 난간 (벽과 한 면이라 타고 넘는다)
     if (P.bigball) { const R0 = 1.75, C = 2.35, T = .35, out = [], ring = (y0, y1, r) => { for (const [a, b] of [[.93, .38], [.38, .93], [.71, .71]]) out.push([o.x - r * a, o.y + y0, o.z - r * b, o.x + r * a, o.y + y1, o.z + r * b]); }; ring(0, 1, 1.7); for (let y = 1; y < C + R0 - 1e-6; y += T) { const y1 = Math.min(C + R0, y + T), c = y < C && y1 > C ? 0 : Math.min(Math.abs(y - C), Math.abs(y1 - C)); ring(y, y1, Math.sqrt(R0 * R0 - c * c)); } return out; }   // 받침대 + 유리 구슬
     if (P.trap) return [f([o.x - .25, o.y, o.z - .25, o.x + .25, o.y + .8, o.z + .25], { soft: true })];   // 몸은 지나간다
     if (P.lamp) return [[o.x - .16, o.y, o.z - .16, o.x + .16, o.y + 4.6, o.z + .16]];
@@ -2063,11 +2063,11 @@ function frost() {
   return {
     // 얼음탑: 앞에 문, 뒤벽 안쪽에 사다리, 꼭대기 발판과 들쭉날쭉한 난간
     ...(() => { const T = 5.9, ice = [box(.3, T, 3.2, -1.45, T / 2, 0), box(.3, T, 3.2, 1.45, T / 2, 0), box(2.6, T, .3, 0, T / 2, 1.45), box(.75, T, .3, -.925, T / 2, -1.45), box(.75, T, .3, .925, T / 2, -1.45), box(1.1, T - 2.2, .3, 0, 2.2 + (T - 2.2) / 2, -1.45)];
-      const mer = []; for (let i = 0; i < 7; i++) { const u = -1.5 + i * .5; if (i % 2) continue; mer.push(box(.38, .45, .25, u, T + 1.22, -1.625), box(.38, .45, .25, u, T + 1.22, 1.625), box(.25, .45, .38, -1.625, T + 1.22, u), box(.25, .45, .38, 1.625, T + 1.22, u)); }
-      const rail = [box(3.5, .7, .25, 0, T + .65, -1.625), box(3.5, .7, .25, 0, T + .65, 1.625), box(.25, .7, 3, -1.625, T + .65, 0), box(.25, .7, 3, 1.625, T + .65, 0)];
+      const mer = []; for (let i = 0; i < 7; i++) { const u = -1.35 + i * .45; if (i % 2) continue; mer.push(box(.38, .45, .25, u, T + 1.22, -1.475), box(.38, .45, .25, u, T + 1.22, 1.475), box(.25, .45, .38, -1.475, T + 1.22, u), box(.25, .45, .38, 1.475, T + 1.22, u)); }
+      const rail = [box(3.2, .7, .25, 0, T + .65, -1.475), box(3.2, .7, .25, 0, T + .65, 1.475), box(.25, .7, 2.7, -1.475, T + .65, 0), box(.25, .7, 2.7, 1.475, T + .65, 0)];
       const rungs = [box(.07, T + .3, .07, -.3, (T + .3) / 2, 1.2), box(.07, T + .3, .07, .3, (T + .3) / 2, 1.2)]; for (let y = .3; y < T + .2; y += .36) rungs.push(box(.6, .06, .07, 0, y, 1.2));
       const band = []; for (const y of [.15, 2.2, 4.1]) band.push(box(3.3, .14, 3.3, 0, y, 0));
-      return { itwall: many([...ice, ...rail, ...mer]), itfloor: many([box(3.5, .3, 2.25, 0, T + .15, -.625), box(1.3, .3, 1.25, -1.1, T + .15, 1.125), box(1.3, .3, 1.25, 1.1, T + .15, 1.125)]), itladder: many(rungs), itband: many(band), itcap: many(mer.map(g => g.clone().scale(1.08, .25, 1.08).translate(0, T * .75 + 1.175, 0))) }; })(),
+      return { itwall: many([...ice, ...rail, ...mer]), itfloor: many([box(3.2, .3, 2.1, 0, T + .15, -.55), box(1.15, .3, 1.1, -1.025, T + .15, 1.05), box(1.15, .3, 1.1, 1.025, T + .15, 1.05)]), itladder: many(rungs), itband: many(band), itcap: many(mer.map(g => g.clone().scale(1.08, .25, 1.08).translate(0, T * .75 + 1.175, 0))) }; })(),
     // 대형 크리스마스 트리: 층층이 쌓은 각진 잎, 빨간·금색 방울, 빛나는 꼬마전구, 꼭대기 별, 밑에 선물 상자
     ...(() => { const tiers = [[1, 2, 2.2], [2.25, 1.7, 2], [3.4, 1.35, 1.8], [4.45, 1, 1.55], [5.4, .65, 1.4]], on = (j, t, a, out = .06) => { const [b, r, h] = tiers[j], rr = r * (1 - t) + out; return [Math.cos(a) * rr, b + t * h, Math.sin(a) * rr]; };
       const leaves = tiers.map(([b, r, h]) => { const g = new THREE.ConeGeometry(r, h, 9).toNonIndexed(); g.translate(0, b + h / 2, 0); return g; }), snow = tiers.map(([b, r, h]) => { const g = new THREE.ConeGeometry(r * .32, h * .3, 9).toNonIndexed(); g.translate(0, b + h * .86, 0); return g; });
@@ -2674,18 +2674,25 @@ const fires = (() => {
     const g = new THREE.Group(); L.forEach(([geo, m], i) => { const x = new THREE.Mesh(geo, m); x.position.y = .16; x.rotation.y = i * 1.3; g.add(x); });
     const s = new THREE.Sprite(glow); s.scale.setScalar(2.2); s.position.y = .6; g.add(s); return g;
   }
+  /* 모든 모닥불을 한꺼번에: 불꽃 3겹·빛 번짐·바닥 빛·불티를 각각 하나로 묶어 그린다 (모닥불이 늘어도 그리는 횟수는 그대로) */
+  const MAX = 48, SP = 7, im = (geo, mat, n, order = 0) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.renderOrder = order; scene.add(m); return m; };
+  const flames = L.map(([geo, m]) => im(geo, m, MAX)), halo = im(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: glow.map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }), MAX), floors = im(floorG, floorMat, MAX, -1), sparks = im(sparkG, sparkM, MAX * SP);
+  const Qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), M = new THREE.Matrix4(); let list = [], ver = -1;
   return {
     flame,
     draw(dt) {
-      const now = performance.now(), seen = new Set();
-      for (const o of blocks.space.objs.values()) {
-        if (!World.PIECES[o.k].campfire) continue; seen.add(o.id); let s = state.get(o.id);
-        if (!s) { const g = new THREE.Group(), f = flame(), fl = new THREE.Mesh(floorG, floorMat), sp = new THREE.InstancedMesh(sparkG, sparkM, 7); sp.frustumCulled = false; fl.position.y = .03; fl.renderOrder = -1; g.add(f, fl, sp); scene.add(g); s = { g, f, sp, ph: o.id * 2.3 }; state.set(o.id, s); }
-        const q = o.born ? Math.min(1, (now - o.born) / 260) : 1; s.g.position.set(o.x, o.y, o.z); s.g.scale.setScalar(q < 1 ? Math.max(.02, q) : 1);
-        s.f.children.forEach((m, i) => { if (i > 2) return; const t = now * .001 + s.ph + i * 1.9; m.scale.set(1 + .08 * Math.sin(t * 9.1), 1 + .16 * Math.sin(t * 13.3) + .08 * Math.sin(t * 29), 1 + .08 * Math.cos(t * 8.3)); m.rotation.y += dt * (1.2 + i * .7); });
-        for (let i = 0; i < 7; i++) { const t = ((now * .00055 + i / 7 + s.ph) % 1), a = i * 2.4 + s.ph; D.position.set(Math.sin(a + t * 3) * (.12 + t * .35), .3 + t * 2, Math.cos(a + t * 3) * (.12 + t * .35)); D.scale.setScalar(1.2 * (1 - t)); D.rotation.set(t * 9, t * 7, 0); D.updateMatrix(); s.sp.setMatrixAt(i, D.matrix); } s.sp.instanceMatrix.needsUpdate = true;   /* 불티 7개를 한 번에 그린다 */
+      const now = performance.now(), T = now * .001;
+      if (blocks.ver !== ver) { ver = blocks.ver; list = []; for (const o of blocks.space.objs.values()) if (World.PIECES[o.k].campfire) list.push(o); }
+      let n = 0, k = 0; const cam = camera.position;
+      for (const o of list) {
+        if (n >= MAX) break; const q = o.born ? Math.max(.02, Math.min(1, (now - o.born) / 260)) : 1, ph = o.id * 2.3, far = Math.hypot(o.x - cam.x, o.z - cam.z) > 40;
+        flames.forEach((f, i) => { const t = T + ph + i * 1.9; Qy.setFromAxisAngle(Y, i * 1.3 + T * (1.2 + i * .7)); S.set(1 + .08 * Math.sin(t * 9.1), 1 + .16 * Math.sin(t * 13.3) + .08 * Math.sin(t * 29), 1 + .08 * Math.cos(t * 8.3)).multiplyScalar(q); M.compose(V.set(o.x, o.y + .16 * q, o.z), Qy, S); f.setMatrixAt(n, M); });
+        M.compose(V.set(o.x, o.y + .6 * q, o.z), camera.quaternion, S.setScalar(q)); halo.setMatrixAt(n, M);
+        M.compose(V.set(o.x, o.y + .03, o.z), Qy.identity(), S.setScalar(q)); floors.setMatrixAt(n, M);
+        if (!far) for (let i = 0; i < SP; i++) { const t = ((now * .00055 + i / SP + ph) % 1), a = i * 2.4 + ph; D.position.set(o.x + Math.sin(a + t * 3) * (.12 + t * .35) * q, o.y + (.3 + t * 2) * q, o.z + Math.cos(a + t * 3) * (.12 + t * .35) * q); D.scale.setScalar(1.2 * (1 - t) * q); D.rotation.set(t * 9, t * 7, 0); D.updateMatrix(); sparks.setMatrixAt(k++, D.matrix); }   /* 멀리 있는 불은 불티를 안 그린다 */
+        n++;
       }
-      for (const [id, s] of state) if (!seen.has(id)) { scene.remove(s.g); state.delete(id); }
+      for (const m of [...flames, halo, floors]) { m.count = n; if (n) m.instanceMatrix.needsUpdate = true; } sparks.count = k; if (k) sparks.instanceMatrix.needsUpdate = true;
     }
   };
 })();
