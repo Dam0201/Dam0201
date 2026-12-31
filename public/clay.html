@@ -3672,7 +3672,7 @@ const scenery = (() => {
     vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 low; uniform vec3 sun; varying vec3 v; void main(){ vec3 n = normalize(v); float h = clamp(n.y * 1.6 + .08, 0., 1.); vec3 c = mix(low, top, pow(h, .7)); float s = max(0., dot(n, normalize(vec3(.5, .35, -.6)))); c += sun * pow(s, 40.) * .9 + sun * pow(s, 4.) * .18; gl_FragColor = vec4(c, 1.); }' });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 48, 24), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-  const SKY = { white: [0x4f9fe8, 0xcfe6fb, 0xfff6d8], forest: [0x5cb8ea, 0xcfeac6, 0xfff2c4], city: [0x3b4a8c, 0xf3b182, 0xffc98a], snow: [0x9fb4c8, 0xeef2f6, 0xffffff], hall: [0x4a95e0, 0xd8ebfa, 0xffeec8], candy: [0xff9fcf, 0xffe4f1, 0xfff3d6] };
+  const SKY = { white: [0x4f9fe8, 0xcfe6fb, 0xfff6d8], forest: [0x5cb8ea, 0xcfeac6, 0xfff2c4], city: [0x3b4a8c, 0xf3b182, 0xffc98a], snow: [0x9fb4c8, 0xeef2f6, 0xffffff], hall: [0x6fb0ee, 0xfbe6ef, 0xfff0d6], candy: [0xff9fcf, 0xffe4f1, 0xfff3d6] };
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x8c93a3, transparent: true, opacity: .55 }), ringGeo = new THREE.RingGeometry(.75, .85, 40);
   const hash = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
   // 각진 땅을 매끈하게: 같은 자리의 꼭짓점을 하나로 모으고 색은 섞는다 (윗면과 옆면은 따로)
@@ -3924,7 +3924,31 @@ const scenery = (() => {
     put(new THREE.CylinderGeometry(R + 2.1, R * .55, 11, 28, 4), 0, -5.9, 0, 0, 1, 1, 1, '#ece8e2', .14, .035, 21);
     for (let i = 0; i < 3; i++) { const t = (i + 1) / 4, rr = (R + 2.1) * (1 - t) + R * .55 * t; put(rot(new THREE.TorusGeometry(rr + .1, .35, 6, 64), Math.PI / 2, 0), 0, -.4 - t * 11, 0, i, 1, 1, 1, '#dcd7cf', .12, .03, 30 + i); }
     put(ball(1), R * .2, -12.4, R * .15, 0, 1.2, 2.2, 1.1, '#ece8e2', .1, .15, 9);   // 밑으로 흘러내린 점토 방울
+    // 가장자리: 파이 껍질처럼 꼬집어 붙인 낮은 점토 테두리 (벽이 아니라 발목 높이)
+    for (let i = 0; i < 84; i++) { const a = i / 84 * Math.PI * 2, rr = R + .95; put(ball(1), Math.sin(a) * rr, .06, Math.cos(a) * rr, a, .62, .3, .9, i % 2 ? '#f7f5f1' : '#ece8e1', .06, .12, 200 + i); }
+    // 바닥: 가운데에서 밖으로 감겨 나가는 손가락 홈 (지문처럼)
+    { const N = 520, turns = 5.2, r0 = 3.2, w = .16; let pa = null, pb = null; for (let i = 0; i <= N; i++) { const t = i / N, a = t * turns * Math.PI * 2, q = r0 + (R - .8 - r0) * t, A = [Math.sin(a) * (q - w), .006, Math.cos(a) * (q - w)], B = [Math.sin(a) * (q + w), .006, Math.cos(a) * (q + w)]; if (pa) { c.set('#d8d1c6'); tri(pa, A, pb, c); tri(pb, A, B, c); } pa = A; pb = B; } }
+    for (const [r0, r1, hex] of [[2.75, 3.05, '#ffc9d3'], [3.05, 3.2, '#ffffff'], [3.2, 3.5, '#bfe6ff']]) { const n = 64; for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, P = (q, a) => [Math.sin(a) * q, .008, Math.cos(a) * q]; c.set(hex); tri(P(r0, a0), P(r1, a0), P(r1, a1), c); tri(P(r0, a0), P(r1, a1), P(r0, a1), c); } }   /* 물레 둘레의 파스텔 띠 */
+    // 화분 둘레: 파스텔 물감 띠와 흘러내린 물감 자국
+    const PAS = ['#ffc9d3', '#bfe6ff', '#c9f2d0', '#fff0b8', '#e2d4ff'];
+    for (let i = 0; i < 3; i++) { const t = .12 + i * .1, rr = (R + 2.1) * (1 - t) + R * .55 * t + .05; put(rot(new THREE.TorusGeometry(rr, .28, 6, 72), Math.PI / 2, 0), 0, -.4 - t * 11, 0, i, 1, .7, 1, PAS[i], .08, .02, 40 + i); }
+    for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2 + hash(i, 5) * .2, L = 1.2 + hash(i, 6) * 3.2, t = (.2 + L / 22), rr = (R + 2.1) * (1 - t) + R * .55 * t + .25; put(ball(1), Math.sin(a) * rr, -.9 - L / 2, Math.cos(a) * rr, a, .35, L / 2, .35, PAS[i % 5], .06, .05, 300 + i); put(ball(1), Math.sin(a) * (rr - .05), -.95 - L, Math.cos(a) * (rr - .05), a, .45, .5, .45, PAS[i % 5], .06, .08, 330 + i); }
+    // 멀리 떠 있는 섬들: 숲, 도시, 설산, 캔디
+    const isles = [[.3, 62, -2, 11, '#6fae4a', 'tree'], [1.9, 68, 6, 10, '#8b93a3', 'tower'], [3.5, 64, 1, 12, '#f2f5f9', 'peak'], [5.0, 60, 8, 9, '#ffa8d0', 'pop']];
+    for (const [a, d, y, s, top, kind] of isles) { const x = Math.sin(a) * d, z = Math.cos(a) * d; put(rot(new THREE.ConeGeometry(s, s * 1.4, 9, 2), Math.PI, 0), x, y - s * .7, z, a, 1, 1, 1, '#8c7f6c', .25, .14, a * 10 | 0); put(new THREE.CylinderGeometry(s * 1.02, s, .6, 12, 1), x, y + .1, z, a, 1, 1, 1, top, .14);
+      for (let k = 0; k < 6; k++) { const b = k / 6 * Math.PI * 2 + a, q = s * (.25 + hash(k, a * 7) * .5), px = x + Math.sin(b) * q, pz = z + Math.cos(b) * q, h = 1.3 + hash(k, a * 9) * 1.3;
+        if (kind === 'tree') { put(new THREE.CylinderGeometry(.3, .35, 1.6, 5), px, y + 1.2, pz, 0, 1, 1, 1, '#6b4a2b', .1); put(new THREE.ConeGeometry(1.6, 3 * h, 6), px, y + 2 + 1.5 * h, pz, b, 1, 1, 1, '#3f8f3a', .2, .1, k); }
+        else if (kind === 'tower') put(new THREE.BoxGeometry(2.2, 3 * h + 1, 2.2), px, y + 1.5 * h + .9, pz, b, 1, 1, 1, k % 2 ? '#c9ccd6' : '#9aa1b3', .12);
+        else if (kind === 'peak') { if (k < 3) put(new THREE.ConeGeometry(3.4, 4.5 * h, 6), px, y + 2.2 * h + .4, pz, b, 1, 1, 1, '#ffffff', .1, .12, k); }
+        else { put(new THREE.CylinderGeometry(.12, .12, 2.6, 5), px, y + 1.6, pz, 0, 1, 1, 1, '#fff6ea', .05); put(ball(0), px, y + 3.3, pz, b, 1, 1, .45, ['#ff5d8f', '#ffd23f', '#5ec8ff', '#7be07b'][k % 4], .1); } } }
     g.add(K.mesh());
+    // 물레에서 피어오르는 파스텔 반짝이
+    const SN = 24, spark = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.09), new THREE.MeshBasicMaterial(), SN); spark.frustumCulled = false; for (let i = 0; i < SN; i++) spark.setColorAt(i, c.set(PAS[i % 5])); g.add(spark);
+    const D4 = new THREE.Object3D();
+    const drift = T => {
+      for (let i = 0; i < SN; i++) { const t = (T * .18 + i / SN) % 1, a = i * 2.4 + t * 2; D4.position.set(Math.sin(a) * (2.1 + t * .8), 1.1 + t * 5.5, Math.cos(a) * (2.1 + t * .8)); D4.rotation.set(t * 8, t * 6, 0); D4.scale.setScalar(Math.sin(t * Math.PI) * 1.3); D4.updateMatrix(); spark.setMatrixAt(i, D4.matrix); } spark.instanceMatrix.needsUpdate = true; };
+    drift(0);
+
     // 가운데: 빙글빙글 도는 물레 위의 덜 만든 점토인간. 한 팔로 팻말을 번쩍 들고 있다
     const spin = new THREE.Group(), T = kit(), W = '#f3efe8';
     T.put(new THREE.CylinderGeometry(2.3, 2.4, .5, 24, 1), 0, .25, 0, 0, 1, 1, 1, '#c9ccd2', .08); T.put(new THREE.CylinderGeometry(1.7, 2, .7, 14, 1), 0, .85, 0, 0, 1, 1, 1, '#e4e0d9', .12, .06, 3);
@@ -3944,7 +3968,7 @@ const scenery = (() => {
     g.userData.champ = c => { const key = c ? JSON.stringify(c) : ''; if (key === champ) return; champ = key; dress(man, c ? c.w : {}); fitWear(man, 1); const x = nc.getContext('2d'); x.clearRect(0, 0, 512, 96); tag.visible = !!(c && c.n);
       if (tag.visible) { x.font = '800 60px ' + getComputedStyle(document.body).fontFamily; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = 'rgba(20,22,28,.85)'; x.strokeText(c.n, 256, 50, 490); x.fillStyle = '#ffd23f'; x.fillText(c.n, 256, 50, 490); } ntex.needsUpdate = true; };
     g.userData.sign = name => { if (!name || name === shown || !World.MAPS[name]) return; shown = name; const x = cv.getContext('2d'), F = getComputedStyle(document.body).fontFamily; x.fillStyle = '#f7f5f1'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#9aa0ae'; x.textAlign = 'center'; x.font = '700 40px ' + F; x.fillText('다음 맵', 256, 72); x.fillStyle = '#2b2d33'; x.font = '800 112px ' + F; x.fillText(World.MAPS[name].name, 256, 198, 470); tex.needsUpdate = true; };
-    g.userData.tick = dt => { blink -= dt; for (const e of man.eyes) e.m.scale.y = blink < 0 ? .15 : 1.3; if (blink < -.12) blink = 1.5 + Math.random() * 3; board.position.y = 9.1 + Math.sin(performance.now() * .004) * .08; };
+    g.userData.tick = dt => { drift(performance.now() * .001); blink -= dt; for (const e of man.eyes) e.m.scale.y = blink < 0 ? .15 : 1.3; if (blink < -.12) blink = 1.5 + Math.random() * 3; board.position.y = 9.1 + Math.sin(performance.now() * .004) * .08; };
     scene.add(g); return g;
   }
   let woods = null, city = null, cold = null, sweet = null, hall = null, now = '';
