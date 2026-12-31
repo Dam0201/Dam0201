@@ -83,7 +83,7 @@ const World = (() => {
   const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // r 이 가리키는 쪽 (가속패드의 화살표)
   // 맵: 고를 수 있는 건설 조각과 시작 자리. round = 둥근 섬의 반지름
   const RING = Array.from({ length: 8 }, (_, i) => { const a = [0, 4, 2, 6, 1, 5, 3, 7][i] * Math.PI / 4 + Math.PI / 8; return [Math.round(Math.sin(a) * 1950) / 100, Math.round(Math.cos(a) * 1950) / 100]; });
-  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 52) / 100, Math.round(z * 52) / 100]), round: 20, wall: true, solid: [[-1.7, 0, -1.7, 1.7, 6.6, 1.7]] }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
+  const MAPS = { snow: { name: '설산', pieces: [21, 22, 23, 27, 42, 44, 45, 24, 25, 26], seats: RING.map(([x, z]) => [Math.round(x * 132) / 100, Math.round(z * 132) / 100]), round: 32, wall: true, ice: true, cold: true }, city: { name: '도시', pieces: [14, 15, 16, 17, 18, 19, 20], seats: SEATS, wall: true }, forest: { name: '숲', pieces: [7, 8, 38, 9, 10, 11, 12, 13, 41], seats: RING, round: 25 }, white: { name: '기본', pieces: [0, 1, 2, 3, 4, 5, 6], seats: SEATS }, hall: { name: '대기실', hall: true, pieces: [], seats: RING.map(([x, z]) => [Math.round(x * 52) / 100, Math.round(z * 52) / 100]), round: 20, wall: true, solid: [[-2.3, 0, -2.3, 2.3, 1.2, 2.3], [-.72, 1.2, -.42, .72, 4.85, .42], [-.33, 4.85, -.42, .63, 6.45, .42]] }, candy: { name: '캔디 월드', pieces: [29, 30, 31, 37, 32, 33, 34, 35, 36], seats: RING, round: 24, sea: -.6 } };
   // 초코 바다: 이 높이 밑으로 빠지면 천천히 가라앉고, 머리까지 잠기면 떨어진 것과 같다
   const SEA = { sink: .42, slow: .4 }, seaOf = s => mapOf(s).sea;
   // 초코 호수: 둥글게 파인 웅덩이에 초코가 고여 있다. 바다와 호수는 물처럼 뜨고 헤엄친다
@@ -215,7 +215,7 @@ const World = (() => {
     }
     const M = MAPS[name], F = M.wall ? R + 4 : R, out = [], W = .5; for (let x = -F; x < F - 1e-6; x += W) { const m = Math.abs(x + W / 2), h = Math.sqrt(Math.max(0, F * F - m * m)); if (h > .05) out.push(f([x, -DEEP, -h, x + W, 0, h])); }
     if (M.ice) for (const b of out) b.ice = true;
-    if (M.solid) for (const b of M.solid) out.push(f(b.slice()));   /* 대기실의 부딪히는 소품 */
+    if (M.solid) for (const b of M.solid) { const q = f(b.slice()); q.slick = false; out.push(q); }   /* 대기실 동상: 기어오를 수 있다 */
     // 둘레를 빽빽한 나무가 막고 있다 (가지가 빽빽해 타고 오를 데가 없다)
     if (M.wall) for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, x = Math.sin(a) * (R + 1.8), z = Math.cos(a) * (R + 1.8); out.push(f([x - 1.3, 0, z - 1.3, x + 1.3, 40, z + 1.3])); }
     return out;

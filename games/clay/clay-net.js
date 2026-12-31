@@ -39,7 +39,7 @@ function attach(wss, over) {
     rooms.set(code, r); return r;
   }
   const phaseMsg = r => ({ t: 'ph', phase: r.phase, left: r.until ? Math.max(0, r.until - Date.now()) : 0, winner: r.winner });
-  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map, pick: r.map }); };
+  const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map, pick: r.map, champ: r.champ || null }); };
 
   // ---------- 사람 ----------
   function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
@@ -71,7 +71,7 @@ function attach(wss, over) {
       }
     }
     enter(r, p, name);
-    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, pick: r.map, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
+    send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, pick: r.map, champ: r.champ || null, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
     for (const f of r.fields) send(p, fcard(f, Date.now())); for (const g of r.gates) send(p, gcard(g));
     send(p, phaseMsg(r)); reset(p); seat(r, p);
     all(r, { t: 'join', p: card(p) }, p); who(r);
@@ -125,7 +125,7 @@ function attach(wss, over) {
     if (r.phase === 'build' || r.phase === 'lobby' || r.phase === 'end') return;
     const a = alive(r); if (a.length > 1 && a.some(p => !p.bot)) return;
     // 사람이 모두 탈락하면 봇끼리 끝까지 기다리지 않는다
-    r.winner = !a.length ? null : a.length > 1 ? [0, '봇들'] : [a[0].id, a[0].name];
+    r.winner = !a.length ? null : a.length > 1 ? [0, '봇들'] : [a[0].id, a[0].name]; if (a.length === 1) r.champ = { n: a[0].name, w: a[0].wear || {} };   /* 대기실 동상이 된다 */
     if (!r.tut) for (const p of humans(r)) if (p.gave) send(p, { t: 'gold', n: 10 + 5 * (p.kills || 0) + (r.winner && r.winner[0] === p.id ? 40 : 0) });   // 한 판마다 골드
     for (const p of people(r)) release(p, 0);
     sweep(r); for (const p of people(r)) { p.burn = null; stat(p); } setPhase(r, 'end', R.end);

@@ -82,7 +82,7 @@ const WEAPONS = {
   rock: { n: 3, name: '짱돌', dmg: 120, gap: 800, ammo: 1, hand: true, proj: { speed: 15, lift: 4.5, grav: 16, fat: .55 }, knock: 12, tip: '엄청 크고 무거운 돌을 던져요' },
   aura: { n: 3, name: '마검', dmg: 35, gap: 750, swing: true, move: 1.05, wall: 30, proj: { speed: 24, grav: 0, lift: 0 }, wave: { len: 16, w: 1.6 }, tip: '휘두르면 검기가 날아가 앞의 모두를 베어요' },
   flip: { n: 4, name: '뒤집개', dmg: 18, gap: 650, melee: 2.4, push: 3, lift: 7, wall: 20, flip: 1700, tip: '맞은 사람이 홀라당 뒤집혀 넘어져요' },
-  cat: { n: 3, name: '고양이총', dmg: 7, gap: 80, ammo: 60, unit: '레이저', spread: .004, auto: true, rainbow: true, tip: '고양이 입에서 무지개 레이저가 뿜어져 나와요' },
+  cat: { n: 3, name: '고양이총', dmg: 5, gap: 55, ammo: 100, unit: '레이저', spread: 0, auto: true, rainbow: true, stream: true, tip: '꾹 누르면 고양이 입에서 무지개 레이저가 지잉 뿜어져 나와요' },
   // 도시의 드럼통·자동차 (떨어지지 않는 무기. 탈락 알림의 이름으로 쓴다)
   barrel: { n: 0, name: '드럼통', dmg: 75, gap: 1, item: true, boom: { radius: 4, smash: 0, push: 10 } },
   car: { n: 0, name: '자동차', dmg: 35, gap: 1, item: true },
