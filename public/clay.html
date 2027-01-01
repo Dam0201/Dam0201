@@ -3348,7 +3348,7 @@ function capeModel(k) {
     const fur = mat(0xf7f3ea), dot = mat(0x1b1b1f);
     for (let i = 0; i < 7; i++) { const a = (i / 6 - .5) * 2.6, x = Math.sin(a) * .2, z = -Math.cos(a) * .09 + .1; g.add(mesh(new THREE.IcosahedronGeometry(.062, 3), fur, x, .02, z)); if (i % 2) g.add(mesh(new THREE.BoxGeometry(.016, .032, .016), dot, x, .03, z - .055)); }
     for (const s of [-1, 1]) sheet.add(mesh(edge(t => at(s * .5, t), 14, .014), mat(C[1], true)));
-  } else g.add(mesh(new THREE.CylinderGeometry(.03, .03, .36, 24), mat(C[1]), 0, .01, .02, Math.PI / 2));   // 어깨 끈
+  } else { sheet.add(mesh(edge(t => at((t - .5) * 1.02, 0), 16, .026), mat(C[1]))); for (const s of [-1, 1]) sheet.add(mesh(new THREE.SphereGeometry(.026, 10, 8), mat(C[1]), ...at(s * .51, 0))); }   // 어깨 끈: 망토 윗단을 그대로 따라간다
   return g;
 }
 // 모자·망토를 몸에 맞춰 놓는다 (망토는 움직임에 따라 뒤로 휘날린다)
@@ -4716,8 +4716,8 @@ const hero = (() => {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 60), v = new THREE.Vector2();
   sc.add(new THREE.HemisphereLight(0xffffff, 0x9aa6b4, .75)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(-3, 5, 4); sc.add(sun); const rim = new THREE.DirectionalLight(0xdfe8ff, .45); rim.position.set(3, 2, -4); sc.add(rim);
   const m = makeMan(true); scene.remove(m.group); sc.add(m.group);
-  const rock = new THREE.Mesh(new THREE.BoxGeometry(.95, .5, .72), new THREE.MeshStandardMaterial({ color: 0xe8e9ec, roughness: .9, flatShading: true }));   /* 걸터앉는 하얀 블럭 */
-  rock.position.set(0, .25, -.06); m.group.add(rock);
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 0).scale(1.25, .5, 1.1), new THREE.MeshStandardMaterial({ color: 0x8b8f95, roughness: .95, flatShading: true }));   /* 걸터앉는 바위 */
+  rock.position.set(0, .24, -.02); rock.rotation.y = .5; m.group.add(rock);
   
   const Q = m.parts, put = (i, p) => { Q[i][0] = p[0]; Q[i][1] = p[1]; Q[i][2] = p[2]; };
   // 왼쪽(+x)과 오른쪽(-x). 앞은 +z. 바위 꼭대기에 엉덩이, 다리는 아래로 늘어뜨린다
