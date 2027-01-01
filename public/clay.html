@@ -2373,7 +2373,7 @@ const cakes = (() => {
   };
 })();
 const blocks = (() => {
-  const space = World.makeSpace('white'), MAXB = 8 * 60 * 4;
+  const space = World.makeSpace(), MAXB = 8 * 60 * 4;
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(60,60,80,.28)'; g.lineWidth = 5; g.strokeRect(1, 1, 126, 126);
   const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c), emissive: 0x181818 }), MAXB);
@@ -3337,7 +3337,7 @@ function capeModel(k) {
   const C = { red: [0xc62f36, 0x9b2129], dark: [0x2a2a31, 0x7a1f28], royal: [0x7d1636, 0xf2c230] }[k] || [0xc62f36, 0x9b2129];
   // 위는 어깨 너비, 아래로 갈수록 넓어지고 양옆이 몸 쪽으로 감긴다
   const L = .82, geo = new THREE.PlaneGeometry(1, 1, 4, 6), p = geo.attributes.position;
-  const at = (u, v) => { const w = .6 + .12 * v, top = Math.max(0, 1 - v / .22), e = (2 * u) ** 2; return [u * w * (1 - top * .08), -v * L + e * top * .02, e * (.1 + .04 * v) + e * top * .2 + Math.sin(u * 9 + v * 5) * .012 * v]; };
+  const at = (u, v) => { const w = .48 + .16 * v, top = Math.max(0, 1 - v / .22), e = (2 * u) ** 2; return [u * w * (1 - top * .08), -v * L + e * top * .02, e * (.06 + .06 * v) + e * e * top * .14 + Math.sin(u * 9 + v * 5) * .012 * v]; };
   for (let i = 0; i < p.count; i++) p.setXYZ(i, ...at(p.getX(i), .5 - p.getY(i)));
   const edge = (f, n, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n + 1 }, (_, j) => new THREE.Vector3(...f(j / n)))), n * 3, r, 6, false);   /* 천 가장자리를 그대로 따라가는 테두리 */   /* 위쪽 양끝은 어깨 위로 덮여 앞으로 내려온다 */
   geo.computeVertexNormals();
