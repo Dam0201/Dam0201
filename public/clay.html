@@ -323,7 +323,7 @@ const WORDS = [
   ['WASD 이동 · Shift 달리기 · C·Ctrl 앉기 · 달리다 C·Ctrl 슬라이딩 · 스페이스 점프 · 벽에 대고 점프 후 W 등반 · V 1인칭/3인칭', 'WASD Move · Shift Sprint · C/Ctrl Crouch · C/Ctrl while sprinting Slide · Space Jump · Jump at a wall then W to climb · V First/Third person', 'WASD 移動 · Shift ダッシュ · C・Ctrl しゃがむ · ダッシュ中 C・Ctrl スライディング · スペース ジャンプ · 壁に向かってジャンプ後 W で登る · V 一人称/三人称'],
   // 시작 화면·방 찾기
   ['점토인간', 'ClayMan', 'ねんど人間'], ['열린 방이 없어요', 'No open rooms', '開いているルームはありません'], ['{0}의 방', "{0}'s room", '{0}のルーム'], ['{0} · {1}/{2}명', '{0} · {1}/{2}', '{0} · {1}/{2}人'], ['꽉 참', 'Full', '満員'],
-  ['불러오는 중…', 'Loading…', '読み込み中…'], ['서버에 연결하지 못했어요', "Couldn't connect to the server", 'サーバーに接続できませんでした'], ['서버에 연결하지 못했어요.', "Couldn't connect to the server.", 'サーバーに接続できませんでした。'], ['복사했어요', 'Copied', 'コピーしました'], ['친구 주소와 방 코드', 'Friend address + room code', '友達のアドレスとルームコード'], ['초대 코드 복사', 'Copy invite code', '招待コードをコピー'],
+  ['불러오는 중…', 'Loading…', '読み込み中…'], ['초대 코드', 'Invite code', '招待コード'], ['Steam 방에 들어가지 못했어요', "Couldn't join the Steam room", 'Steamの部屋に入れませんでした'], ['서버에 연결하지 못했어요', "Couldn't connect to the server", 'サーバーに接続できませんでした'], ['서버에 연결하지 못했어요.', "Couldn't connect to the server.", 'サーバーに接続できませんでした。'], ['복사했어요', 'Copied', 'コピーしました'], ['친구 주소와 방 코드', 'Friend address + room code', '友達のアドレスとルームコード'], ['초대 코드 복사', 'Copy invite code', '招待コードをコピー'],
   ['방 만들기', 'Create room', 'ルーム作成'], ['방 참가', 'Join room', 'ルーム参加'], ['설정', 'Settings', '設定'], ['참가', 'Join', '参加'], ['만들기', 'Create', '作成'], ['← 게임방', '← Game room', '← ゲームルーム'],
   // 알림
   ['앞면 👍 … 가장 가까운 내가 탈락!', "Heads 👍 … I'm the closest, I'm out!", '表 👍 … 一番近い自分が脱落!'], ['동전 앞면 👍 가장 가까운 사람이 탈락!', 'Heads 👍 The closest player is out!', 'コインは表 👍 一番近い人が脱落!'],
@@ -3811,7 +3811,7 @@ const net = (() => {
       reach = new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; offline = !v; $('find').hidden = !v; res(v); };
         try { const s = new WebSocket(addr); s.onopen = () => { fin(true); s.close(); }; s.onclose = s.onerror = () => fin(false); } catch (e) { fin(false); } setTimeout(() => fin(false), 4000); });
     },
-    server(h) { addr = h ? 'ws://' + h + '/clay-ws' : home; },
+    server(h) { addr = !h ? home : /^wss?:\/\//.test(h) ? h : 'ws://' + h + '/clay-ws'; },
     join(nm, c, alone, tut) { name = nm; want = true; retry = 0; code = ''; local = !!alone; ui.held('접속하는 중…'); connect({ t: 'join', name, code: c, tut: !!tut, wear: looks.wear }); },
     leave() { want = false; if (ws) ws.close(); back(''); try { history.replaceState(null, '', location.pathname); } catch (e) {} },
     tick() {
@@ -3846,6 +3846,10 @@ const net = (() => {
 
 const DESKTOP = window.clayDesktop || null;   /* PC 프로그램: 이 PC가 방장 서버, 친구는 "주소 코드"로 들어온다 */
 const myAddr = () => DESKTOP && DESKTOP.ips.length ? DESKTOP.ips[0] + ':' + DESKTOP.port : '';
+/* Steam: 켜져 있으면 방장은 Steam 로비 초대 코드(S…)를 주고, 친구는 그 코드로 Steam 을 거쳐 들어온다 (포트 열기 필요 없음) */
+const STEAM = { ok: false, code: '', room: '', role: '', busy: false };
+window.__steam = STEAM;
+const invite = () => DESKTOP ? STEAM.code || (myAddr() + ' ' + net.code).trim() : location.origin + location.pathname + '#' + net.code;
 // ---------- 하늘에 떠 있는 섬 (맵마다 다르게 생겼다) ----------
 const scenery = (() => {
   const white = new THREE.Group(), rings = new THREE.Group(); scene.add(white, rings);
@@ -4806,7 +4810,7 @@ const menu = (() => {
     },
     room(box) {
       head(box, '방 설정'); const host = net.host, lobby = game.name === 'lobby', can = host && lobby, set = net.limits.set || {}, others = [...net.others()], people = 1 + others.filter(o => !o.bot).length;
-      const room = el('div', 'mRoom'); if (net.local) room.append(el('span', '', '혼자 연습')); else { room.append(el('span', '', '방 코드')); room.append(el('b', '', DESKTOP && myAddr() ? myAddr() + ' ' + net.code : net.code)); room.append(el('button', 'mBtn', DESKTOP ? '초대 코드 복사' : '초대 링크 복사', () => $('copy').click())); } box.append(room);
+      const room = el('div', 'mRoom'); if (net.local) room.append(el('span', '', '혼자 연습')); else { room.append(el('span', '', '방 코드')); room.append(el('b', '', DESKTOP ? invite() : net.code)); room.append(el('button', 'mBtn', DESKTOP ? '초대 코드 복사' : '초대 링크 복사', () => $('copy').click())); } box.append(room);
       box.append(el('h3', '', T('사람 {0}명', net.count))); const list = el('div', 'mPeople');
       for (const o of [{ id: net.id, name: T('{0} (나)', TR(net.nameOf(net.id))), bot: false }, ...others]) {
         const d = el('div'); d.append(el('span', '', o.name)); if (o.id === net.hostId) d.append(el('em', '', '방장')); if (o.bot) d.append(el('em', 'bot', '봇'));
@@ -5178,6 +5182,16 @@ const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch 
 const myName = () => { let n = store.get('clay-name'); if (!n) { n = T('점토인간') + (100 + Math.random() * 900 | 0); store.set('clay-name', n); } return n; };
 const invited = (location.hash.match(/^#([A-Z0-9]{4})$/i) || [])[1];
 if (DESKTOP) { $('code').maxLength = 30; $('code').placeholder = T('친구 주소와 방 코드'); $('copy').textContent = T('초대 코드 복사'); }
+if (DESKTOP && DESKTOP.steam) {
+  DESKTOP.steam.info().then(i => { STEAM.ok = !!i.ok; if (STEAM.ok) $('code').placeholder = T('초대 코드'); }).catch(() => {});
+  DESKTOP.steam.onJoin(c => { if (playing || !STEAM.ok) return; $('code').value = c; online(c); });   /* Steam 친구 목록의 "게임 참가"·초대 수락 */
+  setInterval(() => {   /* 내 PC 에서 연 방이면 Steam 로비를 열고, 게임에서 나오면 닫는다 */
+    if (!STEAM.ok) return;
+    if (!playing) { if (STEAM.role) { STEAM.role = ''; STEAM.room = ''; STEAM.code = ''; DESKTOP.steam.leave().catch(() => {}); } return; }
+    const mine = net.id && net.code && !net.local && net.addr === 'ws://' + location.host + '/clay-ws';
+    if (mine && STEAM.room !== net.code && !STEAM.busy) { STEAM.busy = true; STEAM.room = net.code; STEAM.role = 'host'; STEAM.code = ''; DESKTOP.steam.host(net.code).then(c => { if (STEAM.room === net.code) STEAM.code = c; }).catch(() => {}).then(() => { STEAM.busy = false; }); }
+  }, 1000);
+}
 if (invited) { $('code').value = invited.toUpperCase(); setTimeout(() => browse.open()); }
 async function begin() {
   playing = true; $('start').hidden = true; sound.wake();
@@ -5187,6 +5201,12 @@ async function begin() {
 function online(code) {
   const name = myName();
   net.server(null);
+  if (DESKTOP && STEAM.ok && code && /^S[0-9A-Z]{6,16}$/.test(code)) {   /* Steam 초대 코드: 로비에 들어가 방장을 찾은 뒤 내 PC 의 Steam 다리로 접속 */
+    store.set('clay-name', name); ui.say(''); begin(); ui.held('접속하는 중…');
+    DESKTOP.steam.join(code).then(r => { if (!playing) return; STEAM.role = 'guest'; STEAM.code = code; net.server('ws://' + location.host + '/steam-ws'); net.join(name, r.room); })
+      .catch(() => { game.leave(); ui.held(''); ui.start(T('Steam 방에 들어가지 못했어요')); });
+    return;
+  }
   if (DESKTOP && code) { const [h, c] = code.split(/\s+/); if (/[.:]/.test(h || '')) { if (!c || c.length !== 4) { $('code').focus(); return; } net.server(h.includes(':') ? h : h + ':' + DESKTOP.port); code = c; } }
   if (code !== null && code.length !== 4) { $('code').focus(); return; }
   store.set('clay-name', name); ui.say(''); net.join(name, code); begin();
@@ -5227,7 +5247,7 @@ for (const [k, n] of LANGS) { const s = document.createElement('span'); s.datase
 $('setBtn').addEventListener('click', () => { $('setBtn').blur(); menu.toggle(true); });
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
 $('copy').addEventListener('click', async () => {
-  $('copy').blur(); const url = DESKTOP ? (myAddr() + ' ' + net.code).trim() : location.origin + location.pathname + '#' + net.code;
+  $('copy').blur(); const url = invite();
   try { await navigator.clipboard.writeText(url); $('copy').textContent = '복사했어요'; } catch (e) { $('copy').textContent = url; }
   setTimeout(() => $('copy').textContent = DESKTOP ? T('초대 코드 복사') : '초대 링크 복사', 2500);
 });
