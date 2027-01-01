@@ -375,7 +375,7 @@ const World = (() => {
     if (skate) { const a = (p.ground ? ICE.acc : ICE.acc * .25) * top / RUN * dt, d = Math.exp(-dt * ICE.drag); p.vx = (p.vx + mx * a) * d; p.vz = (p.vz + mz * a) * d; const v = Math.hypot(p.vx, p.vz); if (v > ICE.max) { p.vx *= ICE.max / v; p.vz *= ICE.max / v; } }   // 얼음 위: 속도가 쌓이기만 한다
     else { p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; } p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
-    if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
+    if (p.ground && !goo) p.gooHop = 0; if (press && !p.ground && goo && sea - p.y < .5 && !p.gooHop) { p.vy = JUMP; p.sink = 0; p.gooHop = 1; }   /* 빠져나오는 점프는 땅을 밟기 전까지 한 번만 (연타로 버티기 막기) */   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
     if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1) * (p.hopK || 1), p.sink ? hop(p.sink + .1) : 0, cold ? hop(WATER.out) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다

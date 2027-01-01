@@ -734,7 +734,7 @@ const World = (() => {
     if (skate) { const a = (p.ground ? ICE.acc : ICE.acc * .25) * top / RUN * dt, d = Math.exp(-dt * ICE.drag); p.vx = (p.vx + mx * a) * d; p.vz = (p.vz + mz * a) * d; const v = Math.hypot(p.vx, p.vz); if (v > ICE.max) { p.vx *= ICE.max / v; p.vz *= ICE.max / v; } }   // 얼음 위: 속도가 쌓이기만 한다
     else { p.vx += (mx * top - p.vx) * k; p.vz += (mz * top - p.vz) * k; } p.kx *= fade; p.kz *= fade;
     if (p.sl > 0) { p.sl = Math.max(0, p.sl - dt); const v = SLIDE.slow + (SLIDE.fast - SLIDE.slow) * p.sl / SLIDE.time; p.vx = p.sx * v; p.vz = p.sz * v; if (!p.sl) p.rest = SLIDE.rest; }
-    if (press && !p.ground && goo && sea - p.y < .5) { p.vy = JUMP; p.sink = 0; }   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
+    if (p.ground && !goo) p.gooHop = 0; if (press && !p.ground && goo && sea - p.y < .5 && !p.gooHop) { p.vy = JUMP; p.sink = 0; p.gooHop = 1; }   /* 빠져나오는 점프는 땅을 밟기 전까지 한 번만 (연타로 버티기 막기) */   // 막 빠졌을 땐 뛰어서 빠져나올 수 있다
     if (press && p.ground) { p.vy = Math.max(JUMP * (SZ(p) > 1 ? 1.3 : 1) * (p.hopK || 1), p.sink ? hop(p.sink + .1) : 0, cold ? hop(WATER.out) : 0); p.ground = false; }   // 눈 속에서 뛰면 눈 위로 올라선다
     const bo = p.bt > 0 ? BOOST * Math.min(1, p.bt / .5) : 0; if (bo) p.bt -= dt;   // 가속패드가 밀어 주는 빠르기 (차츰 사라진다)
     const belt = p.ground && p.sl <= 0 ? beltUnder(space, p) : null;   // 도로 위에선 실려 간다
@@ -2066,7 +2066,7 @@ function frost() {
       const mer = []; for (let i = 0; i < 7; i++) { const u = -1.35 + i * .45; if (i % 2) continue; mer.push(box(.38, .45, .25, u, T + 1.22, -1.475), box(.38, .45, .25, u, T + 1.22, 1.475), box(.25, .45, .38, -1.475, T + 1.22, u), box(.25, .45, .38, 1.475, T + 1.22, u)); }
       const rail = [box(3.2, .7, .25, 0, T + .65, -1.475), box(3.2, .7, .25, 0, T + .65, 1.475), box(.25, .7, 2.7, -1.475, T + .65, 0), box(.25, .7, 2.7, 1.475, T + .65, 0)];
       const rungs = [box(.07, T + .3, .07, -.3, (T + .3) / 2, 1.2), box(.07, T + .3, .07, .3, (T + .3) / 2, 1.2)]; for (let y = .3; y < T + .2; y += .36) rungs.push(box(.6, .06, .07, 0, y, 1.2));
-      const band = []; for (const y of [.15, 2.2, 4.1]) band.push(box(3.3, .14, 3.3, 0, y, 0));
+      const band = [box(2.6, .14, 2.6, 0, .15, 0)]; for (const y of [2.29, 4.1]) band.push(box(3.34, .14, .14, 0, y, 1.6), box(3.34, .14, .14, 0, y, -1.6), box(.14, .14, 3.06, 1.6, y, 0), box(.14, .14, 3.06, -1.6, y, 0));   /* 안쪽 층은 없애고 바닥과 바깥 띠만 */
       return { itwall: many([...ice, ...rail, ...mer]), itfloor: many([box(3.2, .3, 2.1, 0, T + .15, -.55), box(1.15, .3, 1.1, -1.025, T + .15, 1.05), box(1.15, .3, 1.1, 1.025, T + .15, 1.05)]), itladder: many(rungs), itband: many(band), itcap: many(mer.map(g => g.clone().scale(1.08, .25, 1.08).translate(0, T * .75 + 1.175, 0))) }; })(),
     // 대형 크리스마스 트리: 층층이 쌓은 각진 잎, 빨간·금색 방울, 빛나는 꼬마전구, 꼭대기 별, 밑에 선물 상자
     ...(() => { const tiers = [[1, 2, 2.2], [2.25, 1.7, 2], [3.4, 1.35, 1.8], [4.45, 1, 1.55], [5.4, .65, 1.4]], on = (j, t, a, out = .06) => { const [b, r, h] = tiers[j], x0 = Math.cos(a), z0 = Math.sin(a), s = Math.PI * 2 / 9, th = ((Math.atan2(x0, z0) % s) + s) % s, rr = r * (1 - t) * Math.cos(s / 2) / Math.cos(th - s / 2) + out; return [x0 * rr, b + t * h, z0 * rr]; };   /* 9각 잎의 면 위에 정확히 붙인다 */
@@ -2122,7 +2122,7 @@ function city() {
     roof: many([box(3.2, .26, 3.2, 0, 5.93, 0), ...[0, 1, 2, 3].map(r => box(3.1, .09, 3.1, 0, 1.425 + r * 1.05, 0)), box(.7, .5, .7, .65, 6.31, -.6), box(.5, .32, .5, -.1, 6.22, -.7), cyl(.36, .36, .62, 6, -.6, 6.61, .55), cyl(.05, .4, .2, 6, -.6, 7.02, .55), ...[[-.85, .3], [-.35, .3], [-.85, .8], [-.35, .8]].map(([x, z]) => box(.06, .3, .06, x, 6.21, z)), cyl(.025, .025, 1.3, 4, .9, 6.7, .8)]),
     rubble, rebar,
     drum: many([cyl(.45, .45, 1.2, 8, 0, .6, 0)]), hoops: many([torus(.3, .46, .04), torus(.9, .46, .04), cyl(.4, .4, .02, 8, 0, 1.205, 0)]),
-    pipe: many([cyl(.72, .72, 3, 10, 0, .7, 0, Math.PI / 2)]), rims: many([rim(1.5), rim(-1.5)]),
+    pipe: many([(() => { const g = new THREE.CylinderGeometry(.72, .72, 3, 10, 1, true).toNonIndexed(); g.rotateX(Math.PI / 2); g.translate(0, .7, 0); return g; })(), (() => { const g = new THREE.CylinderGeometry(.655, .655, 3, 10, 1, true).toNonIndexed(); g.scale(-1, 1, 1); g.rotateX(Math.PI / 2); g.translate(0, .7, 0); return g; })()]),   /* 양끝이 뚫린 관: 바깥벽과 안쪽벽 */ rims: many([rim(1.5), rim(-1.5)]),
     pole: many([cyl(.08, .12, 4.6, 7, 0, 2.3, 0), box(.1, .1, .95, 0, 4.5, .45), box(.34, .16, .5, 0, 4.42, .9)]), glow: many([box(.26, .03, .4, 0, 4.33, .9)])
   };
 }
@@ -3644,7 +3644,7 @@ const net = (() => {
         const o = all[turnIdx++ % all.length], m = o.man; if (!m.group.visible) continue;
         const dx = m.x - cp.x, dy = m.y + 1 - cp.y, dz = m.z - cp.z, d = Math.hypot(dx, dy, dz), seen = d < 2.5 || -(dx * e[8] + dy * e[9] + dz * e[10]) > d * .45, near = d * (.3 + camera.fov / 110);
         const every = !seen ? 8 : near < 9 ? 1 : near < 18 ? 2 : 3; if (frameN - (o.shaped || 0) < every) continue;
-        m.body.CELL = near < (quality.level > 1 ? 4 : 9) ? .038 : .055; o.shaped = frameN; refresh(m); if (performance.now() > until) break;
+        m.body.CELL = near < (quality.level > 1 ? 4 : 9) ? .038 : near < 18 ? .055 : .07;   /* 아주 먼 사람은 더 성기게 */ o.shaped = frameN; refresh(m); if (performance.now() > until) break;
       }
     }
   };
@@ -3734,12 +3734,15 @@ const scenery = (() => {
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3)); lg.setIndex(idx); lg.computeVertexNormals();
       const land = new THREE.Mesh(lg, new THREE.MeshLambertMaterial({ vertexColors: true })); land.frustumCulled = false; g.add(land);
       // 빽빽한 숲: 둥근 나무가 겹겹이, 산비탈은 나무가 자라는 높이까지. 화질이 낮으면 그리는 수를 줄인다
-      const T = 3400, crown = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshLambertMaterial({ color: 0xffffff }), T * 2);
+      const T = 3400, crown = { list: [], setMatrixAt(n, m) { this.list[n] = [m.clone()]; }, setColorAt(n, c) { this.list[n].push(c.clone()); } };   /* 먼저 모아 두고 아래에서 방향별로 나눠 그린다 */
       const leaf = ['#3f9a2e', '#4aa836', '#56b83e', '#358a28', '#62c246', '#2e7f24', '#6fcf4e']; let n = 0;
       for (let i = 0, tries = 0; i < T && tries < T * 4; tries++) { const r = Math.sqrt(hash(tries, 91)) * M1 * .92, t = hash(tries, 92) * Math.PI * 2, x = Math.sin(t) * r, z = Math.cos(t) * r, y = floor(x, z) + peak(t, r); if (y > TL - hash(tries, 98) * 8) continue; i++;
         const sz = (3 + hash(tries, 93) * 2.4) * (1 + Math.max(0, r - 120) / 160);
         for (let b = 0; b < 2; b++) { const ox = b ? (hash(tries, 94) - .5) * sz * .8 : 0, oz = b ? (hash(tries, 95) - .5) * sz * .8 : 0, rr = sz * (b ? .68 : 1); m4.compose(v3.set(x + ox, y + sz * (.85 + b * .75), z + oz), q4.identity(), sc.set(rr, rr * (.85 + hash(tries, 96) * .3), rr)); crown.setMatrixAt(n, m4); crown.setColorAt(n++, c.set(leaf[(hash(tries, 99 + b) * leaf.length) | 0]).multiplyScalar((b ? 1.06 : .86) * (.92 + hash(tries, 97) * .14))); } }
-      const full = n; crown.count = n; crown.frustumCulled = false; crown.castShadow = false; crown.onBeforeRender = () => { crown.count = Math.floor(full * [1, .75, .5, .32][quality.level] / 2) * 2; }; g.add(crown); }
+      { const SEC = 12, geo0 = new THREE.IcosahedronGeometry(1, 1), geoFar = new THREE.IcosahedronGeometry(1, 0), mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), RINGS = [0, 48, 70, 95, 130, 1e9], bins = Array.from({ length: SEC * 5 }, () => []), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), q3 = new THREE.Quaternion();
+        for (const e of crown.list) { e[0].decompose(p3, q3, s3); const rr = Math.hypot(p3.x, p3.z), ring = RINGS.findIndex((v, i) => rr >= v && rr < RINGS[i + 1]); bins[ring * SEC + Math.floor(((Math.atan2(p3.x, p3.z) / (Math.PI * 2)) + 1) * SEC) % SEC].push(e); }   /* 방향 x 거리로 나눠 경계구가 작게 */
+        for (const [bi, b] of bins.entries()) { if (!b.length) continue; const geo = (bi >= SEC * 3 ? geoFar : geo0).clone(),   /* 멀리 있는 나무는 더 각지게 */ m = new THREE.InstancedMesh(geo, mat, b.length), box = new THREE.Box3(); b.forEach(([mm, cc], i) => { m.setMatrixAt(i, mm); m.setColorAt(i, cc); mm.decompose(p3, q3, s3); box.expandByPoint(p3.clone().addScalar(-s3.x)); box.expandByPoint(p3.clone().addScalar(s3.x)); }); geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingBox = box;   /* 구역마다 따로: 화면 밖 구역은 안 그린다 */
+          const full = b.length; m.frustumCulled = true; m.castShadow = false; m.onBeforeRender = () => { m.count = Math.floor(full * [1, .75, .5, .32][quality.level]); }; g.add(m); } } }
     scene.add(g); return g;
   }
   // 각진 면을 모아 한 덩어리로: 면마다 밝기를 조금씩 달리한다
@@ -4544,7 +4547,7 @@ const hands = (() => {
 
 // ---------- 그리기 ----------
 const who0 = () => { const o = !me.alive && game.spy && net.manOf(game.watch); return o && o.alive ? o : me; };
-let odd = false, eyeNow = World.EYE, tilt = 0, stepOff = 0, stepY = null, stepG = false;
+let odd = 0, eyeNow = World.EYE, tilt = 0, stepOff = 0, stepY = null, stepG = false;
 function draw(dt) {
   { const b = game.body, w = who0(); let inside = false; for (const o of space.objs.values()) if (o.k === 8 && Math.abs(w.x - o.x) < 1.05 && Math.abs(w.z - o.z) < 1.05 && w.y < o.y + 1.3 && w.y > o.y - 1.7) { inside = true; break; } blocks.wild.see(inside); }
   { const t = performance.now(), left = (game.tripT || 0) - t, el = renderer.domElement; if (left > 0) { const k = Math.min(1, left / 800); el.style.filter = `hue-rotate(${(t * .25) % 360}deg) saturate(${1 + 1.4 * k})`; game.tripOn = true; } else if (game.tripOn) { el.style.filter = ''; game.tripOn = false; } }
@@ -4552,8 +4555,8 @@ function draw(dt) {
   recoil *= Math.exp(-dt * 12); shake *= Math.exp(-dt * 9); flash -= dt; zoomNow += (zoom - zoomNow) * (1 - Math.exp(-dt * 14)); if (zoom === 0 && zoomNow < .3) zoomNow = 0;
     // 칸과 칸 사이를 이어서, 모니터 주사율과 상관없이 매끄럽게 움직인다
   const real = [me.x, me.y, me.z], far = Math.hypot(me.x - prev.x, me.y - prev.y, me.z - prev.z) > 1, k = far ? 1 : Math.min(1, acc / DT);
-  const mine = !win.on && me.alive && zoomNow === 0 && playing; me.body.CELL = mine ? .055 : .032;   // 1인칭에선 그림자만 보이므로 성기게
-  if (!mine || (odd = !odd)) refresh(me);
+  const mine = !win.on && me.alive && zoomNow === 0 && playing; me.body.CELL = mine ? .07 : .032;   // 1인칭에선 그림자만 보이므로 성기게
+  if (!mine || (odd = (odd + 1) % 3) === 0) refresh(me);   /* 1인칭일 땐 세 프레임에 한 번만 */
   me.x = lerp(prev.x, me.x, k); me.y = lerp(prev.y, me.y, k); me.z = lerp(prev.z, me.z, k);
   place(me, dt); net.draw(dt); if (win.on) for (const o of net.others()) o.man.tag.visible = false;
   const other = !me.alive && net.manOf(game.watch), who = other && other.alive ? other : me, spy = !win.on && who !== me && game.spy;
