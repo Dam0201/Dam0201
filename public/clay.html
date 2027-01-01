@@ -430,7 +430,7 @@ const World = (() => {
   // 재질: 무기마다 다르게 듣는다 (clay 점토, stone 돌, wood 나무, grass 풀, shroom 버섯, metal 쇠, barrel 드럼통, ice 얼음, snow 눈)
   ['clay', 'clay', 'clay', 'clay', 'clay', 'metal', 'metal', 'stone', 'grass', 'wood', 'wood', 'wood', 'grass', 'shroom', 'stone', 'metal', 'stone', 'stone', 'barrel', 'metal', 'metal', 'ice', 'ice', 'ice', 'snow', 'wood', 'snow', 'ice', 'snow', 'cake', 'cake', 'cake', 'sugar', 'choco', 'candy', 'cookie', 'jelly', 'cake', 'wood', 'snow', 'ice', 'wood', 'stone', 'snow'].forEach((m, i) => { PIECES[i].mat = m; });
   const ICETOWER = { top: 5.9, door: 2.2 };   // 꼭대기 발판 높이, 문 높이
-  const ICE = { acc: 8, max: 17, drag: .35 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
+  const ICE = { acc: 11, max: 12, drag: 1.5 }, SINK = .45;   // 얼음 위: 누르는 쪽으로 계속 빨라지고(끝없이 가까이) 거의 안 멈춘다, 눈에 꺼지는 빠르기
   const COLD = { full: 30, from: .3, hit: 20, gap: [3200, 1500], first: 1200, warm: 3.6, thaw: 4 };   // 설산 추위: 다 얼기까지(초), 이만큼 얼면 다치기 시작, 다 얼었을 때 초당 데미지, 모닥불 온기 반지름, 다 녹기까지(초)
   const TRAP = { r: 1.6, dmg: 15, gap: 1700, bite: 380, push: 9, up: 5 };   // 파리지옥: 닿는 거리, 데미지, 다시 물기까지, 입을 다무는 때(ms)
   const BELT = 1.8, CAR = { speed: 7, dmg: 35, push: 13, up: 6, wait: 1200, len: 3 };   // 도로가 실어 나르는 빠르기, 자동차
@@ -2611,16 +2611,17 @@ const shots = (() => {
 // 파리지옥: 숲 조각. 전투 중 가까이 오면 그쪽으로 고개를 돌려 덥석 문다
 const traps = (() => {
   const M = (c, side) => new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: 6, side: side || THREE.FrontSide });
-  const MAT = { leaf: M(0x3f9a34), stem: M(0x4aa83c), lobe: M(0x5cbf3e), rim: M(0x2f7f28), mouth: M(0x9fd65a, THREE.BackSide), tooth: M(0xe9f5c8), bulb: M(0x52ad3d), eye: new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60 }), pupil: new THREE.MeshPhongMaterial({ color: 0x1c1c22, shininess: 90, specular: 0x888888 }), shine: new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek: new THREE.MeshBasicMaterial({ color: 0xff9db0, transparent: true, opacity: .85 }), petal: M(0x8fd06a), heart: M(0xc9e86a) };
+  const MAT = { leaf: M(0x3f9a34), stem: M(0x4aa83c), lobe: M(0x5cbf3e), rim: M(0x2f7f28), mouth: M(0x9fd65a, THREE.BackSide), tooth: M(0x7fd64e), bulb: M(0x52ad3d), eye: new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60 }), pupil: new THREE.MeshPhongMaterial({ color: 0x1c1c22, shininess: 90, specular: 0x888888 }), shine: new THREE.MeshBasicMaterial({ color: 0xffffff }), cheek: new THREE.MeshBasicMaterial({ color: 0xff9db0, transparent: true, opacity: .85 }), petal: M(0x8fd06a), heart: M(0xc9e86a) };
   const R = .46, L = 1.1, OPEN = .72, SIZE = .72, state = new Map();   // 원래 크기의 72%
   const merge = list => { const pos = []; for (const g of list) pos.push(...(g.index ? g.toNonIndexed() : g).attributes.position.array); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
   const dome = new THREE.SphereGeometry(R, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .36, L).translate(0, 0, R * L);   // 뒤쪽 끝이 경첩
-  const lip = new THREE.TorusGeometry(R, .05, 5, 18, Math.PI * 1.6).rotateX(Math.PI / 2).rotateY(Math.PI * .2 - Math.PI / 2).scale(1, 1, L).translate(0, 0, R * L);
-  const teeth = (dn, off) => { const out = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), m = new THREE.Matrix4(), v = new THREE.Vector3();
-    for (let i = 0; i < 2; i++) { const a = -.32 + i * .64; v.set(Math.sin(a), dn, Math.cos(a) * L).normalize(); q.setFromUnitVectors(up, v);
-      const g = new THREE.ConeGeometry(.05, .12, 8).translate(0, .06, 0); m.compose(new THREE.Vector3(Math.sin(a) * R, 0, R * L + Math.cos(a) * R * L), q, new THREE.Vector3(1, 1, 1)); out.push(g.applyMatrix4(m)); }
+  const rimAt = th => new THREE.Vector3(Math.sin(th) * R, 0, R * L + Math.cos(th) * R * L);   /* 입 둘레 타원: 0이 앞, PI가 경첩 */
+  const lip = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => rimAt(i / 40 * Math.PI * 2)), true), 64, .05, 6, true);   /* 끊김 없이 한 바퀴 */
+  const teeth = () => { const out = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), m = new THREE.Matrix4(), v = new THREE.Vector3(), N = 17;   /* 입 둘레에 뾰족한 초록 가시 이빨 */
+    for (let i = 0; i < N; i++) { const th = -2.35 + i / (N - 1) * 4.7, h = .2 + (1 - Math.abs(th) / 2.35) * .09; v.set(Math.sin(th) * L, -.38, Math.cos(th)).normalize(); q.setFromUnitVectors(up, v);
+      const g = new THREE.ConeGeometry(.028, h, 5).translate(0, h / 2, 0); m.compose(rimAt(th), q, new THREE.Vector3(1, 1, 1)); out.push(g.applyMatrix4(m)); }
     return merge(out); };
-  const G = { dome, lip, tUp: teeth(-.45, 0), tLo: teeth(-.45, .5),
+  const G = { dome, lip, teeth: teeth(),
     stem: new THREE.CylinderGeometry(.075, .12, .8, 6).translate(0, .4, 0),
     bulb: new THREE.IcosahedronGeometry(.34, 0).scale(1, .75, 1).translate(0, .2, 0),
     leaves: merge(Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2 + .3, g = new THREE.IcosahedronGeometry(.3, 1).scale(.6, .12, 1.05); g.rotateX(-.35); g.translate(0, .08, .5); g.rotateY(a); return g; })),
@@ -2633,8 +2634,8 @@ const traps = (() => {
     g.add(mesh(G.leaves, MAT.leaf), mesh(G.bulb, MAT.bulb));
     for (const [a, t] of [[2.2, .5], [-2.4, -.45]]) { const b = new THREE.Group(); b.add(mesh(G.bud, MAT.stem), mesh(G.petals, MAT.petal), mesh(G.heart, MAT.heart)); b.position.set(Math.sin(a) * .25, .15, Math.cos(a) * .25); b.rotation.set(t * .6, a, t); g.add(b); }
     neck.position.y = .3; neck.add(mesh(G.stem, MAT.stem)); head.position.y = .95; head.rotation.x = -.3; neck.add(head); yawG.add(neck); g.add(yawG);
-    up.add(mesh(G.dome, MAT.lobe), mesh(G.dome, MAT.mouth), mesh(G.lip, MAT.rim));
-    lo.rotation.z = Math.PI; const loIn = new THREE.Group(); loIn.add(mesh(G.dome, MAT.lobe), mesh(G.dome, MAT.mouth), mesh(G.lip, MAT.rim)); lo.add(loIn); lo.add(mesh(G.tLo, MAT.tooth));
+    up.add(mesh(G.dome, MAT.lobe), mesh(G.dome, MAT.mouth), mesh(G.lip, MAT.rim), mesh(G.teeth, MAT.tooth));
+    lo.rotation.z = Math.PI; const loIn = new THREE.Group(); loIn.add(mesh(G.dome, MAT.lobe), mesh(G.dome, MAT.mouth), mesh(G.lip, MAT.rim), mesh(G.teeth, MAT.tooth)); lo.add(loIn);
     head.position.z = -.04; head.add(up, lo); up.rotation.x = -OPEN; lo.rotation.x = OPEN * .6;
     g.userData = { yawG, neck, up, lo }; return g;
   }
@@ -3272,14 +3273,15 @@ function place(m, dt) {
 function hatModel(k) {
   const g = new THREE.Group(), add = (geo, c, x, y, z, rx = 0, rz = 0, side) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: .55, flatShading: false, side: side ? THREE.DoubleSide : THREE.FrontSide })); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m; };
   const dome = (r, c, y, sy = 1) => { const m = add(new THREE.SphereGeometry(r, 26, 14, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, y, 0); m.scale.y = sy; return m; };
-  if (k === 'cone') { add(new THREE.ConeGeometry(.13, .34, 18), 0xff5c8a, .025, .34, -.01, 0, -.16); add(new THREE.CylinderGeometry(.094, .107, .05, 24), 0xffd83d, .02, .29, -.01, 0, -.16); add(new THREE.IcosahedronGeometry(.048, 3), 0xffd83d, .055, .515, -.01); }
+  if (k === 'cone') { add(new THREE.ConeGeometry(.16, .42, 18), 0xff5c8a, .028, .38, -.01, 0, -.16); add(new THREE.CylinderGeometry(.152, .165, .045, 24), 0xffd83d, .0, .19, -.01, 0, -.16); add(new THREE.IcosahedronGeometry(.05, 3), 0xffd83d, .062, .6, -.01); }   /* 머리에 얹힌 고깔: 노란 띠는 밑동에 */
   if (k === 'cap') { dome(.232, 0xd9443e, .03, .92); add(new THREE.CylinderGeometry(.16, .16, .02, 24), 0xb8302b, 0, .075, .19, .14).scale.set(1, 1, .8); add(new THREE.IcosahedronGeometry(.025, 3), 0xb8302b, 0, .245, 0); }
   if (k === 'beanie') { dome(.238, 0x2bb3a3, .07, 1.05); add(new THREE.CylinderGeometry(.24, .242, .075, 24), 0x1f8a7d, 0, .085, 0); add(new THREE.IcosahedronGeometry(.07, 3), 0xf4f4f6, 0, .33, 0); }
   if (k === 'santa') { add(new THREE.CylinderGeometry(.236, .238, .075, 24), 0xf4f4f6, 0, .085, 0); add(new THREE.ConeGeometry(.205, .38, 18), 0xd62f2f, 0, .3, -.03, -.38); add(new THREE.IcosahedronGeometry(.062, 3), 0xf4f4f6, 0, .47, -.1); }
   if (k === 'tophat') { add(new THREE.CylinderGeometry(.25, .25, .022, 24), 0x232327, 0, .16, 0); add(new THREE.CylinderGeometry(.15, .156, .3, 24), 0x232327, 0, .31, 0); add(new THREE.CylinderGeometry(.158, .158, .05, 24), 0xb8262f, 0, .195, 0); }
   const glow = (geo, c, x, y, z) => { const m = add(geo, c, x, y, z); m.material.emissive.setHex(c); m.material.emissiveIntensity = .7; return m; };
   if (k === 'mohawk') {   // 머리 한가운데를 앞에서 뒤로 세운 뾰족한 머리
-    for (let i = 0; i < 7; i++) { const a = -.5 + i * .33, r = .19, h = .3 - Math.abs(i - 2.5) * .025; const m = add(new THREE.ConeGeometry(.085, h, 18), i % 2 ? 0x1b1b1f : 0x2a2a30, 0, r * Math.cos(a) + h * .4 * Math.cos(a), r * Math.sin(-a) + h * .4 * Math.sin(-a), -a); m.scale.set(.32, 1, 1); }
+    for (let i = 0; i < 7; i++) { const a = -.5 + i * .33, r = .19, h = .3 - Math.abs(i - 2.5) * .025; const m = add(new THREE.ConeGeometry(.085, h, 18), i % 2 ? 0x1b1b1f : 0x2a2a30, 0, r * Math.cos(a) + h * .4 * Math.cos(a), r * Math.sin(-a) + h * .4 * Math.sin(-a), -a); m.scale.set(.62, 1, 1); }
+    add(new THREE.SphereGeometry(.215, 20, 10, 0, Math.PI * 2, 0, 1.2), 0x232328, 0, .02, -.01).scale.set(.3, 1, 1);   /* 뒤에서 봐도 가는 줄이 아니라 머리 가운데에 두툼하게 */
   }
   if (k === 'alien') {   // 머리띠에 달린 더듬이 두 개, 끝에서 초록 불빛
     add(new THREE.CylinderGeometry(.224, .224, .045, 24, 1, true), 0x55c24a, 0, .11, -.01, -.12, 0, true);
@@ -3287,8 +3289,8 @@ function hatModel(k) {
   }
   if (k === 'fox') {   // 얼굴을 덮는 하얀 여우 가면
     add(new THREE.SphereGeometry(.236, 26, 14, 0, Math.PI, .3, 2.3), 0xfaf6ee, 0, .005, 0, 0, 0, true).scale.set(1, 1, 1.04);
-    add(new THREE.ConeGeometry(.085, .15, 18), 0xfaf6ee, 0, -.045, .29, Math.PI / 2);
-    add(new THREE.IcosahedronGeometry(.026, 3), 0x26221f, 0, -.045, .365);
+    add(new THREE.ConeGeometry(.095, .12, 18), 0xfaf6ee, 0, -.04, .275, Math.PI / 2).scale.set(1.15, 1, .7);   /* 짧고 납작한 주둥이 */
+    add(new THREE.IcosahedronGeometry(.024, 3), 0x26221f, 0, -.04, .338);
     for (const s of [-1, 1]) {
       add(new THREE.ConeGeometry(.075, .17, 18), 0xfaf6ee, s * .12, .25, .06, 0, -s * .3);
       add(new THREE.ConeGeometry(.042, .11, 18), 0xd8303a, s * .123, .235, .09, 0, -s * .3);
@@ -3302,8 +3304,8 @@ function hatModel(k) {
     metal(add(new THREE.CylinderGeometry(.246, .238, .3, 24, 1, true), 0xd3d8df, 0, .015, 0, 0, 0, true));
     metal(add(new THREE.SphereGeometry(.246, 26, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0xd3d8df, 0, .165, 0)).scale.y = .62;
     metal(add(new THREE.BoxGeometry(.035, .36, .03), 0xbcc2cb, 0, .1, .238, -.08));
-    add(new THREE.BoxGeometry(.32, .03, .03), 0x15161a, 0, .035, .236);
-    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) add(new THREE.BoxGeometry(.016, .016, .02), 0x15161a, s * (.06 + i * .035), -.06, .232);
+    add(new THREE.CylinderGeometry(.249, .249, .03, 24, 1, true, -.72, 1.44), 0x15161a, 0, .035, 0, 0, 0, true);   /* 눈 틈: 투구 곡면에 딱 붙게 */
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const x = s * (.06 + i * .035); add(new THREE.BoxGeometry(.016, .016, .01), 0x15161a, x, -.06, Math.sqrt(.244 * .244 - x * x)).rotation.y = Math.asin(x / .244); }
     for (let i = 0; i < 6; i++) add(new THREE.IcosahedronGeometry(.085 - i * .006, 3), i % 2 ? 0xb8262f : 0xd63a3f, 0, .34 + i * .02 - i * i * .009, .08 - i * .075).scale.set(.55, 1.15, 1.4);
   }
   if (k === 'crown') {
@@ -3970,7 +3972,7 @@ const scenery = (() => {
       skyMat.uniforms.top.value.set(th.sky[0]); skyMat.uniforms.low.value.set(th.sky[1]); skyMat.uniforms.sun.value.set(th.sky[2]); scene.background.set(th.sky[1]); haze.color.set(th.sky[1]); };
     // 멀리 떠 있는 섬들: 숲, 도시, 설산, 캔디
     const isles = [[.3, 62, -2, 11, '#6fae4a', 'tree'], [1.9, 68, 6, 10, '#8b93a3', 'tower'], [3.5, 64, 1, 12, '#f2f5f9', 'peak'], [5.0, 60, 8, 9, '#ffa8d0', 'pop']];
-    for (const [a, d, y, s, top, kind] of isles) { const x = Math.sin(a) * d, z = Math.cos(a) * d; put(rot(new THREE.ConeGeometry(s, s * 1.4, 9, 2), Math.PI, 0), x, y - s * .7, z, a, 1, 1, 1, '#8c7f6c', .25, .14, a * 10 | 0); put(new THREE.CylinderGeometry(s * 1.02, s, .6, 12, 1), x, y + .1, z, a, 1, 1, 1, top, .14);
+    for (const [a, d, y, s, top, kind] of isles) { const x = Math.sin(a) * d, z = Math.cos(a) * d; put(rot(new THREE.ConeGeometry(s, s * 1.4, 9, 2), Math.PI, 0), x, y - s * .7 - .35, z, a, 1, 1, 1, '#8c7f6c', .25, .14, a * 10 | 0); put(new THREE.CylinderGeometry(s * 1.1, s * 1.07, 1.1, 12, 1), x, y - .15, z, a, 1, 1, 1, top, .1);   /* 윗판을 두껍고 넓게 덮어 바위와의 틈을 없앤다 */
       for (let k = 0; k < 6; k++) { const b = k / 6 * Math.PI * 2 + a, q = s * (.25 + hash(k, a * 7) * .5), px = x + Math.sin(b) * q, pz = z + Math.cos(b) * q, h = 1.3 + hash(k, a * 9) * 1.3;
         if (kind === 'tree') { put(new THREE.CylinderGeometry(.3, .35, 1.6, 5), px, y + 1.2, pz, 0, 1, 1, 1, '#6b4a2b', .1); put(new THREE.ConeGeometry(1.6, 3 * h, 6), px, y + 2 + 1.5 * h, pz, b, 1, 1, 1, '#3f8f3a', .2, .1, k); }
         else if (kind === 'tower') put(new THREE.BoxGeometry(2.2, 3 * h + 1, 2.2), px, y + 1.5 * h + .9, pz, b, 1, 1, 1, k % 2 ? '#c9ccd6' : '#9aa1b3', .12);
@@ -5023,7 +5025,7 @@ $('copy').addEventListener('click', async () => {
 if (/\/clay\.html$/.test(location.pathname)) $('home').hidden = false;
 game.pitch = .15; net.probe(); animate(me, 0);
 requestAnimationFrame(frame);
-window.__room = { begin() { playing = true; }, dress, World, gunModel, scene, camera, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
+window.__room = { begin() { playing = true; }, dress, traps, scenery, makeMan, animate, refresh, place, fitWear, World, gunModel, scene, camera, ui, steady, sound, quality, fx, shots, zones, pets, strike, loose, fire(v) { fireHeld = v; }, renderer, draw, step(n) { for (let i = 0; i < n; i++) tick(); draw(n * DT); }, me, net, keys, game, blocks, items, aim, act, choose, press, alt(v) { altHeld = v; }, hold(v) { fireHeld = v; }, look(y, p) { yaw = y; game.pitch = p; }, zoom(z) { zoom = zoomNow = z; } };
 // 대기실 위쪽 표시: 방장이 누르면 시작
 $('wait').addEventListener('click', () => { if (game.name === 'lobby' && net.host) { net.send({ t: 'start' }); lock(); } });
 
