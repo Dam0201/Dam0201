@@ -623,7 +623,8 @@ const World = (() => {
     if (PIECES[o.k].car && !roadAt(space, o.x, o.z, o.y)) return '자동차는 도로 위에만';
     if (PIECES[o.k].lake && o.y > .01) return PIECES[o.k].crack ? '금간 얼음은 바닥에만' : '초코 호수는 바닥에만';
     if (boxes.some(b => people.some(p => over(b, bodyBox(p))))) return '사람이 있어요';
-    if (boxes.some(b => seatsOf(space).some(([x, z]) => over(b, [x - 1.25, 0, z - 1.25, x + 1.25, 3, z + 1.25])))) return '시작 자리예요';
+    const hull = boxes.reduce((h, b) => [Math.min(h[0], b[0]), Math.min(h[1], b[1]), Math.min(h[2], b[2]), Math.max(h[3], b[3]), Math.max(h[4], b[4]), Math.max(h[5], b[5])], [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);   /* 속이 빈 조각(얼음탑 등)으로 시작 자리를 감싸 가두지 못하게 전체 둘레로 본다 */
+    if (seatsOf(space).some(([x, z]) => over(hull, [x - 1.25, 0, z - 1.25, x + 1.25, 8, z + 1.25]))) return '시작 자리예요';
     return '';
   }
 
