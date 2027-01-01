@@ -3576,7 +3576,7 @@ function paintTop(m) {
 // 승리 모션: 몸의 관절을 직접 정한다. 팔은 [팔꿈치 바깥, 위, 앞, 손 바깥, 위, 앞] (어깨 높이 기준)
 const REST = [.285, -.22, 0, .337, -.454, .03];
 function emotePose(m) {
-  const e = m.emote, t = Math.max(0, e.t), q = m.parts, put = (i, x, y, z) => { q[i][0] = x; q[i][1] = y; q[i][2] = z; };
+  const e = m.emote, t = Math.max(0, e.t), q = m.parts, old = q.map(p => p.slice()), put = (i, x, y, z) => { q[i][0] = x; q[i][1] = y; q[i][2] = z; };
   const sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
   e.fl = 0; e.up = 0; e.rot = 0;
   let hip = .765, sway = 0, lean = .02, tilt = 0, arm = () => REST, foot = s => [.09, .095, 0];
@@ -3613,6 +3613,9 @@ function emotePose(m) {
     const Ax = X(.088) + sway, Fx = X(f[0]), dy = f[1] - hip, df = f[2], l = Math.hypot(dy, df) || .01, d = Math.min(LEG * 2 - .001, l), bb = Math.sqrt(LEG * LEG - d * d / 4);
     put(fi, Fx, f[1], f[2]); put(ki, (Ax + Fx) / 2, hip + dy / 2 + bb * df / l, df / 2 - bb * dy / l);
   }
+  /* 자세가 바뀌는 순간 관절이 한 프레임에 튀지 않게, 목표 자세를 빠르게 따라가게 한다 (처음엔 원래 자세에서 이어진다) */
+  const dt = e.lt === undefined ? .02 : e.t - e.lt; e.lt = e.t;
+  if (dt > 0) { const a = 1 - Math.exp(-Math.min(dt, .1) * 15); for (let i = 0; i < q.length; i++) for (let k = 0; k < 3; k++) q[i][k] = old[i][k] + (q[i][k] - old[i][k]) * a; }
 }
 
 // ---------- 접속 (위치는 각자 보내고, 공격·잡기·건설·승패는 서버가 정한다) ----------
