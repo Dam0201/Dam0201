@@ -340,13 +340,13 @@ const WORDS = [
   // 무기
   ['칼', 'Knife', 'ナイフ'], ['빠르고 아픈 근접 무기', 'Fast, painful melee weapon', '速くて痛い近接武器'], ['일본도', 'Katana', '日本刀'], ['길고 한 방이 아픈 칼', 'Long blade with a heavy hit', '長くて一撃が重い刀'],
   ['야구 방망이', 'Baseball bat', 'バット'], ['앞에 있는 모두를 멀리 날려요. 맵 밖으로도!', 'Sends everyone in front flying. Even off the map!', '前の全員を遠くへ飛ばす。マップの外へも!'],
-  ['울버린 발톱', 'Claws', 'クロー'], ['누르고 있으면 마구 할퀴고, 벽도 빨리 타요', 'Hold to slash wildly, and climb walls fast', '押し続けると連続で引っかき、壁も速く登れる'],
+  ['강철 발톱', 'Steel claws', '鋼鉄のクロー'], ['누르고 있으면 마구 할퀴고, 벽도 빨리 타요', 'Hold to slash wildly, and climb walls fast', '押し続けると連続で引っかき、壁も速く登れる'],
   ['전기톱', 'Chainsaw', 'チェーンソー'], ['대고 있으면 계속 갈려요. 건설물도 금방 부숴요', 'Keeps grinding while held against. Wrecks builds fast', '当て続けると削り続ける。建物もすぐ壊す'],
   ['러버덕', 'Rubber duck', 'ラバーダック'], ['약하지만 엄청나게 빨라요. 꽥꽥꽥꽥', 'Weak but super fast. Quack quack quack', '弱いけど超速い。ガーガーガー'],
   ['방패', 'Shield', '盾'], ['앞에서 오는 공격을 막아요. 좌클릭은 방패치기', 'Blocks attacks from the front. Left-click to bash', '前からの攻撃を防ぐ。左クリックでシールドバッシュ'],
   ['총검', 'Bayonet', '銃剣'], ['좌클릭 사격, 우클릭 찌르기', 'Left-click shoot, right-click stab', '左クリックで射撃、右クリックで突き'], ['권총', 'Pistol', 'ピストル'], ['무난하고 정확해요', 'Reliable and accurate', '扱いやすく正確'],
   ['쌍권총', 'Dual pistols', '二丁拳銃'], ['두 손으로 번갈아 쏴요', 'Fires from both hands in turn', '両手で交互に撃つ'], ['기관총', 'Machine gun', 'マシンガン'], ['누르고 있으면 계속 나가요', 'Hold to keep firing', '押し続けると連射'],
-  ['벡터', 'Vector', 'ベクター'], ['엄청난 연사. 대신 금방 부서져요', 'Insane fire rate, but breaks fast', 'すごい連射。そのかわりすぐ壊れる'], ['소총', 'Rifle', 'ライフル'], ['멀리서도 정확한 연사총', 'Automatic that stays accurate at range', '遠くでも正確な連射銃'],
+  ['속사총', 'Rapid-fire gun', '速射銃'], ['엄청난 연사. 대신 금방 부서져요', 'Insane fire rate, but breaks fast', 'すごい連射。そのかわりすぐ壊れる'], ['소총', 'Rifle', 'ライフル'], ['멀리서도 정확한 연사총', 'Automatic that stays accurate at range', '遠くでも正確な連射銃'],
   ['기관단총', 'Heavy gun', 'ヘビーガン'], ['아주 강하지만 들면 느려져요', 'Very strong but slows you down', 'とても強いが持つと遅くなる'], ['미니건', 'Minigun', 'ミニガン'], ['잠깐 돌다가 쏟아부어요. 많이 느려져요', 'Spins up, then pours it on. Very slow', '少し回ってから撃ちまくる。かなり遅くなる'],
   ['산탄총', 'Shotgun', 'ショットガン'], ['가까울수록 강해요', 'Stronger up close', '近いほど強い'], ['저격총', 'Sniper', 'スナイパー'], ['우클릭으로 조준경을 봐요', 'Right-click to scope', '右クリックでスコープ'],
   ['한방포', 'One-shot cannon', '一撃砲'], ['맞으면 무조건 한 방. 다시 쏘는 데 10초', 'One hit kills. 10 seconds to reload', '当たれば必ず一撃。次の発射まで10秒'], ['레이저총', 'Laser gun', 'レーザー銃'], ['건설물과 바닥에 네 번까지 튕겨요', 'Bounces off builds and floors up to four times', '建物や床で4回まで跳ね返る'],
@@ -357,11 +357,11 @@ const WORDS = [
   ['수리검', 'Shuriken', '手裏剣'], ['빠르게 던져요', 'Throw them fast', '素早く投げる'], ['투척 도끼', 'Throwing axe', '投げ斧'], ['던진 뒤 주우러 가세요. 남이 주울 수도 있어요', 'Go pick it up after throwing. Others can grab it too', '投げたら拾いに行こう。他の人も拾える'],
   ['폭탄', 'Bomb', '爆弾'], ['닿으면 크게 터져요. 나도 다쳐요', 'Explodes big on contact. Hurts you too', '触れると大爆発。自分もダメージ'], ['화염병', 'Molotov', '火炎瓶'], ['떨어진 곳이 한동안 불타요', 'Where it lands burns for a while', '落ちた場所がしばらく燃える'],
   ['섬광탄', 'Flashbang', '閃光弾'], ['터질 때 보고 있으면 눈이 멀어요. 나도요!', 'Blinds anyone looking when it pops. You too!', '爆発を見ていると目がくらむ。自分も!'], ['연막탄', 'Smoke grenade', '煙幕弾'], ['연기로 시야를 가려요', 'Blocks vision with smoke', '煙で視界をさえぎる'],
-  ['포탈건', 'Portal gun', 'ポータルガン'], ['두 곳에 쏘면 서로 이어져요. 두 번 쏘면 부러져요', 'Shoot two spots to link them. Breaks after two shots', '2か所に撃つとつながる。2回撃つと壊れる'],
+ 
   ['유탄 발사기', 'Grenade launcher', 'グレネードランチャー'], ['폭탄을 여섯 번 쏴요. 가까이 쏘면 나도 다쳐요', 'Fires six bombs. Close shots hurt you too', '爆弾を6発撃つ。近くに撃つと自分もダメージ'],
   ['손가락총', 'Finger gun', '指鉄砲'], ['빵야! 약하지만 끝없이 쏠 수 있어요', 'Bang! Weak but infinite', 'バーン!弱いけど無限に撃てる'], ['소환술 지팡이', 'Summoning staff', '召喚の杖'], ['꼬마 점토인간을 불러요. 알아서 쫓아가 싸워요', 'Summons tiny clay men that chase and fight', 'ちびねんど人間を呼ぶ。勝手に追いかけて戦う'],
   ['수면총', 'Sleep gun', '睡眠銃'], ['맞으면 4초 동안 잠들어요. 때리면 깨요', 'Puts targets to sleep for 4s. A hit wakes them', '当たると4秒眠る。叩くと起きる'], ['블랙홀', 'Black hole', 'ブラックホール'], ['딱 한 발! 주변을 모두 빨아들여요. 나도 조심', 'Just one shot! Sucks everything in. Careful', 'たった1発!周りをすべて吸い込む。自分も注意'],
-  ['피바라기', 'Bloodthirster', 'ブラッドサッカー'], ['준 데미지의 60%만큼 체력이 차요', 'Heals 60% of the damage you deal', '与えたダメージの60%回復'],
+  ['흡혈검', 'Vampire blade', '吸血剣'], ['준 데미지의 60%만큼 체력이 차요', 'Heals 60% of the damage you deal', '与えたダメージの60%回復'],
   ['트럼프 카드', 'Playing cards', 'トランプ'], ['던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방', 'The suit changes every throw. ♠Smash ♥Heal ♦Blast ♣Ice ★One-shot', '投げるたびにマークが変わる。♠強打 ♥回復 ♦爆発 ♣氷 ★一撃'],
   ['♠ 강타', '♠ Smash', '♠ 強打'], ['♥ 회복', '♥ Heal', '♥ 回復'], ['♦ 폭발', '♦ Blast', '♦ 爆発'], ['♣ 얼음', '♣ Ice', '♣ 氷'], ['★ 조커', '★ Joker', '★ ジョーカー'],
   ['페인트탄', 'Paintball gun', 'ペイント弾'], ['맞은 사람의 화면에 페인트가 튀어요. 여러 번 맞힐수록 안 보여요', 'Splatters paint on their screen. More hits, less they see', '当たった人の画面にペイント。当てるほど見えなくなる'],
@@ -374,7 +374,7 @@ const WORDS = [
   ['요요', 'Yo-yo', 'ヨーヨー'], ['던지면 끝까지 갔다가 다시 손으로 돌아와요. 가고 올 때 다 맞아요', 'Flies out and comes back. Hits both ways', '投げると端まで行って手に戻る。行きも帰りも当たる'],
   ['랜스', 'Lance', 'ランス'], ['좌클릭을 꾹 누르면 1초 동안 돌진하며 들이받아요 (돌진은 5초에 한 번)', 'Hold left-click to charge for 1 second (once every 5s)', '左クリック長押しで1秒間突進 (突進は5秒に1回)'],
   ['부채', 'Fan', '扇'], ['부채질로 토네이도를 날려요. 휘말리면 하늘로 붕', 'Fans out a tornado. Whoever gets caught goes flying', 'あおいで竜巻を飛ばす。巻き込まれると空へ'],
-  ['건틀릿', 'Gauntlet', 'ガントレット'], ['손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!', 'Flick a coin. Heads 👍 the closest player is out, tails 👎 you are!', '指でコインを弾く。表 👍 なら一番近い人が、裏 👎 なら自分が脱落!'],
+  ['코인토스', 'Coin toss', 'コイントス'], ['손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!', 'Flick a coin. Heads 👍 the closest player is out, tails 👎 you are!', '指でコインを弾く。表 👍 なら一番近い人が、裏 👎 なら自分が脱落!'],
   ['대검', 'Greatsword', '大剣'], ['앞의 모두를 크게 베요. 무거워서 느려요', 'Big cut through everyone in front. Heavy and slow', '前の全員を大きく斬る。重くて遅い'], ['올가미', 'Lasso', '投げ縄'], ['맞히면 상대 무기를 빼앗아요', 'Steals their weapon on hit', '当てると相手の武器を奪う'],
   ['리코더', 'Recorder', 'リコーダー'], ['때릴 때마다 고운 소리가 나요', 'Plays a lovely note with every hit', '叩くたびにきれいな音が鳴る'], ['환각탄', 'Trip grenade', '幻覚弾'], ['맞은 사람은 한동안 방향키가 거꾸로 돼요', 'Reverses their controls for a while', '当たった人はしばらく操作が逆になる'],
   ['낫', 'Scythe', '鎌'], ['길게 휘둘러 앞의 모두를 베요', 'Long sweep that cuts everyone in front', '長く振って前の全員を斬る'], ['철퇴', 'Flail', 'フレイル'], ['가시 쇠공을 던져 때려요. 던진 쇠공은 다시 주워야 해요', 'Throws a spiked ball. You have to pick it back up', 'トゲ鉄球を投げて叩く。投げた鉄球は拾い直す'],
@@ -449,7 +449,7 @@ const WEAPONS = {
   knife: { n: 5, name: '칼', dmg: 50, gap: 380, melee: 2.3, move: 1.15, push: 2.5, wall: 34, tip: '빠르고 아픈 근접 무기' },
   katana: { n: 4, name: '일본도', dmg: 70, gap: 560, melee: 3, move: 1.1, push: 2, wall: 50, tip: '길고 한 방이 아픈 칼' },
   bat: { n: 4, name: '야구 방망이', dmg: 40, gap: 750, melee: 2.8, move: 1.05, sweep: true, push: 20, lift: 6, wall: 60, tip: '앞에 있는 모두를 멀리 날려요. 맵 밖으로도!' },
-  claws: { n: 4, name: '울버린 발톱', dmg: 24, gap: 170, melee: 2.1, move: 1.15, auto: true, wall: 22, climb: 1.8, two: true, tip: '누르고 있으면 마구 할퀴고, 벽도 빨리 타요' },
+  claws: { n: 4, name: '강철 발톱', dmg: 24, gap: 170, melee: 2.1, move: 1.15, auto: true, wall: 22, climb: 1.8, two: true, tip: '누르고 있으면 마구 할퀴고, 벽도 빨리 타요' },
   saw: { n: 4, name: '전기톱', dmg: 15, gap: 90, melee: 2.3, auto: true, fuel: true, ammo: 110, unit: '내구도', wall: 34, move: .9, pose: 'aim', tip: '대고 있으면 계속 갈려요. 건설물도 금방 부숴요' },
   duck: { n: 3, name: '러버덕', dmg: 4, gap: 45, melee: 1.9, move: 1.1, auto: true, wall: 2, tip: '약하지만 엄청나게 빨라요. 꽥꽥꽥꽥' },
   shield: { n: 4, name: '방패', dmg: 20, gap: 700, melee: 2, push: 13, wall: 30, ammo: 180, unit: '내구도', guard: true, move: .85, pose: 'aim', tip: '앞에서 오는 공격을 막아요. 좌클릭은 방패치기' },
@@ -457,7 +457,7 @@ const WEAPONS = {
   pistol: { n: 5, name: '권총', dmg: 24, gap: 220, ammo: 14, spread: .008, tip: '무난하고 정확해요' },
   dual: { n: 4, name: '쌍권총', dmg: 17, gap: 115, ammo: 28, spread: .025, two: true, auto: true, tip: '두 손으로 번갈아 쏴요' },
   smg: { n: 5, name: '기관총', dmg: 11, gap: 90, ammo: 40, spread: .03, auto: true, tip: '누르고 있으면 계속 나가요' },
-  vector: { n: 4, name: '벡터', dmg: 8, gap: 45, ammo: 45, spread: .035, auto: true, tip: '엄청난 연사. 대신 금방 부서져요' },
+  vector: { n: 4, name: '속사총', dmg: 8, gap: 45, ammo: 45, spread: .035, auto: true, tip: '엄청난 연사. 대신 금방 부서져요' },
   rifle: { n: 5, name: '소총', dmg: 19, gap: 130, ammo: 30, spread: .012, auto: true, tip: '멀리서도 정확한 연사총' },
   heavy: { n: 4, name: '기관단총', dmg: 18, gap: 85, ammo: 50, spread: .028, auto: true, move: .65, tip: '아주 강하지만 들면 느려져요' },
   minigun: { n: 2, name: '미니건', dmg: 10, gap: 40, ammo: 170, spread: .045, auto: true, move: .45, spin: 700, tip: '잠깐 돌다가 쏟아부어요. 많이 느려져요' },
@@ -477,13 +477,12 @@ const WEAPONS = {
   molotov: { n: 4, name: '화염병', dmg: 9, gap: 500, ammo: 1, hand: true, proj: { speed: 15, lift: 3, grav: 17 }, field: { kind: 'fire', ms: 7000, r: 2.8 }, tip: '떨어진 곳이 한동안 불타요' },
   flash: { n: 3, name: '섬광탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 17, lift: 3, grav: 17 }, tip: '터질 때 보고 있으면 눈이 멀어요. 나도요!' },
   smoke: { n: 3, name: '연막탄', dmg: 0, gap: 500, ammo: 1, hand: true, proj: { speed: 15, lift: 3, grav: 17 }, field: { kind: 'smoke', ms: 11000, r: 4.2 }, tip: '연기로 시야를 가려요' },
-  portal: { n: 3, name: '포탈건', dmg: 0, gap: 450, ammo: 2, tip: '두 곳에 쏘면 서로 이어져요. 두 번 쏘면 부러져요' },
   grenade: { n: 4, name: '유탄 발사기', dmg: 80, gap: 700, ammo: 6, proj: { speed: 22, lift: 2, grav: 14 }, boom: { radius: 4.5, smash: 2.6, push: 9 }, tip: '폭탄을 여섯 번 쏴요. 가까이 쏘면 나도 다쳐요' },
   finger: { n: 3, name: '손가락총', dmg: 14, gap: 260, spread: .012, tip: '빵야! 약하지만 끝없이 쏠 수 있어요' },
   summon: { n: 3, name: '소환술 지팡이', dmg: 9, gap: 1200, ammo: 3, summon: { hp: 45, ms: 20000, max: 3 }, tip: '꼬마 점토인간을 불러요. 알아서 쫓아가 싸워요' },
   sleep: { n: 3, name: '수면총', dmg: 5, gap: 900, ammo: 6, spread: .004, sleep: 4000, tip: '맞으면 4초 동안 잠들어요. 때리면 깨요' },
   hole: { n: 1.5, name: '블랙홀', dmg: 15, gap: 1000, ammo: 1, proj: { speed: 16, grav: 0 }, field: { kind: 'hole', ms: 6000, r: 9 }, open: 1500, tip: '딱 한 발! 주변을 모두 빨아들여요. 나도 조심' },
-  blood: { n: 3, name: '피바라기', dmg: 46, gap: 480, melee: 2.7, move: 1.1, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
+  blood: { n: 3, name: '흡혈검', dmg: 46, gap: 480, melee: 2.7, move: 1.1, push: 2, wall: 40, steal: .6, tip: '준 데미지의 60%만큼 체력이 차요' },
   card: { n: 5, name: '트럼프 카드', dmg: 20, gap: 420, ammo: 13, hand: true, spread: .006, tip: '던질 때마다 무늬가 바뀌어요. ♠강타 ♥회복 ♦폭발 ♣얼음 ★한방',
     suits: [{ mark: '♠ 강타', dmg: 55, n: 5 }, { mark: '♥ 회복', dmg: 25, mend: 35, n: 5 }, { mark: '♦ 폭발', dmg: 55, boom: { radius: 3.2, smash: 2, push: 8 }, n: 5 }, { mark: '♣ 얼음', dmg: 15, freeze: 1400, n: 5 }, { mark: '★ 조커', dmg: 150, n: 1 }] },
   paint: { n: 4, name: '페인트탄', dmg: 9, gap: 240, ammo: 18, spread: .014, auto: true, paint: 5000, tip: '맞은 사람의 화면에 페인트가 튀어요. 여러 번 맞힐수록 안 보여요' },
@@ -500,7 +499,7 @@ const WEAPONS = {
   yoyo: { n: 4, name: '요요', dmg: 20, gap: 950, swing: true, proj: { speed: 22, grav: 0, lift: 0 }, yoyo: 10, tip: '던지면 끝까지 갔다가 다시 손으로 돌아와요. 가고 올 때 다 맞아요' },
   lance: { n: 3, name: '랜스', dmg: 30, gap: 300, melee: 3, push: 9, wall: 40, rush: { ms: 1000, cd: 5000 }, tip: '좌클릭을 꾹 누르면 1초 동안 돌진하며 들이받아요 (돌진은 5초에 한 번)' },
   fan: { n: 3, name: '부채', dmg: 22, gap: 1600, ammo: 5, swing: true, proj: { speed: 8, grav: 0, lift: 0 }, twister: { ms: 3200, r: 1.4, lift: 13, push: 8 }, tip: '부채질로 토네이도를 날려요. 휘말리면 하늘로 붕' },
-  gauntlet: { n: 1.5, name: '건틀릿', dmg: 0, gap: 2500, ammo: 1, snap: true, pose: 'fist', tip: '손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!' },
+  gauntlet: { n: 1.5, name: '코인토스', dmg: 0, gap: 2500, ammo: 1, snap: true, pose: 'fist', tip: '손가락을 튕겨 동전을 던져요. 앞면 👍 이면 가장 가까운 사람이, 뒷면 👎 이면 내가 탈락!' },
   greatsword: { n: 3, name: '대검', dmg: 80, gap: 1150, melee: 3.4, sweep: true, push: 9, lift: 3, wall: 90, move: .78, tip: '앞의 모두를 크게 베요. 무거워서 느려요' },
   lasso: { n: 3, name: '올가미', dmg: 6, gap: 900, ammo: 3, unit: '횟수', hand: true, proj: { speed: 21, lift: 1.2, grav: 9 }, yank: true, tip: '맞히면 상대 무기를 빼앗아요' },
   recorder: { n: 3, name: '리코더', dmg: 20, gap: 400, melee: 2, move: 1.1, push: 3, wall: 14, tip: '때릴 때마다 고운 소리가 나요' },
@@ -1101,7 +1100,7 @@ const RULES = {
 const GRAB = { reach: 1.05, cone: .5, time: 3000, safe: 1500 };
 const PUNCH = { delay: 90, push: 5.5 };
 const FAST = 1.9;   // 버섯 '빨라짐' 배율
-const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['portal', 'flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'vacuum', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
+const DROPS = Object.keys(W).flatMap(k => Array(Math.round((W[k].n || 0) * 2)).fill(k)), BOTNO = ['flash', 'smoke', 'shield', 'meteor', 'mine', 'blower', 'vacuum', 'santa', 'flail'];   // BOTNO = 봇이 안 줍는 것
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TICK = 50;
 const COIN_MS = 1700;   // 동전이 떨어질 때까지
 const DECK = W.card.suits.flatMap((s, i) => Array(s.n).fill(i));   // 조커는 드물게
@@ -1120,7 +1119,7 @@ function attach(wss, over) {
   const held = p => p.slot === 1 && p.w ? p.w : 'fist', n = v => Math.round(v * 1000) / 1000;
 
   function makeRoom(code) {
-    const r = { code, players: new Map(), next: 1, space: World.makeSpace('hall'), map: 'forest', items: new Map(), shots: [], mines: [], fields: [], gates: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
+    const r = { code, players: new Map(), next: 1, space: World.makeSpace('hall'), map: 'forest', items: new Map(), shots: [], mines: [], fields: [], pets: [], uid: 1, phase: 'lobby', until: 0, started: 0, nextDrop: 0, zone: 0, zoneHit: 0, winner: null }; r.zone = World.edge(r.space);
     r.set = { pub: true, min: R.min, max: R.max, build: R.build, pieces: R.pieces, dropEvery: R.dropEvery, zoneAt: R.zoneAt, fall: R.fall };   // 방마다 방장이 바꿀 수 있다
     rooms.set(code, r); return r;
   }
@@ -1128,9 +1127,9 @@ function attach(wss, over) {
   const who = r => { const h = humans(r)[0]; all(r, { t: 'who', host: h ? h.id : 0, min: r.set.min, max: r.set.max, set: r.set, map: r.space.map, pick: r.map, champ: r.champ || null }); };
 
   // ---------- 사람 ----------
-  function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.gate = true; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
+  function put(p, x, y, z, yaw) { p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.tp++; p.h = World.H; p.at = Date.now(); p.hist = []; if (p.body) Object.assign(p.body, World.makeBody(x, y, z)); send(p, { t: 'tp', x, y, z, yaw, n: p.tp }); }
   function seat(r, p) { const [x, z] = World.seatsOf(r.space)[p.seat % 8]; put(p, x, 0, z, Math.atan2(-x, -z)); }
-  function reset(p) { Object.assign(p, { hpk: 1, hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, chill: 0, chillSent: 0, burn: null, pair: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
+  function reset(p) { Object.assign(p, { hpk: 1, hp: R.hp, w: '', ammo: 0, slot: 2, nx: {}, ice: 0, warm: 0, chill: 0, chillSent: 0, burn: null, by: null, f: 2, holding: null, heldBy: null, safe: 0, until: 0, mustLetGo: false, lastFire: 0, stun: 0, built: 0, pitch: 0 }); inv(p); }
   function inv(p) { send(p, { t: 'inv', w: p.w, ammo: Math.ceil(p.ammo), s: p.suit || 0 }); }
   function enter(r, p, name, bot) {
     const taken = new Set(people(r).map(q => q.seat)); let s = 0; while (taken.has(s)) s++;
@@ -1158,7 +1157,7 @@ function attach(wss, over) {
     }
     enter(r, p, name);
     send(p, { t: 'in', id: p.id, code: r.code, map: r.space.map, pick: r.map, champ: r.champ || null, rules: { pieces: r.set.pieces, blockHp: R.blockHp }, alive: p.alive, players: people(r).filter(q => q !== p).map(card), blocks: [...r.space.objs.values()].map(bcard), items: [...r.items.values()].map(icard) });
-    for (const f of r.fields) send(p, fcard(f, Date.now())); for (const g of r.gates) send(p, gcard(g));
+    for (const f of r.fields) send(p, fcard(f, Date.now()));
     send(p, phaseMsg(r)); reset(p); seat(r, p);
     all(r, { t: 'join', p: card(p) }, p); who(r);
   }
@@ -1204,7 +1203,7 @@ function attach(wss, over) {
   const tally = (m, o, d) => { const k = o ? o.id : 0, e = m.get(k) || [o ? o.name : '', 0]; e[1] += d; m.set(k, e); };
   const top = m => [...m].map(([id, [name, d]]) => [id, name, Math.round(d)]).filter(e => e[2]).sort((a, b) => b[2] - a[2]);
   const stat = p => { if (p.gave) send(p, { t: 'stat', sum: Math.round([...p.gave.values()].reduce((s, e) => s + e[1], 0)), kills: p.kills, gave: top(p.gave), took: top(p.took) }); };
-  const sweep = r => { r.shots = []; r.mines = []; r.fields = []; r.gates = []; r.pets = []; };
+  const sweep = r => { r.shots = []; r.mines = []; r.fields = []; r.pets = []; };
   // 공격이 닿을 수 있는 모두 (내가 부른 꼬마는 뺀다)
   const foes = (r, by) => r.pets.length ? alive(r).concat(r.pets.filter(q => q.alive && q.by !== by)) : alive(r);
   function checkWin(r) {
@@ -1255,7 +1254,7 @@ function attach(wss, over) {
   function take(r, i, p) {
     if (i.w === 'potion') { p.hp = Math.min(hpTop(p), p.hp + W.potion.heal); p.burn = null; all(r, { t: 'heal', id: p.id, hp: Math.ceil(p.hp) }); }
     else if (p.w === i.w) p.ammo += i.ammo;
-    else { const old = p.w, a = p.ammo; p.w = i.w; p.ammo = i.ammo; p.pair = null; p.slot = 1; p.suit = pick(DECK); if (old) drop(r, old, p.x, p.y + 1, p.z, a); }
+    else { const old = p.w, a = p.ammo; p.w = i.w; p.ammo = i.ammo; p.slot = 1; p.suit = pick(DECK); if (old) drop(r, old, p.x, p.y + 1, p.z, a); }
     r.items.delete(i.id); all(r, { t: 'gone', id: i.id, by: p.id }); inv(p);
   }
   // 버섯: 잠시 거대화(2배) · 소형화(반) · 빨라짐 중 하나
@@ -1379,7 +1378,7 @@ function attach(wss, over) {
   function wake(r, o) { o.nap = false; if (Date.now() < o.ice) { o.ice = 0; o.warm = Date.now() + 2500; all(r, { t: 'ice', id: o.id, ms: 0 }); } }
   function ignite(o, by, ms, w) { const now = Date.now(); if (!o.burn || now > o.burn.until) o.burn = { next: now + 500 }; Object.assign(o.burn, { until: now + ms, by, w }); }
   // 쓸 수 있는 횟수를 줄이고, 다 쓰면 부러진다
-  function spend(r, p, n = 1) { if (!p.w || !W[p.w].ammo) return; p.ammo -= n; p.suit = pick(DECK); if (p.ammo <= 0) { const w = p.w; p.w = ''; p.ammo = 0; p.pair = null; if (!W[w].hand && !W[w].snap) all(r, { t: 'broke', id: p.id, w }); } inv(p); }
+  function spend(r, p, n = 1) { if (!p.w || !W[p.w].ammo) return; p.ammo -= n; p.suit = pick(DECK); if (p.ammo <= 0) { const w = p.w; p.w = ''; p.ammo = 0; if (!W[w].hand && !W[w].snap) all(r, { t: 'broke', id: p.id, w }); } inv(p); }
   // 쏜 순간 그 사람 화면에서의 자리. 서버가 아는 자리와 너무 멀거나 벽 너머면 믿지 않는다
   function from(r, p, m) {
     if (![m.x, m.y, m.z].every(Number.isFinite)) return p;
@@ -1421,7 +1420,7 @@ function attach(wss, over) {
     const s = g.proj.speed, dt = TICK / 1000;
     if (b.back) { const hand = [p.x, p.y + World.gunAt(p), p.z], v = hand.map((q, i) => q - a[i]), d = Math.hypot(...v) || 1e-6; if (d < s * 1.2 * dt + .6) return unshot(r, b); [b.vx, b.vy, b.vz] = v.map(q => q / d * s * 1.2); all(r, { t: 'bend', id: b.id, o: a.map(n), v: [b.vx, b.vy, b.vz].map(n) }); }
     World.fly(b, dt); const v = [b.x - a[0], b.y - a[1], b.z - a[2]], l = Math.hypot(...v) || 1e-6, d = v.map(q => q / l); b.went = (b.went || 0) + l; b.hit = b.hit || new Set();
-    if (g.wisp && !b.back) { const h = World.ray(r.space, a, d, l); if (h.n || b.went >= g.yoyo) { if (h.n) [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); const i = r.shots.indexOf(b); if (i >= 0) r.shots.splice(i, 1); all(r, { t: 'end', id: b.id, w: 'wisp', x: n(b.x), y: n(b.y), z: n(b.z), c: 0 }); if (p.w === b.w) { p.w = ''; p.ammo = 0; p.pair = null; inv(p); } return; } }
+    if (g.wisp && !b.back) { const h = World.ray(r.space, a, d, l); if (h.n || b.went >= g.yoyo) { if (h.n) [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); const i = r.shots.indexOf(b); if (i >= 0) r.shots.splice(i, 1); all(r, { t: 'end', id: b.id, w: 'wisp', x: n(b.x), y: n(b.y), z: n(b.z), c: 0 }); if (p.w === b.w) { p.w = ''; p.ammo = 0; inv(p); } return; } }
     if (!b.back) { const h = World.ray(r.space, a, d, l); if (h.n) { b.back = true; [b.x, b.y, b.z] = a.map((q, i) => q + d[i] * Math.max(0, h.t - .05)); if (h.id && r.phase === 'fight') hitBlock(r, h.id, g.dmg, b.w, [b.x, b.y, b.z]); } }
     for (const o of foes(r, p)) if (o !== p && !b.hit.has(o.id)) { const q = World.rayBody(a, d, o); if (q && q.t <= l) { b.hit.add(o.id); b.back = true; const src = { x: a[0] - b.vx, z: a[2] - b.vz }; if (!guarded(r, o, src, g.dmg)) { knock(r, o, Math.atan2(b.vx, b.vz), 3); hurt(r, o, g.dmg * (q.head ? R.head : 1), p, b.w, q.head); } if (r.phase !== 'fight') return; } }
     if (b.went >= g.yoyo) b.back = true; if (b.back && !b.turned) { b.turned = true; if (!g.wisp) b.hit.clear(); }
@@ -1474,8 +1473,8 @@ function attach(wss, over) {
     if (g.trip) { for (const o of alive(r)) if (o !== b.by && Math.hypot(o.x - x, o.y + .9 - y, o.z - z) < g.trip.r) { o.trip = now + g.trip.ms; send(o, { t: 'trip', ms: g.trip.ms }); } return; }
     if (g.yank && who) {   // 올가미: 끌어당기고, 무기를 빼앗는다
       const p = b.by; knock(r, who, Math.atan2(p.x - who.x, p.z - who.z), 7, 2.5); hurt(r, who, g.dmg, p, b.w); if (r.phase !== 'fight' || who.pet || !who.w || !p.alive || !r.players.has(p.id)) return;
-      const w = who.w, a = who.ammo; who.w = ''; who.ammo = 0; who.pair = null; who.slot = 2; inv(who);
-      if (!p.w || p.w === b.w) { if (p.w && p.ammo > 0) drop(r, p.w, p.x, p.y + 1, p.z, p.ammo); p.w = w; p.ammo = a; p.pair = null; p.slot = 1; p.suit = pick(DECK); inv(p); } else drop(r, w, p.x, p.y + 1, p.z, a);
+      const w = who.w, a = who.ammo; who.w = ''; who.ammo = 0; who.slot = 2; inv(who);
+      if (!p.w || p.w === b.w) { if (p.w && p.ammo > 0) drop(r, p.w, p.x, p.y + 1, p.z, p.ammo); p.w = w; p.ammo = a; p.slot = 1; p.suit = pick(DECK); inv(p); } else drop(r, w, p.x, p.y + 1, p.z, a);
       all(r, { t: 'yank', id: who.id, by: p.id, w }); return;
     }
     if (who) {
@@ -1501,7 +1500,6 @@ function attach(wss, over) {
     }
   }
   const fcard = (f, now) => ({ t: 'field', id: f.id, kind: f.kind, x: n(f.x), y: n(f.y), z: n(f.z), r: f.r, ms: f.until - now });
-  const gcard = g => ({ t: 'gate', id: g.id, a: g.a, b: g.b });
 
   // ---------- 공격 한 번 ----------
   function fire(r, p, m) {
@@ -1586,12 +1584,6 @@ function attach(wss, over) {
       setTimeout(() => { if (r.phase === 'fight' && v && v.alive && r.players.has(v.id)) hurt(r, v, 1e6, p, 'gauntlet'); }, COIN_MS); return;
     }
     const look = World.dir(m.yaw, m.pt);
-    if (w === 'portal') {
-      const h = World.ray(r.space, eye, look, 60); if (!h.n) return inv(p);   // 허공엔 못 연다
-      const at = eye.map((q, k) => q + look[k] * h.t + h.n[k] * .04); if (!h.n[1]) at[1] = Math.max(at[1], World.floorAt(r.space, at[0] + h.n[0] * .3, at[2] + h.n[2] * .3, at[1]) + .95);
-      const s = { p: at.map(n), n: h.n }; let q = p.pair; if (q && !q.b) q.b = s; else { q = p.pair = { id: r.uid++, a: s, b: null }; r.gates.push(q); }
-      all(r, gcard(q)); spend(r, p); return;
-    }
     if (g.cone) {
       all(r, { t: 'flame', id: p.id, yaw: m.yaw, pt: m.pt }, p); const h = World.ray(r.space, gun, look, g.cone, 'see');   // 불은 풀·나뭇잎에도 붙는다
       for (const o of foes(r, p)) if (o !== p) {
@@ -1701,7 +1693,7 @@ function attach(wss, over) {
       else if (m.t === 'b') build(r, p, m);
       else if (m.t === 'cake') { const o = r.space.objs.get(m.id), s = p.big || 1; if (r.phase === 'fight' && !p.heldBy && o && World.PIECES[o.k].cake && Array.isArray(m.c) && m.c.length <= 120) carve(r, o, m.c.filter(i => { if (!Number.isInteger(i) || i < 0 || i >= World.cakeAll(o)) return false; const c = World.cakeAt(o, i); return Math.hypot(c[0] - p.x, c[2] - p.z) < .75 * s + .5 && c[1] > p.y - .3 && c[1] < p.y + 2.2 * s; })); }
       else if (m.t === 'x') { const o = r.space.objs.get(m.id); if (r.phase === 'build' && !p.heldBy && o && now - p.lastFire > 120 && Math.hypot(o.x - p.x, o.z - p.z) < 10) { p.lastFire = now; smash(r, m.id, 1e9, true); } }
-      else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.pair = null; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
+      else if (m.t === 'drop') { if (r.phase === 'fight' && p.alive && p.w && !p.heldBy && !p.holding) { const w = p.w, a = p.ammo, yaw = p.yaw || 0; p.w = ''; p.ammo = 0; p.slot = 2; inv(p); drop(r, w, p.x + Math.sin(yaw) * 1.1, p.y + 1, p.z + Math.cos(yaw) * 1.1, a); const i = [...r.items.values()].pop(); i.no = p.id; i.noUntil = Date.now() + 2000; } }   // Q: 든 무기 버리기 (2초 동안은 저절로 다시 줍지 않는다)
       else if (m.t === 'take') { const i = [...r.items.values()].filter(i => near(i, p, 1.5) && i.w !== 'potion' && i.w !== 'shroom' && i.w !== p.w).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && r.phase === 'fight' && !p.heldBy) take(r, i, p); }
       else if (m.t === 'map') { const h = humans(r)[0]; if (h === p && r.phase === 'lobby' && World.MAPS[m.m] && !World.MAPS[m.m].hall && m.m !== r.map) { r.map = m.m; who(r); } }
       else if (m.t === 'set') { const h = humans(r)[0], o = World.ROOMSET.find(q => q.k === m.k); if (h === p && r.phase === 'lobby' && o && o.opts.some(q => q[0] === m.v) && !(m.k === 'max' && m.v < humans(r).length)) { r.set[m.k] = m.v; who(r); } }
@@ -1733,7 +1725,7 @@ function attach(wss, over) {
       }, T.bite);
     }
   }
-  // 불길, 화상, 포탈
+  // 불길, 화상
   function hazards(r, now) {
     for (const q of [...r.mines]) {
       if (now < q.arm) continue; const t = [...alive(r), ...r.pets].find(o => Math.hypot(o.x - q.x, o.z - q.z) < .7 && o.y > q.y - .4 && o.y < q.y + .9); if (!t) continue;
@@ -1752,16 +1744,6 @@ function attach(wss, over) {
       for (const o of foes(r)) if (Math.hypot(o.x - f.x, o.z - f.z) < f.r && o.y > f.y - .6 && o.y < f.y + 1.2) { ignite(o, f.by, 700, f.w); hurt(r, o, W[f.w].dmg, f.by, f.w); }
     }
     for (const p of alive(r)) if (p.burn) { if (now > p.burn.until) p.burn = null; else if (now > p.burn.next) { p.burn.next = now + 500; hurt(r, p, 5, p.burn.by, p.burn.w); } }
-    const close = (s, p) => { const y = Math.max(p.y, Math.min(p.y + (p.h || World.H), s.p[1])); return Math.hypot(s.p[0] - p.x, s.p[1] - y, s.p[2] - p.z) < .8; };
-    for (const p of alive(r)) if (!p.heldBy) {
-      let on = null; for (const g of r.gates) if (g.b) { if (close(g.a, p)) on = g.b; else if (close(g.b, p)) on = g.a; if (on) break; }
-      if (!on) { p.gate = false; continue; } if (p.gate) continue;
-      for (const k of [1, .7, .45]) {
-        const [x, y, z] = on.p, v = on.n, q = { x: x + v[0] * k, y: v[1] > 0 ? y : v[1] < 0 ? y - World.H - .1 : y - .93, z: z + v[2] * k }; if (World.stuck(r.space, q)) continue;
-        all(r, { t: 'warp', x: n(p.x), y: n(p.y), z: n(p.z) }); release(p, now); const yaw = v[1] ? p.yaw : Math.atan2(v[0], v[2]); put(p, q.x, q.y, q.z, yaw); all(r, { t: 'warp', x: n(q.x), y: n(q.y), z: n(q.z) }); break;
-      }
-      p.gate = true;
-    }
   }
   // 불러낸 꼬마들: 주인 말고 가장 가까운 사람에게 달려가 때린다
   function petsGo(r, now) {
@@ -2124,7 +2106,6 @@ const MODELS = {
   staff: g => { tube(g, M.wood, .02, .026, .9, 0, .02, .15); blob(g, M.purple, .07, 0, .02, .66); for (const a of [0, 2.1, 4.2]) part(g, M.gold, .02, .02, .14, Math.cos(a) * .065, .02 + Math.sin(a) * .065, .62); },
   ice: g => { part(g, M.white, .075, .11, .32, 0, .07, .08); geoAdd(g, new THREE.ConeGeometry(.05, .2, 6), M.cyan, 0, .08, .34, Math.PI / 2); blob(g, M.cyan, .055, 0, .15, .04); grips(g); },
   flame: g => { tube(g, M.red, .07, .07, .26, 0, -.04, .02); tube(g, M.dark, .022, .028, .5, 0, .08, .3); part(g, M.mid, .06, .07, .22, 0, .08, .04); grips(g); },
-  portal: g => { blob(g, M.white, .1, 0, .08, .02); tube(g, M.dark, .05, .06, .22, 0, .08, .18); for (const a of [.5, 2.6, 4.7]) part(g, M.white, .025, .025, .14, Math.cos(a) * .07, .08 + Math.sin(a) * .07, .32); blob(g, M.cyan, .035, 0, .08, .3); grips(g); },
   knife: g => { prof(g, M.poly, [[-.075, -.018], [.045, -.016], [.045, .016], [-.075, .018], [-.085, 0]], .028); for (let i = 0; i < 3; i++) part(g, M.black, .032, .006, .006, 0, -.018, -.04 + i * .025); part(g, M.dark, .07, .03, .016, 0, 0, .055);
     prof(g, M.steel, [[.06, -.016], [.24, -.014], [.32, .012], [.29, .022], [.06, .022]], .005, 0, 0, 0, .0015); part(g, M.dark, .007, .004, .2, 0, .02, .17); },
   katana: g => { tube(g, M.black, .018, .019, .22, 0, 0, 0); for (let i = 0; i < 7; i++) part(g, M.white, .04, .012, .012, 0, 0, -.09 + i * .03, 0, 0, Math.PI / 4); tube(g, M.gold, .02, .02, .02, 0, 0, -.115); tube(g, M.gold, .052, .052, .012, 0, 0, .118, 20); part(g, M.gold, .014, .036, .03, 0, 0, .138);
@@ -2228,7 +2209,7 @@ function flailBall(g, x, y, z, r) { geoAdd(g, new THREE.IcosahedronGeometry(r, 1
   for (const v of d) { const l = Math.hypot(...v), u = v.map(q => q / l), c = new THREE.Mesh(new THREE.ConeGeometry(r * .32, r * .75, 6), IRON); c.position.set(x + u[0] * r * 1.2, y + u[1] * r * 1.2, z + u[2] * r * 1.2); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...u)); g.add(c); } }
 function gunParts(w) { if (!MODELS[w]) return null; const g = new THREE.Group(); MODELS[w](g); return g; }
 // 총구까지의 거리
-const LEN = { cat: .3, vacuum: .55, blower: .3, revolver: .66, crossbow: .5, pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, portal: .38, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5, paint: .46 };
+const LEN = { cat: .3, vacuum: .55, blower: .3, revolver: .66, crossbow: .5, pistol: .19, dual: .18, smg: .4, vector: .3, rifle: .58, heavy: .62, minigun: .66, shotgun: .58, sniper: .74, giant: .7, bayonet: .6, laser: .42, rocket: .6, cannon: .45, staff: .7, ice: .42, flame: .55, grenade: .48, finger: .24, summon: .72, sleep: .48, hole: .5, paint: .46 };
 const STANCE = (() => { const o = {}, put = (k, l) => l.split(' ').forEach(w => o[w] = k); put('one', 'pistol revolver finger sleep'); put('cast', 'staff summon hole'); put('hip', 'minigun flame vacuum'); put('shoulder', 'rocket'); put('shotgun', 'shotgun grenade'); return w => o[w] || 'rifle'; })();
 const aims = w => { const g = WEAPONS[w]; return !!g && (g.pose ? g.pose === 'aim' : !g.melee && !g.hand && !g.swing); };
 
@@ -2726,7 +2707,7 @@ const fx = (() => {
   };
 })();
 
-// ---------- 건틀릿 동전: 빙글빙글 떠올랐다 떨어지고, 앞면(👍)·뒷면(👎)을 크게 보여 준다 ----------
+// ---------- 코인토스 동전: 빙글빙글 떠올랐다 떨어지고, 앞면(👍)·뒷면(👎)을 크게 보여 준다 ----------
 const coins = (() => {
   const face = up => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(52, 48, 8, 64, 64, 64); g.addColorStop(0, '#fff0b0'); g.addColorStop(1, '#c9922a'); x.fillStyle = g; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.strokeStyle = '#a5741c'; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 54, 0, 7); x.stroke();
     x.font = '62px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.translate(64, 66); if (!up) x.rotate(Math.PI); x.fillText('👍', 0, 0); return new THREE.CanvasTexture(c); };
@@ -3022,9 +3003,9 @@ const skyfall = (() => {
     }
   };
 })();
-// ---------- 불장판 · 연기 · 포탈 ----------
+// ---------- 불장판 · 연기 ----------
 const zones = (() => {
-  const mines = new Map(), map = new Map(), gates = new Map(), puffGeo = new THREE.SphereGeometry(1, 14, 10), disc = new THREE.CircleGeometry(1, 28), hoop = new THREE.RingGeometry(.72, .9, 32), face = new THREE.CircleGeometry(.74, 28);
+  const mines = new Map(), map = new Map(), puffGeo = new THREE.SphereGeometry(1, 14, 10), disc = new THREE.CircleGeometry(1, 28), hoop = new THREE.RingGeometry(.72, .9, 32), face = new THREE.CircleGeometry(.74, 28);
   const smokeMat = new THREE.MeshLambertMaterial({ color: 0xc2c6cf, emissive: 0x3a3c42, side: THREE.DoubleSide }), fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a1e, transparent: true, opacity: .45, depthWrite: false }), cols = [0x2f8fe8, 0xf08a1e].map(c => [new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .4, side: THREE.DoubleSide, depthWrite: false })]);
   const healMat = new THREE.MeshBasicMaterial({ color: 0x5fe08f, transparent: true, opacity: .35, depthWrite: false }), healRing = new THREE.MeshBasicMaterial({ color: 0xb8ffd0, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false });
   const black = new THREE.MeshBasicMaterial({ color: 0x05030a }), swirl = new THREE.MeshBasicMaterial({ color: 0x9a5be0, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }), aura = new THREE.MeshBasicMaterial({ color: 0x2a1148, transparent: true, opacity: .3, depthWrite: false }), ringGeo = [1.3, 1.75, 2.3].map(r => new THREE.RingGeometry(r, r + .16, 40, 1, 0, 5));
@@ -3037,21 +3018,15 @@ const zones = (() => {
       else { const d = new THREE.Mesh(disc, fireMat); d.rotation.x = -Math.PI / 2; d.position.y = .03; d.scale.setScalar(m.r); g.add(d); }
       g.position.set(m.x, m.y, m.z); scene.add(g); map.set(m.id, { ...m, g, parts, age: 0, life: m.ms / 1000 });
     },
-    gate(m) {
-      const old = gates.get(m.id); if (old) for (const g of old) scene.remove(g); const list = [];
-      [m.a, m.b].forEach((s, i) => { if (!s) return; const g = new THREE.Group(); g.add(new THREE.Mesh(hoop, cols[i][0]), new THREE.Mesh(face, cols[i][1])); if (!s.n[1]) g.scale.set(.85, 1.2, 1); g.position.set(...s.p); g.lookAt(s.p[0] + s.n[0], s.p[1] + s.n[1], s.p[2] + s.n[2]); g.userData = { t: i || !m.b ? 0 : 1, x: g.scale.x, y: g.scale.y }; scene.add(g); list.push(g); }); gates.set(m.id, list);
-      const s = m.b || m.a; sound.play('portal', ...s.p); fx.burst(...s.p, m.b ? '#f08a1e' : '#2f8fe8', 14, .1, 3);
-    },
     mine(m) { const g = gunModel('mine'); g.scale.setScalar(1.5); g.position.set(m.x, m.y + .005, m.z); g.rotation.y = Math.random() * 6; scene.add(g); mines.set(m.id, g); },
     unmine(id) { const g = mines.get(id); if (g) { scene.remove(g); mines.delete(id); } },
-    clear() { for (const g of mines.values()) scene.remove(g); mines.clear(); for (const f of map.values()) scene.remove(f.g); map.clear(); for (const l of gates.values()) for (const g of l) scene.remove(g); gates.clear(); },
+    clear() { for (const g of mines.values()) scene.remove(g); mines.clear(); for (const f of map.values()) scene.remove(f.g); map.clear(); },
     pull(b, dt) { for (const f of map.values()) if (f.kind === 'hole') World.pull(b, f, dt); },
     // 두 점 사이를 연기가 가리는가
     hides(a, b) { for (const f of map.values()) if (f.kind === 'smoke' && f.age > .4 && f.life - f.age > .6) { const p = [f.x, f.y + 1, f.z], v = b.map((q, i) => q - a[i]), t = Math.max(0, Math.min(1, v.reduce((s, q, i) => s + q * (p[i] - a[i]), 0) / (v.reduce((s, q) => s + q * q, 0) || 1))); if (Math.hypot(...a.map((q, i) => q + v[i] * t - p[i])) < f.r * .8) return true; } return false; },
     // 카메라가 연기 속인가 (0~1)
     fog() { let k = 0; const c = camera.position; for (const f of map.values()) if (f.kind === 'smoke') k = Math.max(k, Math.min(1, (f.r * .95 - Math.hypot(c.x - f.x, (c.y - f.y - 1) * 1.2, c.z - f.z)) / .8) * Math.min(1, f.age, f.life - f.age)); return Math.max(0, k); },
     draw(dt) {
-      for (const l of gates.values()) for (const g of l) { const u = g.userData; u.t += dt; const k = Math.min(1, u.t / .3), e = 1 - (1 - k) ** 3 + .035 * Math.sin(u.t * 5); g.scale.set(u.x * e, u.y * e, 1); }
       for (const [id, f] of map) {
         f.age += dt; if (f.age > f.life) { scene.remove(f.g); map.delete(id); continue; } const k = Math.min(1, f.age / .7, (f.life - f.age) / 1.2);
         if (f.kind === 'smoke') f.parts.forEach((s, i) => s.scale.setScalar(Math.max(.01, s.userData.r * k * (1 + .06 * Math.sin(f.age * 1.3 + i)))));
@@ -3128,7 +3103,7 @@ const sound = (() => {
     dual: [.45, r => { gun(.6, .75, .75, .26, 1.3 * r); }], rifle: [.5, r => gun(.8, .9, .9, .26, 1 * r)], vector: [.2, r => gun(.4, .45, .35, .11, 1.7 * r)], heavy: [.45, r => gun(.8, 1, 1, .22, .85 * r)], minigun: [.2, r => gun(.45, .5, .5, .1, 1.1 * r)], bayonet: [.6, r => gun(.9, 1, 1, .4, .95 * r)],
     giant: [1.4, r => { gun(1.3, 1.8, 2, 1.8, .45 * r); tone(1200, 90, .5, .35, 'sawtooth'); }], laser: [.5, r => { tone(2100 * r, 320, .2, .4, 'sawtooth'); tone(3200 * r, 700, .14, .25, 'square'); }], rocket: [.8, r => { hiss('lowpass', 2600, 350, .7, .8, 1.6, 0, .03); tone(120 * r, 45, .35, 1.1); }], cannon: [.7, r => { tone(260 * r, 900 * r, .1, .5, 'sawtooth'); tone(160 * r, 40, .4, 1.1); hiss('lowpass', 3000, 300, .8, .35, .9); }],
     bow: [.2, r => { tone(190 * r, 120, .16, .5, 'triangle'); hiss('bandpass', 1800, 700, 2, .18, .9, 0, .02); }], staff: [.7, r => { tone(520 * r, 1300 * r, .25, .3); tone(780 * r, 1900 * r, .3, .18, 'triangle', .04); }], magic: [.8, r => { tone(1500 * r, 300, .35, .35, 'triangle'); hiss('bandpass', 2600, 700, 2, .3, .7); }], ice: [.5, r => { tone(2400 * r, 1200, .16, .25, 'triangle'); hiss('highpass', 4200, 2600, .7, .2, .4); }], freeze: [.6, r => { for (const a of [0, .04, .09, .15]) tone((2600 - a * 6000) * r, 1900, .12, .22, 'triangle', a); hiss('highpass', 5200, 3000, .8, .25, .4); }],
-    flame: [.2, r => hiss('lowpass', 900 * r, 420, .6, .16, 1, 0, .03)], burn: [.1, r => hiss('lowpass', 700 * r, 300, .6, .5, .35, 0, .15)], portal: [.8, r => { tone(240 * r, 900 * r, .3, .35); tone(360 * r, 1250 * r, .35, .2, 'triangle', .05); }], warp: [.6, r => { tone(900 * r, 220, .25, .35); hiss('bandpass', 700, 2600, 2, .25, .7, 0, .08); }],
+    flame: [.2, r => hiss('lowpass', 900 * r, 420, .6, .16, 1, 0, .03)], burn: [.1, r => hiss('lowpass', 700 * r, 300, .6, .5, .35, 0, .15)], warp: [.6, r => { tone(900 * r, 220, .25, .35); hiss('bandpass', 700, 2600, 2, .25, .7, 0, .08); }],
     katana: [.3, r => { hiss('bandpass', 1500 * r, 5600 * r, 2.4, .24, 2.6, 0, .1); tone(3900 * r, 3300 * r, .3, .05, 'triangle', .06); }], bat: [.2, r => hiss('bandpass', 260 * r, 900 * r, 1.2, .28, 3.4, 0, .13)], claws: [.1, r => { for (const a of [0, .03, .06]) hiss('bandpass', 2300 * r, 5200 * r, 3, .09, 1.1, a, .03); }], saw: [.1, r => { tone(95 * r, 85 * r, .12, .45, 'sawtooth'); tone(190 * r, 160 * r, .12, .2, 'square'); }], duck: [.1, r => { tone(950 * r, 620 * r, .07, .3, 'square'); tone(1400 * r, 900 * r, .06, .16, 'sawtooth'); }], shield: [.2, r => hiss('bandpass', 300 * r, 700 * r, 1.2, .24, 2.6, 0, .1)], block: [.6, r => { tone(820 * r, 640, .3, .4, 'triangle'); tone(1930 * r, 1700, .22, .2, 'triangle'); hiss('highpass', 3000, 2000, .6, .06, .6); }],
     broke: [.3, r => { for (const a of [0, .05, .11]) hiss('bandpass', (2400 - a * 9000) * r, 700, 2.5, .07, .9, a); tone(300 * r, 90, .16, .4, 'triangle'); }], glass: [.4, r => { for (const a of [0, .03, .07, .12]) tone((3200 + a * 9000) * r, 2400, .1, .16, 'triangle', a); hiss('highpass', 4800, 2600, .7, .2, .8); hiss('lowpass', 900, 200, .7, .6, .9, .05); }], bang: [1, r => { gun(1.3, .9, 1, .5, 1.2 * r); tone(3600, 3500, 1.2, .12); }], fizz: [.3, () => hiss('highpass', 2600, 1800, .6, 1.4, .6, 0, .1)],
     drink: [.1, r => { for (const a of [0, .12, .24]) tone(330 * r, 560 * r, .09, .4, 'sine', a); tone(880, 1320, .3, .2, 'triangle', .34); }],     grenade: [.5, r => { tone(210 * r, 70, .14, .9); hiss('lowpass', 1600, 400, .8, .14, 1.2); }], paint: [.35, r => { tone(420 * r, 150, .07, .6, 'triangle'); hiss('lowpass', 1500 * r, 500, .9, .08, 1); }], splat: [.2, r => { hiss('lowpass', 1300 * r, 260, 1.4, .16, 1.6); tone(240 * r, 90, .1, .4); }], finger: [.2, r => { tone(760 * r, 190 * r, .12, .55, 'triangle'); hiss('bandpass', 1100 * r, 500, 1.5, .06, .7); }], summon: [.6, r => { for (const [a, f] of [[0, 392], [.09, 494], [.18, 659]]) tone(f * r, f * r * 1.02, .2, .28, 'triangle', a); }], sleep: [.3, r => { hiss('bandpass', 2600 * r, 900, 2, .13, 1); tone(880 * r, 440 * r, .3, .2, 'sine', .04); }],
@@ -3663,7 +3638,7 @@ function emotePose(m) {
 }
 
 // ---------- 접속 (위치는 각자 보내고, 공격·잡기·건설·승패는 서버가 정한다) ----------
-const NOFLASH = ['blower', 'vacuum', 'crossbow', 'gauntlet', 'bow', 'staff', 'summon', 'sleep', 'hole', 'portal', 'ice', 'laser', 'flame', 'paint', 'cat'];
+const NOFLASH = ['blower', 'vacuum', 'crossbow', 'gauntlet', 'bow', 'staff', 'summon', 'sleep', 'hole', 'ice', 'laser', 'flame', 'paint', 'cat'];
 const net = (() => {
   let delay = 120, jitter = 0, off = null;  // 다른 사람은 살짝 과거 모습을 이어서 보여 준다 (ms). 인터넷이 고르지 않으면 늘린다. off = 내 시계 - 서버 시계
   const list = new Map();                  // id -> { id, name, man, buf }
@@ -3753,7 +3728,7 @@ const net = (() => {
       if (o) { if (WEAPONS[m.w].hand || WEAPONS[m.w].swing) { o.man.hit = 0; o.man.hitSide = 1; } else o.man.kick = 1; sound.play(WEAPONS[m.w].hand ? 'hand' : m.w, o.man.x, o.man.y, o.man.z); }
     },
     bend(m) { shots.bend(m.id, m.o, m.v); }, end(m) { shots.end(m); },
-    field(m) { zones.add(m); }, gate(m) { zones.gate(m); },
+    field(m) { zones.add(m); },
     mine(m) { zones.mine(m); sound.play('put', m.x, m.y, m.z); }, mineX(m) { zones.unmine(m.id); }, bite(m) { traps.bite(m.id, m.a); }, chill(m) { game.chill = m.v; },
     meteor(m) { skyfall.add(m); },
     santa(m) { santaSky.fly(m); },
@@ -4347,7 +4322,7 @@ const game = {
     if (m.phase === 'build') { this.built = 0; this.piece = 0; zoom = zoomNow = 0; ui.big('건설 시작!', '마음껏 짓고, 남의 것도 부수세요'); sound.play('bell'); }
     this.duel = 0; this.most = 0; sound.bgm(m.phase === 'fight' || m.phase === 'ready' ? 'bgm_fight' : m.phase === 'build' ? 'bgm_build' : m.phase === 'end' ? null : 'bgm_lobby');   /* 대기부터 전투 곡, 끝나면 음악을 끄고 팡파르 */
     if (m.phase === 'ready') { ui.big('각자 자리로!', '곧 전투가 시작돼요'); sound.play('beep'); }
-    if (m.phase === 'fight') { ui.big('전투 시작!', '무기는 하나만 들 수 있어요. 섬에서 떨어지면 다쳐요'); sound.play('bell'); this.cd = {}; this.slot = 1; }
+    if (m.phase === 'fight') { ui.big('전투 시작!', ''); sound.play('bell'); this.cd = {}; this.slot = 1; }
     if (m.phase !== 'fight') { ui.paint(0); shots.clear(); zones.clear(); this.iced = 0; this.chill = 0; this.charge = 0; this.blindT = 0; me.burning = false; }
     if (m.phase !== 'end') win.stop(); if (m.phase !== 'lobby') shop.close();
     // 판이 시작되면 마우스를 바로 화면에 가둔다. 못 가둬도 마우스를 움직이면 시점이 돈다 (클릭하면 그때 가둔다)
@@ -4447,13 +4422,13 @@ function strike(w, g, c = 1, alt) {
   const a = aim(), b = game.body; net.send({ t: 'f', yaw: a.yaw, pt: a.pt, v: net.view, x: b.x, y: b.y, z: b.z, c, alt: alt ? 1 : 0 });
   if (g.stream && !alt) sound.buzz('me'); else sound.play(alt ? 'knife' : g.hand ? 'hand' : w); me.weapon = w;
   if (g.melee || g.hand || g.swing) { if (me.hit > .45) { me.hit = 0; me.hitSide = w === 'fist' || w === 'glove' || w === 'claws' ? -me.hitSide : 1; } if (!alt) swingFx(me, w, a.yaw); }
-  if (g.snap) { me.hit = 0; me.hitSide = 1; return; }   // 건틀릿: 딱! (동전은 서버가 던진다)
+  if (g.snap) { me.hit = 0; me.hitSide = 1; return; }   // 코인토스: 딱! (동전은 서버가 던진다)
   if (g.melee) { if (g.pose) recoil = .5 + Math.random() * .4; return; }
   if (g.proj) { const l = World.launch(space, { x: b.x, y: b.y, z: b.z, h: b.h }, a.yaw, a.pt, g, c); shots.mine(w, l.o, l.v, c); }
   else if (g.cone) { const m = game.muzzle(); fx.jet(m, a.d); }
   else if (g.bounce) { const o = [b.x, b.y + World.gunAt(b), b.z], t = World.ray(space, a.e, a.d, 60).t, v = a.d.map((q, i) => a.e[i] + q * t - o[i]), l = Math.hypot(...v); const p = World.bounce(space, o, v.map(q => q / l), g.bounce, (o, d, t) => { for (const q of net.others()) if (q.man.alive) { const h = World.rayBody(o, d, q.man); if (h && h.t < t) t = -h.t; } return t < 0 ? -t : 0; }).pts; p[0] = game.muzzle(); fx.beam(p); }
   else if (g.wind) { (g.wind.pull ? fx.suck : fx.wind)(game.muzzle(), a.d); return; }
-  else if (w !== 'portal' && !g.summon && !g.meteor && !g.mine && !g.santa) shoot(g, a, w, c);
+  else if (!g.summon && !g.meteor && !g.mine && !g.santa) shoot(g, a, w, c);
   if (g.hand || g.swing) return;
   if (STANCE(w) === 'hip' && !g.wind) { shake = Math.max(shake, .55); camR += (Math.random() - .5) * .02; camY += (Math.random() - .5) * .012; }
   recoil = Math.min(1.5, recoil + (g.auto ? .45 : 1)); flash = .06; game.flashR = Math.random() * 6.28; game.flashS = .85 + Math.random() * .35; game.side = -game.side; me.kick = g.auto ? .55 : 1; kickCam(g, w);
@@ -4762,7 +4737,7 @@ const hands = (() => {
         else if (stn === 'hip') { const j = fireHeld && g0.auto ? 1 : 0; r = [.19 + (Math.random() - .5) * .016 * j, -.37 + (Math.random() - .5) * .014 * j, -.36 + rc * .02]; q = [-.02 + (Math.random() - .5) * .012 * j, -.35, -.6 + rc * .02]; }   // 허리춤에 붙여 들고, 쏘는 내내 덜덜
         else if (stn === 'shoulder') { r = [.2, -.13, -.3 + rc * .1]; q = [.06, -.2, -.56 + rc * .08]; }               // 어깨에 얹고 앞손으로 받친다
         else if (stn === 'shotgun') { r[1] += rc * .02; r[2] += rc * .07; q[2] += rc * .06; q[1] += rc * .03; }
-        if (w === 'portal' || w === 'blower') { /* 큰 하얀 총은 오른쪽 아래로 비켜 든다 */ r = [r[0] + .07, r[1] - .07, r[2] - .05]; q = [q[0] + .04, q[1] - .06, q[2]]; }
+        if (w === 'blower') { /* 큰 하얀 총은 오른쪽 아래로 비켜 든다 */ r = [r[0] + .07, r[1] - .07, r[2] - .05]; q = [q[0] + .04, q[1] - .06, q[2]]; }
         if (w === 'grenade' || w === 'crossbow') { /* 개머리판이 화면을 가리지 않게 */ r = [r[0] + .03, r[1] - .02, r[2] - .1]; q = [q[0], q[1] - .02, q[2] - .06]; } } if (w === 'saw') { r[2] -= .05; if (fireHeld) { r[0] += (Math.random() - .5) * .012; r[1] += (Math.random() - .5) * .012; } } /* 전기톱: 켜면 손이 부르르 */ if (game.charge) { const c = Math.min(1, (now - game.charge) / g0.charge); if (w === 'bow') { q = [r[0] - .02, r[1] + .04, r[2] + .02 + c * .14]; } else { r[0] += (Math.random() - .5) * .012 * c; r[1] += (Math.random() - .5) * .012 * c; } } }
     else {                                      // 휘두르기: 정한 자세들을 이어서 (당기고 → 빠르게 → 끝까지 → 돌아오기)
       st = w === 'fist' ? ((m.fv || 0) > .5 ? 'flail2' : 'flail') : styleOf(w); const fl = st === 'flail' || st === 'flail2', pn = st === 'punch' || st === 'claw' || fl; const [p0, e] = curve(MOVE[st], m.hit < 1 ? m.hit : 0), p = w === 'glove' ? [p0[0] + .06, p0[1] - .08, p0[2] - .05] : p0, left = m.hitSide < 0 && pn;
