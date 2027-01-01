@@ -4716,13 +4716,13 @@ const hero = (() => {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 60), v = new THREE.Vector2();
   sc.add(new THREE.HemisphereLight(0xffffff, 0x9aa6b4, .75)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(-3, 5, 4); sc.add(sun); const rim = new THREE.DirectionalLight(0xdfe8ff, .45); rim.position.set(3, 2, -4); sc.add(rim);
   const m = makeMan(true); scene.remove(m.group); sc.add(m.group);
-  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 0).scale(1.25, .5, 1.1), new THREE.MeshStandardMaterial({ color: 0x8b8f95, roughness: .95, flatShading: true }));   /* 걸터앉는 바위 */
-  rock.position.set(0, .24, -.02); rock.rotation.y = .5; m.group.add(rock);
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 0).scale(1.2, .5, .85), new THREE.MeshStandardMaterial({ color: 0x8b8f95, roughness: .95, flatShading: true }));   /* 걸터앉는 바위 */
+  rock.position.set(0, .24, -.1); rock.rotation.y = .5; m.group.add(rock);
   
   const Q = m.parts, put = (i, p) => { Q[i][0] = p[0]; Q[i][1] = p[1]; Q[i][2] = p[2]; };
   // 왼쪽(+x)과 오른쪽(-x). 앞은 +z. 바위 꼭대기에 엉덩이, 다리는 아래로 늘어뜨린다
   put(P.HIP, [0, .6, -.04]); put(P.CHEST, [.01, .96, .05]); put(P.HEAD, [.05, 1.38, .1]);   /* 왼발은 블럭 위에 올려 무릎을 세우고, 오른발은 앞으로 늘어뜨린다 */
-  put(P.LK, [.19, .87, .16]); put(P.LF, [.21, .53, .22]); put(P.RK, [-.15, .55, .28]); put(P.RF, [-.21, .22, .4]);
+  put(P.LK, [.19, .84, .13]); put(P.LF, [.21, .48, .17]); put(P.RK, [-.15, .6, .33]); put(P.RF, [-.19, .32, .6]);   /* 늘어뜨린 발은 바위 앞으로 */
   put(P.LE, [.25, .9, .22]); put(P.LH, [.17, .76, .43]); put(P.RE, [-.4, .8, .02]); put(P.RH, [-.3, 1.03, .06]);   /* 왼팔은 세운 무릎에 걸치고, 오른손은 총을 어깨에 걸친다 */
   sculptMan(m);
   const g = gunModel('rifle'); if (g) m.grip.add(g); const R = Q[P.RH], D = [-.4, .6, -.7];   /* 총구는 어깨 너머 위 뒤쪽 */
